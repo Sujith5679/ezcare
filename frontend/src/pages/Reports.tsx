@@ -6,7 +6,7 @@ const fields: [FieldName, string][] = [
   ['test_name', 'Test'], ['value', 'Value'], ['unit', 'Unit'], ['reference_range', 'Report range'], ['report_flag', 'Flag'],
 ]
 
-export function Reports({ temporary = false, profile }: { temporary?: boolean; profile?: string }) {
+export function Reports({ temporary = false, profile, reportId }: { temporary?: boolean; profile?: string; reportId?: string }) {
   const [list, setList] = useState<ReportSummary[]>([])
   const [selected, setSelected] = useState<Report>()
   const [edits, setEdits] = useState<Record<string, string>>({})
@@ -28,7 +28,13 @@ export function Reports({ temporary = false, profile }: { temporary?: boolean; p
     if (temporary) await api('/guest', { method: 'POST' })
     setList(await api<ReportSummary[]>(index))
   }
-  useEffect(() => { void load().catch(failure => setError(errorText(failure))) }, [index, temporary])
+  useEffect(() => {
+    async function open() {
+      await load()
+      if (reportId) await select(reportId)
+    }
+    void open().catch(failure => setError(errorText(failure)))
+  }, [index, temporary, reportId])
   function show(report: Report) { setSelected(report); setEdits(report.corrections); setConfirmed(false) }
   async function select(id: string) {
     setBusy(true); setError(''); setNotice('')
@@ -66,8 +72,8 @@ export function Reports({ temporary = false, profile }: { temporary?: boolean; p
     } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
   }
   return <section>
-    <header className="page-heading"><div><p className="eyebrow">{temporary ? 'Guest access' : 'Patient workspace'}</p><h1>Reports</h1>
-      <p>Upload a fictional PDF, PNG or JPEG. Up to 4 MiB and six PDF pages.</p></div></header>
+    <header className="page-heading"><div><h1>Medical records</h1>
+      <p>{temporary ? 'Review a temporary report.' : 'Upload, review and keep your reports together.'} PDF, PNG or JPEG up to 4 MiB.</p></div></header>
     {error && <p className="error" role="alert">{error} <a href="#dashboard">Patient dashboard</a></p>}
     {notice && <p role="status" className="notice">{notice}</p>}
     <div className="report-layout">

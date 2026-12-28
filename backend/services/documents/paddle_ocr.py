@@ -3,8 +3,10 @@
 import json
 import math
 import os
+import queue
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -23,6 +25,43 @@ class PaddleOCR:
         self.cache = root / "data/paddle-cache"
         if not self.python.is_file():
             raise ValueError("The isolated PaddleOCR runtime is unavailable.")
+
+    def __enter__(self):
+        self.process = subprocess.Popen(
+            [str(self.python), "-I", str(self.worker), "--stream", self.language, str(self.assets), str(self.cache)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        return self
+
+    def __exit__(self, *_):
+        try:
+            self.process.stdin.close()
+            self.process.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        finally:
+            self.process.stdout.close()
+
+    def read(self, path, seconds):
+        response = queue.Queue(maxsize=1)
+
+        def receive():
+            try:
+                response.put(self.process.stdout.readline(1_200_001))
+            except OSError:
+                response.put(b"")
+
+        self.process.stdin.write(json.dumps(str(path)).encode() + b"\n")
+        self.process.stdin.flush()
+        threading.Thread(target=receive, daemon=True).start()
+        try:
+            raw = response.get(timeout=seconds)
+        except queue.Empty as error:
+            raise ValueError("The PaddleOCR page timed out.") from error
+        if not raw.endswith(b"\n") or len(raw) > 1_200_000:
+            raise ValueError("Bounded PaddleOCR extraction failed.")
+        return json.loads(raw)
 
     def image(self, image, number, *, temp_parent=None):
         from PIL import Image, ImageOps
@@ -44,16 +83,7 @@ class PaddleOCR:
                 prepared = prepared.rotate(angle, resample=Image.Resampling.BICUBIC, fillcolor="white")
             path = folder / "prepared.png"
             prepared.save(path)
-            result = subprocess.run(
-                [str(self.python), "-I", str(self.worker), str(path), self.language,
-                 str(self.assets), str(self.cache)],
-                capture_output=True,
-                timeout=max(1, min(24, 26 - (time.perf_counter() - start))),
-                check=False,
-            )
-        if result.returncode or len(result.stdout) > 1_200_000:
-            raise ValueError("Bounded PaddleOCR extraction failed.")
-        recognized = json.loads(result.stdout)
+            recognized = self.read(path, max(1, min(24, 26 - (time.perf_counter() - start))))
         if not isinstance(recognized, list) or len(recognized) > 500:
             raise ValueError("PaddleOCR span budget exceeded.")
         groups = {}

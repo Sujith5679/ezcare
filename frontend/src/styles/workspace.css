@@ -1,0 +1,64 @@
+:root { --ink: #153630; --muted: #4e6861; --green: #075846; --line: #d6e2dd; --wash: #e8f3ee; }
+.workspace-shell { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+.workspace-sidebar {
+  position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; height: 100dvh;
+  overflow-y: auto; background: #103a32; color: #edf7f2; padding: 1.5rem .9rem 1.25rem;
+}
+.sidebar-brand { padding: .1rem .55rem 1.2rem; }
+.workspace-sidebar .brand { color: white; }
+.workspace-sidebar .brand span { background: #307e68; }
+.workspace-sidebar small { color: #bedbd0; margin-top: .35rem; }
+.navigation-area { margin-bottom: 1.15rem; }
+.navigation-area p { color: #b8d5c9; font-weight: 650; font-size: .8rem; margin: 0 .55rem .36rem; }
+.navigation-area a { color: #edf7f2; display: flex; align-items: center; gap: .6rem; text-decoration: none;
+  border-radius: .55rem; min-height: 39px; padding: .4rem .55rem; font-size: .89rem; }
+.navigation-area a .workspace-icon { width: 18px; height: 18px; }
+.navigation-area a:hover, .navigation-area a[aria-current] { background: #286858; }
+.workspace-body { min-width: 0; display: flex; flex-direction: column; }
+.workspace-body .container { width: 100%; min-height: 0; flex: 1; margin-top: 0; padding-top: clamp(1.25rem, 3vw, 2.15rem); }
+.workspace-body .app-footer { width: 100%; }
+.workspace-top { background: #fff; border-bottom: 1px solid var(--line); padding: .62rem 1.55rem;
+  min-height: 62px; display: flex; align-items: center; justify-content: flex-end; gap: .8rem; }
+.mobile-workspace { display: none; }
+.icon-link { display: inline-grid; place-items: center; width: 40px; height: 40px; background: var(--wash);
+  border-radius: .55rem; color: var(--green); flex: none; }
+.account-menu { position: relative; padding: 0; border: none; }
+.account-menu summary { display: flex; align-items: center; gap: .5rem; list-style: none; }
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-menu > div { position: absolute; top: calc(100% + 10px); z-index: 5; right: 0; min-width: 9rem;
+  display: grid; gap: .25rem; background: white; border: 1px solid var(--line); border-radius: .55rem; padding: .65rem; }
+.account-menu > div a { padding-left: .35rem; }
+.avatar { width: 35px; height: 35px; font-size: .8rem; display: grid; place-items: center; border-radius: 50%;
+  background: var(--wash); color: var(--green); flex: none; font-weight: 750; }
+.overview-header { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  padding: clamp(1rem, 2.3vw, 1.9rem); border-radius: 1rem; border: 1px solid #ccdfd5; background: #e7f2ed; }
+.overview-header p:last-child { color: var(--muted); margin-bottom: 0; }
+.overview-header h1, .workspace-body .page-heading h1 { font-size: clamp(1.85rem, 3vw, 2.75rem); }
+.overview-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.dashboard-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .65rem; align-items: center;
+  padding: .85rem; color: var(--ink); text-decoration: none; }
+.dashboard-link .square-icon { margin: 0; }
+.dashboard-link > .workspace-icon { color: var(--green); width: 17px; }
+.dashboard-link:hover { border-color: #97bbad; }
+.profile-picker { max-width: 360px; }
+.chip { text-decoration: none; display: inline-block; }
+@media (max-width: 1030px) {
+  .workspace-shell { grid-template-columns: 210px minmax(0, 1fr); }
+  .overview-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 790px) {
+  .workspace-shell { display: block; }
+  .workspace-sidebar { display: none; position: absolute; z-index: 4; top: 60px; left: 0; width: min(310px, 88vw);
+    height: auto; max-height: calc(100dvh - 60px); border-radius: 0 0 .9rem 0; padding-top: .8rem; }
+  .workspace-sidebar.is-open { display: block; }
+  .sidebar-brand { display: none; }
+  .workspace-top { min-height: 60px; padding: .45rem .8rem; gap: .48rem; }
+  .mobile-workspace { display: flex; align-items: center; gap: .5rem; margin-right: auto; }
+  .mobile-workspace .brand { font-size: 1rem; }
+  .mobile-workspace .brand span { width: 28px; height: 28px; }
+}
+@media (max-width: 480px) {
+  .overview-shortcuts { grid-template-columns: 1fr; }
+  .account-menu summary > span:last-child { display: none; }
+  .workspace-top .button .workspace-icon { width: 18px; }
+}

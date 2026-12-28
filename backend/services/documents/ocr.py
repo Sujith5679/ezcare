@@ -59,6 +59,14 @@ def table_groups(groups):
     return dict(sorted(split.items())), True
 
 
+def table_header(words):
+    labels = {word["text"].casefold().strip("|:") for word in words}
+    return (bool(labels & {"test", "analyte", "parameter", "investigation"})
+            and bool(labels & {"result", "results", "value"})
+            and bool(labels & {"unit", "units"})
+            and bool(labels & {"range", "interval", "reference"}))
+
+
 class OCRAdapter(Protocol):
     def image(self, image, number: int) -> dict: ...
 
@@ -202,10 +210,14 @@ class TesseractOCR:
 
             groups, page_score = recognize("3")
             retried = False
-            if len(groups) <= 3 or (page_score is not None and page_score < .76):
+            split_header = table_header(word for words in groups.values() for word in words) and not any(
+                table_header(words) for words in groups.values()
+            )
+            if split_header or len(groups) <= 3 or (page_score is not None and page_score < .76):
                 dense_layout, score = recognize("6")
                 # Select a whole transcription, never stitch competing OCR values.
-                if (len(dense_layout) > len(groups) and score is not None
+                useful = any(table_header(words) for words in dense_layout.values()) if split_header else len(dense_layout) > len(groups)
+                if (useful and score is not None
                         and score >= max(.65, (page_score or 0) - .12)):
                     groups, page_score, retried = dense_layout, score, True
             timings["recognition"] = round((time.monotonic() - before_recognition) * 1000, 2)

@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from ..agents.safety import EMERGENCY, EMERGENCY_TEXT, normalized
 from .. import config
-from ..auth.session import require
+from ..auth.session import get_actor, require
 from ..database import connect, consent, identifier
 from ..providers import chat
 from ..services.workspace import confirmed, fail, notify, now, professional, subject, summary, timestamp, visits
@@ -71,6 +71,49 @@ class Intake(Input):
 class Reminder(Input):
     title: Short
     due: datetime
+
+
+def guest_session(request):
+    actor = get_actor(request)
+    if not actor or actor.role != "guest":
+        fail(401, "Open a guest session to view temporary measurements.")
+    return actor.session
+
+
+@router.get("/guest-tracking")
+def guest_measurements(request: Request):
+    with connect() as db:
+        session = guest_session(request)
+        return [dict(row) for row in db.execute(
+            "SELECT id,kind,value,unit,observed,note FROM guest_measurements WHERE session=? ORDER BY observed DESC,rowid DESC",
+            (session,),
+        )]
+
+
+@router.post("/guest-tracking", status_code=201)
+def guest_measurement(payload: Measurement, request: Request):
+    observed = timestamp(payload.observed)
+    if observed > now() + 300:
+        fail(422, "Enter the time of a measurement already taken.")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        session = guest_session(request)
+        if db.execute("SELECT count(*) FROM guest_measurements WHERE session=?", (session,)).fetchone()[0] >= 20:
+            fail(409, "Remove a temporary measurement before adding another.")
+        key = identifier()
+        db.execute("INSERT INTO guest_measurements VALUES(?,?,?,?,?,?,?)", (
+            key, session, payload.kind, payload.value, payload.unit, observed, payload.note,
+        ))
+        return {"id": key}
+
+
+@router.delete("/guest-tracking/{entry}", status_code=204)
+def delete_guest_measurement(entry: str, request: Request):
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        session = guest_session(request)
+        if not db.execute("DELETE FROM guest_measurements WHERE session=? AND id=?", (session, entry)).rowcount:
+            fail(404, "Measurement unavailable.")
 
 
 @router.get("")

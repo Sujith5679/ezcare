@@ -8,6 +8,10 @@ The default asset root is `data/assets`, separate from SQLite and temporary uplo
 
 The migration hashes the activated index and checks each candidate against its original normalized file, license, and exact text range. Simple preserves an exact, read-only citation proof bound to the original index packet fingerprint. The migration retains accepted snippets and source metadata rather than copying the full underlying corpora. Item-level licenses, local display conditions, and the original source hash remain relevant. Asset transfer is for authorized owners and destinations. Independent public redistribution approval is a separate decision.
 
+V0.2 adds guest measurements through an additive SQLite migration. Existing workspaces can start with their current database. The optional local account bootstrap preserves existing account IDs and consent decisions. The app keeps the active patient profile in the current assistant request and reads it through the workspace authorization checks.
+
+The bundled A1C and kidney-test cards are original educational summaries with section-level links and source review dates. Their content and fingerprints are generated directly from `backend/rag/reference_cards.py`. The review used NIH NIDDK's government patient-education material. Third-party source illustrations and case narratives were excluded. [The A1C Test & Diabetes](https://www.niddk.nih.gov/health-information/diagnostic-tests/a1c-test) · [Chronic Kidney Disease Tests & Diagnosis](https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/tests-diagnosis) · [NIDDK copyright terms](https://www.niddk.nih.gov/copyright)
+
 ## Components
 
 | Capability | Source and local implementation |

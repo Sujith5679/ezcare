@@ -1,86 +1,73 @@
-import { useEffect, useState, type FormEvent } from 'react'
 import { WorkspaceIcon, type IconName } from '../components/Icon'
-import { api, errorText, type Account, type RecordItem } from '../services/api'
+import type { Account, RecordItem } from '../services/api'
+import { LoadError, dateLabel, useLoad, type Visit } from './WorkspaceSupport'
 
-type Records = Record<string, RecordItem[]>
-type DashboardData = { consent?: boolean; report_count?: number; records?: Records
-  reports?: { id: string; label: string }[]
-  patients?: { id: string; name: string; demo: number; records: Records }[] }
-const groups: { key: string; title: string; icon: IconName; empty: string }[] = [
-  { key: 'medication', title: 'Medications', icon: 'pill', empty: 'No medication records yet.' },
-  { key: 'appointment', title: 'Appointments', icon: 'calendar', empty: 'No appointments listed.' },
-  { key: 'followup', title: 'Follow-ups', icon: 'clock', empty: 'No follow-ups listed.' },
-  { key: 'history', title: 'Medical history', icon: 'activity', empty: 'No history entries yet.' },
-]
-
-function RecordCards({ data }: { data?: Records }) {
-  return <div className="dashboard-grid">{groups.map(group => <section className="card" key={group.key}>
-    <div className="square-icon"><WorkspaceIcon name={group.icon} /></div>
-    <h2>{group.title}</h2>
-    {data?.[group.key]?.length
-      ? <ul className="plain-list">{data[group.key].map(item => <li key={item.title}><strong>{item.title}</strong><p>{item.note}</p></li>)}</ul>
-      : <p className="muted">{group.empty}</p>}
-  </section>)}</div>
+type DashboardData = {
+  consent?: boolean; unread: number; upcoming: Visit[]; pending_consultations?: number
+  report_count?: number; records?: Record<string, RecordItem[]>; reports?: { id: string; label: string }[]
+  latest_measurement?: { kind: string; value: string; unit: string; observed: number }
+  patients?: { id: string; name: string; care: string }[]
 }
 
-export function Dashboard({ account, refresh }: { account: Account; refresh: () => Promise<void> }) {
-  const [data, setData] = useState<DashboardData>()
-  const [error, setError] = useState('')
-  const [note, setNote] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function load() { setData(await api<DashboardData>('/dashboard')) }
-  useEffect(() => { void load().catch(failure => setError(errorText(failure))) }, [])
-  async function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const values = Object.fromEntries(new FormData(event.currentTarget))
-    setBusy(true); setError(''); setNote('')
-    try {
-      await api('/profile', { method: 'PATCH', body: JSON.stringify(values) })
-      await refresh()
-      setNote('Profile saved.')
-    } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
-  }
-  async function toggleConsent() {
-    if (data?.consent && !window.confirm('Revoke record consent, end sharing and cancel upcoming shared appointments?')) return
-    setBusy(true); setError('')
-    try {
-      await api('/consent/records', { method: 'PUT', body: JSON.stringify({ granted: !data?.consent }) })
-      await load()
-    } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
-  }
-  return <section>
-    <header className="page-heading"><div><p className="eyebrow">{account.role === 'doctor' ? 'Doctor dashboard' : 'Patient dashboard'}</p>
-      <h1>{account.name}</h1><p>{account.demo ? 'Fictional demonstration account' : 'Your local account'}</p></div>
-      <a className="button secondary" href="#assistant"><WorkspaceIcon name="sparkles" /> Open assistant</a></header>
-    {error && <p className="error" role="alert">{error}</p>}
-    {!data && !error && <p role="status">Loading records…</p>}
-    {data && account.role === 'patient' && <>
-      <div className="card consent"><div><h2>Local record consent</h2><p>{data.consent ? 'Record and report access is enabled for this account.' : 'Enable consent to view records or upload fictional reports.'}</p></div>
-        <button className="button secondary" disabled={busy} onClick={() => void toggleConsent()}>{data.consent ? 'Revoke consent' : 'Enable consent'}</button>
+function QuickLink({ route, title, detail, icon }: { route: string; title: string; detail: string; icon: IconName }) {
+  return <a className="card dashboard-link" href={`#${route}`}>
+    <span className="square-icon"><WorkspaceIcon name={icon} /></span>
+    <span><strong>{title}</strong><small>{detail}</small></span><WorkspaceIcon name="chevron" />
+  </a>
+}
+
+export function Dashboard({ account }: { account: Account }) {
+  const { value, error } = useLoad<DashboardData>('/dashboard')
+  const doctor = account.role === 'doctor'
+  return <section className="stack">
+    <header className="overview-header">
+      <div><p className="eyebrow">{doctor ? 'Clinical overview' : 'Overview'}</p>
+        <h1>{account.name}</h1><p>{doctor ? 'Review your appointments and patient requests.' : 'See your appointments, records and latest measurements.'}</p></div>
+      <a href="#assistant" className="button"><WorkspaceIcon name="sparkles" /> Open assistant</a>
+    </header>
+    <LoadError message={error} />
+    {!value && !error && <p role="status">Loading overview…</p>}
+    {value && <>
+      <div className="overview-shortcuts">
+        {doctor ? <>
+          <QuickLink route="patients" title="Assigned patients" detail={`${value.patients?.length || 0} assigned`} icon="users" />
+          <QuickLink route="consultations" title="Consultation requests" detail={`${value.pending_consultations || 0} awaiting a decision`} icon="message" />
+        </> : <>
+          <QuickLink route="reports" title="Medical records" detail={value.consent
+            ? `${value.report_count || 0} saved ${value.report_count === 1 ? 'report' : 'reports'}` : 'Record access is paused'} icon="folder" />
+          <QuickLink route="tracking" title="Health tracking" detail={value.latest_measurement
+            ? `${value.latest_measurement.value} ${value.latest_measurement.unit} · ${value.latest_measurement.kind.replaceAll('_', ' ')}`
+            : 'No recent measurements'} icon="activity" />
+        </>}
+        <QuickLink route="notifications" title="Notifications" detail={value.unread ? `${value.unread} unread` : 'All caught up'} icon="bell" />
       </div>
-      {data.consent && <>
-        <RecordCards data={data.records} />
-        <section className="card consent"><div><h2>Reports</h2>
-          {data.report_count ? <ul className="plain-list">
-            {data.reports?.map(report => <li key={report.id}>{report.label}</li>)}
-            {data.report_count > 3 && <li>{data.report_count - 3} more reports</li>}
-          </ul> : <p>No saved reports yet.</p>}
-        </div><a className="button" href="#reports">Open reports</a></section>
-      </>}
+      {!doctor && !value.consent && <section className="notice section-heading">
+        <p>Enable record consent to manage your health profile and share information with your care team.</p>
+        <a href="#settings">Open privacy settings</a></section>}
+      <div className="workspace-grid">
+        <section className="card stack"><div className="section-heading"><h2>Upcoming appointments</h2>
+          <a href="#appointments">View calendar</a></div>
+          {value.upcoming.length === 0 && <p className="muted">No upcoming appointments.</p>}
+          {value.upcoming.map(visit => <article className="care-row" key={visit.id}>
+            <strong>{doctor ? visit.patient : visit.doctor}</strong>
+            <small>{dateLabel(visit.starts)} · {visit.mode.replaceAll('_', ' ')}</small>
+          </article>)}
+        </section>
+        {doctor ? <section className="card stack"><div className="section-heading"><h2>Care team activity</h2>
+          <a href="#clinical-drafts">Review drafts</a></div>
+          {!value.patients?.length && <p className="muted">Patients appear here after an accepted consultation and an active sharing grant.</p>}
+          {value.patients?.slice(0, 5).map(patient => <a href={`#patients?case=${encodeURIComponent(patient.care)}`}
+            className="list-button" key={patient.care}><WorkspaceIcon name="users" />{patient.name}</a>)}
+        </section> : <section className="card stack">
+          <div className="section-heading"><h2>Recent reports</h2><a href="#reports">Open reports</a></div>
+          {!value.reports?.length && <p className="muted">No reviewed reports to show.</p>}
+          {value.reports?.map(report => <a className="list-button" href={`#reports?report=${encodeURIComponent(report.id)}`}
+            key={report.id}><WorkspaceIcon name="file" />{report.label}</a>)}
+          {value.records?.medication?.length ? <div><h3>Recorded medications</h3>
+            <ul className="plain-list">{value.records.medication.slice(0, 3).map((item, index) =>
+              <li key={`${item.title}:${index}`}>{item.title}</li>)}</ul><a href="#medications">View medications</a></div> : null}
+        </section>}
+      </div>
     </>}
-    {data && account.role === 'doctor' && <section>
-      <h2>Patients</h2>
-      {!data.patients?.length && <p className="card muted">No patients have shared records with this account.</p>}
-      {data.patients?.map(patient => <div className="patient" key={patient.id}><h3>{patient.name}{Boolean(patient.demo) && ' · Fictional demo'}</h3><RecordCards data={patient.records} /></div>)}
-    </section>}
-    <section className="card profile">
-      <h2>Profile</h2>
-      <form className="form" onSubmit={saveProfile}>
-        <label>Display name<input name="name" defaultValue={account.name} required maxLength={70} /></label>
-        <label>Email<input readOnly value={account.email ?? ''} /></label>
-        <button className="button secondary" disabled={busy}>Save profile</button>
-      </form>
-      {note && <p role="status">{note}</p>}
-    </section>
   </section>
 }

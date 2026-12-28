@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { WorkspaceIcon } from './components/Icon'
 import { api, errorText, type Account, type Status } from './services/api'
 import { Assistant } from './pages/Assistant'
 import { Dashboard } from './pages/Dashboard'
 import { Discovery } from './pages/Discovery'
 import { Authentication, Landing } from './pages/Entry'
 import { Reports } from './pages/Reports'
-import { Workspace, WorkspaceNavigation, doctorPages, patientPages } from './pages/Workspace'
+import { Workspace, doctorPages, patientPages } from './pages/Workspace'
+import { GuestTracking } from './pages/GuestTracking'
+import { Brand, ResearchNotice, WorkspaceShell } from './components/Navigation'
 import './styles/app.css'
+import './styles/workspace.css'
 
 const guest: Account = { authenticated: false, role: 'guest', name: 'Guest', email: null, demo: false }
 
@@ -19,9 +21,14 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [section, query = ''] = route.split('?')
+  const options = new URLSearchParams(query)
   async function refresh() { setAccount(await api<Account>('/session')) }
   useEffect(() => {
-    function change() { setRoute(location.hash.slice(1) || 'home'); scrollTo(0, 0) }
+    function change() {
+      setRoute(location.hash.slice(1) || 'home')
+      scrollTo(0, 0)
+      requestAnimationFrame(() => document.getElementById('content')?.focus({preventScroll: true}))
+    }
     addEventListener('hashchange', change)
     void Promise.all([refresh(), api<Status>('/status').then(setStatus)])
       .catch(failure => setError(errorText(failure))).finally(() => setLoading(false))
@@ -34,40 +41,54 @@ function App() {
       location.hash = 'home'
     } catch (failure) { setError(errorText(failure)) }
   }
-  const nav = [
-    ['assistant', 'Assistant'], ['discovery', 'Find care'],
-    ...(account.authenticated ? [['dashboard', 'Dashboard']] : []),
-    ...(account.role !== 'doctor' ? [['reports', 'Reports']] : []),
-  ]
+  const roles = account.role === 'doctor' ? doctorPages : patientPages
   let page
   switch (section) {
     case 'login':
-    case 'register': page = <Authentication key={route} register={route === 'register'} signedIn={refresh} />; break
-    case 'assistant': page = <Assistant key={account.email ?? 'guest'} account={account} status={status} />; break
+    case 'register':
+      page = account.authenticated ? <Dashboard account={account} /> :
+        <Authentication key={section} register={section === 'register'} signedIn={refresh} />
+      break
+    case 'assistant': page = <Assistant key={route + (account.email ?? 'guest')} account={account} status={status}
+      startingMode={options.get('topic') === 'medication' ? 'medication' : 'ask'} />; break
     case 'discovery': page = <Discovery />; break
     case 'dashboard': page = account.authenticated
-      ? <><WorkspaceNavigation account={account} route="dashboard" /><Dashboard key={account.email} account={account} refresh={refresh} /></>
+      ? <Dashboard key={account.email} account={account} />
       : <Authentication key="dashboard-login" register={false} signedIn={refresh} />; break
     case 'reports': page = account.role !== 'doctor'
-      ? <Reports key={route + account.email} temporary={account.role === 'guest'} profile={new URLSearchParams(query).get('profile') || undefined} />
-      : <section className="card"><h1>Reports</h1><p>Open a consultation to view reports shared by an assigned patient.</p><a className="button" href="#patients">Assigned patients</a></section>; break
-    default: page = account.authenticated && (account.role === 'doctor' ? doctorPages : patientPages).some(([path]) => path === section)
-      ? <Workspace key={account.email + section} route={section} account={account} />
-      : <Landing />
+      ? <Reports key={route + account.email} temporary={account.role === 'guest'} profile={options.get('profile') || undefined}
+          reportId={options.get('report') || undefined} />
+      : <section className="card"><h1>Medical records</h1><p>Open a consultation to view reports shared by a patient.</p><a className="button" href="#patients">Assigned patients</a></section>; break
+    case 'tracking':
+      page = account.role === 'guest' ? <GuestTracking /> : account.role === 'patient'
+        ? <Workspace key={section + account.email} route={section} account={account} refreshAccount={refresh} />
+        : <Dashboard account={account} />
+      break
+    case 'home': page = account.authenticated ? <Dashboard account={account} /> : <Landing />; break
+    default:
+      page = account.authenticated && roles.some(([path]) => path === section)
+        ? <Workspace key={account.email + route} route={section} selection={options.get('case') || undefined}
+            account={account} refreshAccount={refresh} />
+        : <section className="card"><h1>Page unavailable</h1><p>Open a page available to your account.</p>
+          <a className="button" href={account.authenticated ? '#dashboard' : '#assistant'}>Continue</a></section>
   }
+  const main = <main id="content" tabIndex={-1} className="container">
+    {error && <p className="error" role="alert">{error}</p>}
+    {loading ? <p role="status">Loading EzCare…</p> : page}
+  </main>
+  const primaryLinks = [['assistant', 'Assistant'], ['reports', 'Reports'], ['discovery', 'Find care'], ['tracking', 'Health tracking']]
   return <>
-    <a className="skip" href="#content" onClick={event => { event.preventDefault(); document.getElementById('content')?.focus() }}>Skip to content</a>
-    <header className="topbar"><div className="topbar-inner">
-      <a href="#home" className="brand"><span><WorkspaceIcon name="activity" /></span>EzCare <strong>Simple</strong></a>
-      <nav aria-label="Main navigation">{nav.map(([path, name]) => <a href={`#${path}`} aria-current={section === path ? 'page' : undefined} key={path}>{name}</a>)}</nav>
-      {account.authenticated ? <button className="button secondary compact" onClick={() => void logout()}>Sign out</button> :
-        <a href="#login" className="button secondary compact">Sign in</a>}
-    </div></header>
-    <main id="content" tabIndex={-1} className="container">
-      {error && <p className="error" role="alert">{error}</p>}
-      {loading && route !== 'home' ? <p role="status">Loading EzCare…</p> : page}
-    </main>
-    <footer className="app-footer"><div>EzCare Simple <span>·</span> Local research application</div><a href="tel:112">Emergency in India · 112</a></footer>
+    <a className="skip" href="#content" onClick={event => {
+      event.preventDefault(); document.getElementById('content')?.focus()
+    }}>Skip to content</a>
+    {account.authenticated ? <WorkspaceShell account={account} section={section === 'home' ? 'dashboard' : section}
+      signOut={() => void logout()}>{main}</WorkspaceShell> : <>
+      <header className="topbar"><div className="topbar-inner">
+        <Brand /><nav aria-label="Main navigation">{primaryLinks.map(([path, name]) => <a href={'#' + path}
+          aria-current={section === path ? 'page' : undefined} key={path}>{name}</a>)}</nav>
+        <a href="#login" className="button secondary compact">Sign in</a>
+      </div></header>{main}<ResearchNotice />
+    </>}
   </>
 }
 

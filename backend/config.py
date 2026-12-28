@@ -28,6 +28,7 @@ if GROQ_KEY == "your_groq_api_key_here":
     GROQ_KEY = ""
 OLLAMA = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 KNOWLEDGE = path("KNOWLEDGE_DATA_PATH", "data/assets")
+ASSET_MANIFEST = "bundle.json"
 DATA = ROOT / "data"
 DB = path("DATABASE_PATH", "data/ezcare.sqlite3")
 UPLOADS = DATA / "uploads"
@@ -35,10 +36,24 @@ OSM = path("OSM_DIRECTORY_PATH", str(KNOWLEDGE / "local-data/pretraining-runtime
 OCR = path("TESSERACT_PATH", str(KNOWLEDGE / "local-data/ocr/tesseract/tesseract.exe"))
 LIVE = flag("LIVE_DISCOVERY", True)
 OVERPASS = os.getenv("LIVE_OVERPASS_URL", "https://overpass.openstreetmap.fr/api/interpreter")
-UI_ORIGIN = "http://127.0.0.1:5180"
+UI_PORT = int(os.getenv("EZCARE_UI_PORT", "5180"))
+API_PORT = int(os.getenv("EZCARE_API_PORT", "8780"))
+UI_ORIGIN = f"http://127.0.0.1:{UI_PORT}"
+API_ORIGIN = f"http://127.0.0.1:{API_PORT}"
+LOCAL_DEVELOPMENT = flag("EZCARE_LOCAL_DEVELOPMENT", False)
+LOCAL_ACCOUNTS = ("patient@ezcare.test", "doctor@ezcare.test")
+
+
+def uses_local_account(request, email):
+    return email not in LOCAL_ACCOUNTS or (
+        LOCAL_DEVELOPMENT and request.client is not None
+        and request.client.host in {"127.0.0.1", "::1"}
+    )
 
 
 def validate():
+    if not all(1024 <= port <= 65535 for port in (UI_PORT, API_PORT)) or UI_PORT == API_PORT:
+        raise ValueError("Use distinct local frontend and API ports between 1024 and 65535.")
     if PROVIDER not in {"groq", "ollama"}:
         raise ValueError("CHAT_PROVIDER must be groq or ollama.")
     origin = urlsplit(OLLAMA)

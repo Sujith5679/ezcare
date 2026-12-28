@@ -12,7 +12,8 @@ from pathlib import Path
 LANGUAGES = {"eng": "en", "hin": "devanagari", "tam": "ta"}
 
 
-def read_page(path, language, local_assets, cache):
+@contextlib.contextmanager
+def recognizer(language, local_assets, cache):
     assets = local_assets / "pretraining-runtime"
     os.environ.update(
         PADDLE_PDX_CACHE_HOME=str(cache),
@@ -33,7 +34,7 @@ def read_page(path, language, local_assets, cache):
             raise ValueError("Explicit local PaddleOCR weights are required.")
     native = local_assets / "b1-native-runtime"
     openmp = assets / "paddle-native/runtime/vcomp140.dll"
-    with contextlib.ExitStack() as stack, contextlib.redirect_stdout(sys.stderr):
+    with contextlib.ExitStack() as stack:
         if os.name == "nt":
             libraries = Path(sysconfig.get_path("platlib")) / "paddle/libs"
             stack.enter_context(os.add_dll_directory(str(libraries)))
@@ -50,20 +51,26 @@ def read_page(path, language, local_assets, cache):
             for name in ("mkldnn.dll", "libiomp5md.dll", "common.dll", "phi.dll"):
                 ctypes.WinDLL(str(libraries / name))
             ctypes.WinDLL(str(libraries.parent / "base/libpaddle.pyd"))
-        from paddleocr import PaddleOCR
+        with contextlib.redirect_stdout(sys.stderr):
+            from paddleocr import PaddleOCR
 
-        engine = PaddleOCR(
-            text_detection_model_name=detection,
-            text_detection_model_dir=str(paths[0]),
-            text_recognition_model_name=recognition,
-            text_recognition_model_dir=str(paths[1]),
-            device="cpu",
-            enable_mkldnn=False,
-            cpu_threads=2,
-            use_doc_orientation_classify=False,
-            use_doc_unwarping=False,
-            use_textline_orientation=False,
-        )
+            engine = PaddleOCR(
+                text_detection_model_name=detection,
+                text_detection_model_dir=str(paths[0]),
+                text_recognition_model_name=recognition,
+                text_recognition_model_dir=str(paths[1]),
+                device="cpu",
+                enable_mkldnn=False,
+                cpu_threads=2,
+                use_doc_orientation_classify=False,
+                use_doc_unwarping=False,
+                use_textline_orientation=False,
+            )
+        yield engine
+
+
+def recognize(engine, path):
+    with contextlib.redirect_stdout(sys.stderr):
         result = next(iter(engine.predict(path)))
     return [
         {"text": text, "confidence": float(score), "bbox": [int(v) for v in box]}
@@ -81,8 +88,14 @@ if __name__ == "__main__":
 
     sys.addaudithook(offline)
     try:
-        rows = read_page(sys.argv[1], sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]))
-        print(json.dumps(rows, ensure_ascii=True, allow_nan=False))
+        path = sys.argv[1]
+        with recognizer(sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4])) as engine:
+            incoming = sys.stdin.buffer if path == "--stream" else (json.dumps(path).encode(),)
+            for position, raw in enumerate(incoming):
+                if position >= 6 or len(raw) > 8192:
+                    raise ValueError("Page budget exceeded.")
+                rows = recognize(engine, json.loads(raw))
+                print(json.dumps(rows, ensure_ascii=True, allow_nan=False), flush=True)
     except Exception as exc:
         print(type(exc).__name__, file=sys.stderr)
         raise SystemExit(1) from None

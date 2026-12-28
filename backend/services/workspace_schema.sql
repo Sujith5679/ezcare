@@ -130,3 +130,10 @@ CREATE TABLE IF NOT EXISTS guest_reports (
   body BLOB NOT NULL,
   expires INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS guest_measurements (
+  id TEXT PRIMARY KEY,
+  session TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, value TEXT NOT NULL, unit TEXT NOT NULL, observed INTEGER NOT NULL,
+  note TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS guest_measurement_owner ON guest_measurements(session,observed);

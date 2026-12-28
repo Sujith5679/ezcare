@@ -28,7 +28,7 @@ async def local_requests(request: Request, next_handler):
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         origin = request.headers.get("origin")
         if (request.headers.get("sec-fetch-site") == "cross-site"
-                or origin is not None and origin not in {config.UI_ORIGIN, "http://127.0.0.1:8780"}):
+                or origin is not None and origin not in {config.UI_ORIGIN, config.API_ORIGIN}):
             return JSONResponse({"detail": "Use the local EzCare application."}, 403)
         try:
             length = int(request.headers.get("content-length", "0"))
@@ -47,7 +47,8 @@ async def local_requests(request: Request, next_handler):
 @app.get("/api/status")
 def status():
     return {"ready": True, "provider": config.PROVIDER, "model": config.MODEL,
-            "provider_notice": configured(), "native_tools": NATIVE_TOOLS}
+            "provider_notice": configured(), "native_tools": NATIVE_TOOLS,
+            "asset_bundle_present": (config.KNOWLEDGE / config.ASSET_MANIFEST).is_file()}
 
 
 @app.get("/api/discovery/options")

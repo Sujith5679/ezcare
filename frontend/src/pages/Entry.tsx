@@ -8,17 +8,16 @@ export function Landing() {
     <section className="hero">
       <div className="hero-copy">
         <h1>Health information, with sources.</h1>
-        <p>Ask general health questions, find hospitals and clinics in India, and review fictional medical reports in your local workspace.</p>
+        <p>Ask a health question, understand a report, or find doctors and hospitals in India.</p>
         <div className="actions"><a className="button" href="#assistant">Open assistant <WorkspaceIcon name="arrow" /></a><a className="button secondary" href="#discovery">Find care</a></div>
       </div>
       <div className="hero-media"><img src={hero} alt="Two people looking at a phone together" /></div>
     </section>
     <div className="landing-features">
-      <a href="#assistant" className="card"><WorkspaceIcon name="sparkles" /><h2>Health assistant</h2><p>Ask a question or look for evidence in the local reference collection.</p></a>
+      <a href="#assistant?topic=medication" className="card"><WorkspaceIcon name="pill" /><h2>Medication information</h2><p>Look up a medicine by name.</p></a>
       <a href="#discovery" className="card"><WorkspaceIcon name="pin" /><h2>Find care</h2><p>Browse mapped hospitals, clinics and doctor practices with source links.</p></a>
-      <a href="#dashboard" className="card"><WorkspaceIcon name="file" /><h2>Review reports</h2><p>Transcribe a printed sample report, review its fields and save corrections.</p></a>
+      <a href="#reports" className="card"><WorkspaceIcon name="file" /><h2>Review a report</h2><p>Upload, check the extracted values, and correct the transcription.</p></a>
     </div>
-    <p className="fine-print">Experimental and for fictional records. For an emergency in India, call <a href="tel:112">112</a>.</p>
   </>
 }
 
@@ -41,12 +40,13 @@ export function Authentication({ register, signedIn }: { register: boolean; sign
   return <section className="auth card">
     <div className="square-icon"><WorkspaceIcon name="shield" /></div>
     <h1>{register ? 'Create an account' : 'Sign in'}</h1>
-    <p className="muted">Use fictional information for this local research app.</p>
+    <p className="muted">{register ? 'Choose a patient or doctor account to set up your workspace.' : 'Access your reports, appointments and care team.'}</p>
     <form className="form" onSubmit={submit}>
       {register && <label>Display name<input name="name" required maxLength={70} autoComplete="name" /></label>}
       <label>Email<input name="email" type="email" maxLength={254} required autoComplete="email" /></label>
       <label>Password<input name="password" type="password" maxLength={128} minLength={register ? 12 : 1} required autoComplete={register ? 'new-password' : 'current-password'} /></label>
-      {register && <label>Account type<select name="role"><option value="patient">Patient</option><option value="doctor">Doctor</option></select></label>}
+      {register && <label>Account type<select name="role"><option value="patient">Patient</option><option value="doctor">Doctor</option></select>
+        <small>Doctor accounts need a credential review before accepting consultations.</small></label>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button" disabled={busy}>{busy ? 'Working…' : register ? 'Create account' : 'Sign in'}</button>
     </form>

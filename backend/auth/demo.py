@@ -13,6 +13,7 @@ CREDENTIALS = config.DATA / "demo-credentials.json"
 def seed():
     # Reserve both demonstration email addresses in public registration.
     initialize()
+    provision_local_development()
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         existing = {row["email"]: row for row in db.execute(
@@ -59,6 +60,12 @@ def seed():
         temp = CREDENTIALS.with_suffix(".tmp")
         temp.write_text(json.dumps(details, indent=2), encoding="utf-8")
         temp.replace(CREDENTIALS)
+
+
+def provision_local_development():
+    from .local_development import provision
+
+    provision()
 
 
 if __name__ == "__main__":

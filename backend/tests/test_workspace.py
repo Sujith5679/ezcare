@@ -103,6 +103,14 @@ def test_connected_workflow_with_revocation_and_restart(isolated):
         item = summary["id"]
         clinical = f"/api/care/clinical/{item}"
         assert ok(patient.get(root + "/drafts")) == []
+        rejected = ok(doctor.post(root + "/drafts", json={"kind": "summary", "body": "Rejected sample content"}), 201)["id"]
+        rejection = f"/api/care/clinical/{rejected}/review"
+        before = ok(patient.get("/api/workspace/notifications"))
+        assert doctor.put(rejection, json={**C, "revision": 1, "state": "rejected"}).status_code == 422
+        ok(doctor.put(rejection, json={**C, "revision": 1, "state": "rejected", "note": "Incomplete sample"}), 204)
+        assert ok(patient.get(root + "/drafts")) == []
+        assert ok(patient.get("/api/workspace/notifications")) == before
+        assert doctor.put(rejection, json={**C, "revision": 1, "state": "approved"}).status_code == 409
         assert outsider.put(clinical + "/review", json={**C, "revision": 1, "state": "approved"}).status_code == 404
         ok(doctor.put(clinical + "/review", json={**C, "revision": 1, "state": "clarification", "note": "Check the sample"}), 204)
         assert ok(patient.get(root + "/drafts")) == []
@@ -200,7 +208,10 @@ def test_mixed_multipage_report_preserves_source_and_literal_corrections(isolate
         uploaded = ok(user.post("/api/reports", files={"file": ("mixed.pdf", pdf.getvalue(), "application/pdf")}), 201)
         assert len(uploaded["pages"]) == 6
         assert uploaded["pages"][0]["method"] == "embedded_pdf_text"
-        assert uploaded["pages"][5]["method"] == "tesseract_ocr"
+        scanned_page = uploaded["pages"][5]
+        assert scanned_page["method"] in {"tesseract_ocr", "paddle_ocr"}
+        assert scanned_page["coordinate_space"] == "rendered_page_pixels"
+        assert any("93" in line["text"] for line in scanned_page["lines"])
         assert uploaded["prescription_entries"][0]["medicine"]["text"] == "Fictional tablet"
         assert uploaded["prescription_entries"][0]["strength"]["text"] == "Unreadable"
         basename = "/api/reports/" + uploaded["id"]

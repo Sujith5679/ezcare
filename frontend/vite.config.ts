@@ -5,8 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: '127.0.0.1',
-    port: 5180,
+    port: Number(process.env.EZCARE_UI_PORT ?? 5180),
     strictPort: true,
-    proxy: { '/api': { target: 'http://127.0.0.1:8780' } },
+    proxy: { '/api': { target: `http://127.0.0.1:${process.env.EZCARE_API_PORT ?? 8780}` } },
   },
 })

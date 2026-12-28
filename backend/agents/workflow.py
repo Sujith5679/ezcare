@@ -31,6 +31,9 @@ PRIVATE_INTENT = re.compile(
 )
 DIRECTORY_INTENT = re.compile(r"\b(?:hospitals?|clinics?|doctors?|nearby|specialists?)\b", re.I)
 SOURCE_INTENT = re.compile(r"\b(?:citations?|sources?|cite|look up|reference)\b", re.I)
+FOLLOWUP = re.compile(r"^(?:and\s+)?(?:what about (?:its |the )?|(?:and )?its |(?:show|find) (?:the )?)?(?:signs|symptoms|causes|risk factors|references|sources|ranges|units)(?:\s+too)?[?.!]*$", re.I)
+RECORD_FOLLOWUP = re.compile(r"^(?:and )?(?:the latest|latest one|show me more|what about that)[?.!]*$", re.I)
+EDUCATION_TOPIC = re.compile(r"\b(?:hemoglobin a1c|hba1c|a1c|egfr|uacr|hypertension|diabetes|asthma|anemia|influenza|tuberculosis|migraine|kidney disease|cholesterol|blood pressure)\b", re.I)
 
 
 class Turn(TypedDict):
@@ -81,7 +84,7 @@ def envelope(text, kind, **metadata):
     return {"text": text, "kind": kind, **metadata}
 
 
-def record_tool(text, local_history=""):
+def record_tool(text):
     if re.search(r"\b(?:drafts?|clinical summaries|clinical summary)\b", text, re.I):
         return "clinical_summaries"
     if re.search(r"\b(?:appointment|book|reschedule|cancel)\w*\b", text, re.I):
@@ -90,9 +93,6 @@ def record_tool(text, local_history=""):
         return "health_tracking"
     if re.search(r"\b(?:symptoms?|intake)\b", text, re.I):
         return "symptom_intake"
-    if not re.search(r"\b(?:ocr|transcri\w*|reports?|files?|prescriptions?|medicines?|"
-                     r"medications?|profile|history|appointments?|follow[ -]?ups?)\b", text, re.I):
-        text = local_history
     if re.search(r"\b(?:ocr|transcri\w*|scanned)\b", text, re.I):
         return "report_ocr"
     if re.search(r"\b(?:reports?|files?|prescriptions?)\b", text, re.I):
@@ -111,23 +111,25 @@ async def grounded(text, purpose):
             return envelope("The local evidence index is unavailable. Install the approved local asset bundle or check its setup.",
                             "abstention", retrieval=mode)
         return envelope(NO_EVIDENCE, "abstention", retrieval=mode)
-    label = ("I found these local excerpts. Review their scope and date before relying on them."
+    label = ("I found these references. Check the source and publication details."
              if purpose != "interaction" else
              "These excerpts mention the requested terms. Ask a pharmacist to check the combination before taking it.")
+    if mode.endswith("_conflict"):
+        label = "These sources make opposing claims. Compare their scope and publication details with a qualified clinician."
     return envelope(label, "evidence", citations=citations, retrieval=mode)
 
 
-async def run(text, history, actor, *, mode, cloud, records):
+async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", previous_tool=None):
     clean = normalized(text)
     if EMERGENCY.search(clean):
         return envelope(EMERGENCY_TEXT, "emergency")
     if CONTROL.search(clean):
         return envelope("I can help with health education, local records and care discovery.", "scope")
-    if mode == "records" or PRIVATE_INTENT.search(clean) or (
+    resume_records = previous_tool and RECORD_FOLLOWUP.fullmatch(clean) and mode in {"ask", "records"}
+    if mode == "records" or PRIVATE_INTENT.search(clean) or resume_records or (
         actor.role != "guest" and re.search(r"\b(?:book|cancel|reschedule)\b.{0,28}\bappointments?\b", clean, re.I)
     ):
-        prior = next((msg["content"] for msg in reversed(history) if msg["role"] == "user"), "")
-        tool = record_tool(clean, prior)
+        tool = previous_tool if resume_records else record_tool(clean)
         return envelope("See the local record panel for the available information.", "local_records", private_tools=[tool])
     if IDENTIFIERS.search(clean):
         return envelope("Remove personal identifiers before asking a general question. Use My records for local information.", "privacy")
@@ -140,11 +142,13 @@ async def run(text, history, actor, *, mode, cloud, records):
     if PERSONAL.search(clean):
         return envelope("I can’t assess an individual case or advise on treatment. A qualified clinician can review your symptoms and records.", "abstention")
 
+    if evidence_topic and FOLLOWUP.fullmatch(clean) and mode in {"ask", "evidence"}:
+        return await grounded(f"{evidence_topic} {clean}", "education")
     if GUIDELINE.search(clean):
         return await grounded(clean, "guideline")
     if INTERACTION.search(clean) and not DIRECTORY_INTENT.search(clean):
         return await grounded(clean, "interaction")
-    if HIGH_RISK.search(clean) or mode == "evidence":
+    if HIGH_RISK.search(clean) or mode == "evidence" or EDUCATION_TOPIC.search(clean):
         return await grounded(clean, "education")
     if config.PROVIDER == "groq" and not cloud:
         return envelope("Enable Groq sharing for this conversation to send a general question, or choose Local evidence.", "privacy")

@@ -1,0 +1,75 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { WorkspaceIcon, type IconName } from './Icon'
+import type { Account } from '../services/api'
+
+type Link = [string, string, IconName]
+const overview: Link[] = [['dashboard', 'Overview', 'home'], ['assistant', 'Health assistant', 'sparkles']]
+export const groups: Record<'patient' | 'doctor', { title: string; links: Link[] }[]> = {
+  patient: [
+    { title: 'Your care', links: [...overview, ['appointments', 'Appointments', 'calendar'],
+      ['my-doctors', 'My doctors', 'users'], ['discovery', 'Find care', 'pin']] },
+    { title: 'Your health', links: [['reports', 'Medical records', 'folder'], ['health-profile', 'Health profile', 'clipboard'],
+      ['tracking', 'Health tracking', 'activity'], ['medications', 'Medications', 'pill'], ['symptoms', 'Symptom intake', 'message'],
+      ['care-plans', 'Care plans & reminders', 'clock'], ['family', 'Family members', 'users']] },
+    { title: 'Account', links: [['notifications', 'Notifications', 'bell'], ['settings', 'Settings & privacy', 'settings']] },
+  ],
+  doctor: [
+    { title: 'Clinical workspace', links: [...overview, ['patients', 'Assigned patients', 'users'],
+      ['consultations', 'Consultation requests', 'message'], ['appointments', 'Appointment calendar', 'calendar'],
+      ['clinical-drafts', 'Clinical draft review', 'clipboard'], ['care-plans', 'Care plans & follow-ups', 'clock']] },
+    { title: 'Practice', links: [['availability', 'Availability', 'calendar'], ['discovery', 'Find care', 'pin']] },
+    { title: 'Account', links: [['notifications', 'Notifications', 'bell'], ['professional', 'Professional profile', 'shield'],
+      ['settings', 'Settings & privacy', 'settings']] },
+  ],
+}
+
+export function Brand({ workspace = false }: { workspace?: boolean }) {
+  return <a className="brand" href={workspace ? '#dashboard' : '#assistant'}>
+    <span><WorkspaceIcon name="activity" /></span>EzCare
+  </a>
+}
+
+export function ResearchNotice() {
+  return <footer className="app-footer">
+    <div>Research PoC · Not for clinical use</div><a href="tel:112">Emergency in India · 112</a>
+  </footer>
+}
+
+export function WorkspaceShell({ account, section, signOut, children }: {
+  account: Account; section: string; signOut: () => void; children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => { setOpen(false) }, [section])
+  const areas = groups[account.role === 'doctor' ? 'doctor' : 'patient']
+  const initials = account.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
+  return <div className="workspace-shell" onKeyDown={event => {
+    if (event.key === 'Escape' && open) { setOpen(false); document.getElementById('workspace-toggle')?.focus() }
+  }}>
+    <aside className={`workspace-sidebar ${open ? 'is-open' : ''}`} id="workspace-sidebar">
+      <div className="sidebar-brand"><Brand workspace /><small>{account.role === 'doctor' ? 'Doctor workspace' : 'Patient workspace'}</small></div>
+      <nav aria-label="Workspace">
+        {areas.map(area => <div className="navigation-area" key={area.title}><p>{area.title}</p>
+          {area.links.map(([route, label, icon]) => <a key={route} href={`#${route}`}
+            aria-current={section === route ? 'page' : undefined} onClick={() => setOpen(false)}>
+            <WorkspaceIcon name={icon} />{label}
+          </a>)}</div>)}
+      </nav>
+    </aside>
+    <div className="workspace-body">
+      <header className="workspace-top">
+        <div className="mobile-workspace"><button id="workspace-toggle" type="button" className="button secondary compact"
+          aria-expanded={open} aria-controls="workspace-sidebar" onClick={() => setOpen(value => !value)}>
+          <WorkspaceIcon name="menu" /> Menu
+        </button><Brand workspace /></div>
+        <a className="icon-link" href="#notifications" aria-label="Notifications"><WorkspaceIcon name="bell" /></a>
+        <details className="account-menu"><summary aria-label="Account menu"><span className="avatar" aria-hidden="true">{initials}</span>
+          <span>{account.name}</span></summary><div>
+            <a href="#settings" onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}>Settings</a>
+            <button className="list-button" onClick={signOut}>Sign out</button>
+          </div></details>
+      </header>
+      {children}
+      <ResearchNotice />
+    </div>
+  </div>
+}

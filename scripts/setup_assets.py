@@ -15,7 +15,7 @@ from backend.rag import retrieval
 from backend.sources import digest, file_hash, readonly
 
 DESTINATION = config.ROOT / "data/assets"
-MANIFEST = "bundle.json"
+MANIFEST = config.ASSET_MANIFEST
 SCHEMA = 1
 MAX_BYTES = 15 * 1024**3
 CORE_ARTIFACTS = (

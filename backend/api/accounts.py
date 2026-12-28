@@ -7,10 +7,11 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from .. import config
 from ..auth.demo import DOCTOR, PATIENT
 from ..auth.session import COOKIE, DUMMY, EMAIL, get_actor, new_session, password_hash, remove, require, verify_password
 from ..database import connect, consent, identifier, record_summary
-from ..services.workspace import summary
+from ..services.workspace import now, summary, visits
 import json
 
 router = APIRouter()
@@ -53,6 +54,12 @@ class Consent(BaseModel):
     granted: bool
 
 
+class ChangePassword(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current: str = Field(min_length=1, max_length=128)
+    replacement: str = Field(min_length=12, max_length=128)
+
+
 @router.get("/session")
 def session(request: Request):
     actor = get_actor(request)
@@ -76,8 +83,8 @@ def guest(request: Request, response: Response):
 def register(payload: Signup, request: Request, response: Response):
     rate_limit("register", 12, 60)
     email = payload.email.strip().lower()
-    if not EMAIL.fullmatch(email) or email in {PATIENT, DOCTOR}:
-        raise HTTPException(422, "Enter a valid, non-demo email address.")
+    if not EMAIL.fullmatch(email) or email in {PATIENT, DOCTOR, *config.LOCAL_ACCOUNTS}:
+        raise HTTPException(422, "Enter a valid email address available for registration.")
     if len(payload.password) < 12 or not payload.name.strip():
         raise HTTPException(422, "Enter your display name and a password of at least 12 characters.")
     user = identifier()
@@ -102,9 +109,10 @@ def login(payload: Login, request: Request, response: Response):
     rate_limit("login", 20, 60)
     with connect() as db:
         row = db.execute("SELECT id,password FROM users WHERE email=?", (payload.email.strip().lower(),)).fetchone()
-    if not verify_password(payload.password, row["password"] if row else DUMMY) or not row:
+    if (not verify_password(payload.password, row["password"] if row else DUMMY)
+            or not row or not config.uses_local_account(request, payload.email.strip().lower())):
         raise HTTPException(401, "Email or password is incorrect.")
-    new_session(request, response, row["id"])
+    new_session(request, response, row["id"], verified_password=row["password"])
 
 
 @router.post("/logout", status_code=204)
@@ -126,17 +134,45 @@ def profile(payload: Profile, request: Request):
                        (payload.name.strip(), actor.id, actor.id))
 
 
+@router.put("/password", status_code=204)
+def change_password(payload: ChangePassword, request: Request, response: Response):
+    actor = require(request)
+    if actor.demo:
+        raise HTTPException(403, "Sample account passwords are managed by the workstation owner.")
+    rate_limit(f"password:{actor.id}", 6, 60)
+    if payload.current == payload.replacement:
+        raise HTTPException(422, "Choose a different password.")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        current = db.execute("SELECT password FROM users WHERE id=?", (actor.id,)).fetchone()
+        if not current or not verify_password(payload.current, current["password"]):
+            raise HTTPException(403, "The current password is incorrect.")
+        replacement = password_hash(payload.replacement)
+        db.execute("UPDATE users SET password=? WHERE id=?", (replacement, actor.id))
+        db.execute("DELETE FROM sessions WHERE user_id=?", (actor.id,))
+    new_session(request, response, actor.id, verified_password=replacement)
+
+
 @router.get("/dashboard")
 def dashboard(request: Request):
     actor = require(request)
     with connect() as db:
+        current_time = now()
+        schedule = [row for row in reversed(visits(db, actor))
+                    if row["status"] == "booked" and row["starts"] >= current_time]
+        common = {"upcoming": schedule[:4], "unread": db.execute(
+            "SELECT count(*) FROM notifications WHERE recipient=? AND read=0", (actor.id,),
+        ).fetchone()[0]}
         if actor.role == "patient":
             allowed = consent(db, actor.id, "records")
             reports = db.execute(
                 "SELECT id,label FROM reports WHERE coalesce(profile,patient)=? AND saved=1 ORDER BY created DESC,id", (actor.id,)
             ).fetchall() if allowed else []
-            return {"consent": allowed, "records": record_summary(db, actor.id) if allowed else {},
-                    "report_count": len(reports), "reports": [dict(row) for row in reports[:3]]}
+            reading = db.execute("SELECT kind,value,unit,observed FROM tracked_health WHERE profile=? ORDER BY observed DESC LIMIT 1",
+                                 (actor.id,)).fetchone() if allowed else None
+            return {**common, "consent": allowed, "records": record_summary(db, actor.id) if allowed else {},
+                    "report_count": len(reports), "reports": [dict(row) for row in reports[:3]],
+                    "latest_measurement": dict(reading) if reading else None}
         patients = db.execute("""
             SELECT p.*,u.demo,c.scopes,c.id AS care FROM care_requests c
             JOIN health_profiles p ON p.id=c.profile JOIN users u ON u.id=p.owner
@@ -144,7 +180,11 @@ def dashboard(request: Request):
             JOIN consents g ON g.patient=p.owner AND g.scope='records' AND g.grantee='self' AND g.granted=1
             WHERE c.doctor=? AND c.state='accepted' AND d.status IN ('verified','demo') ORDER BY p.name
         """, (actor.id,))
-        return {"patients": [{"id": row["id"], "name": row["name"], "demo": row["demo"], "care": row["care"],
+        pending = db.execute("""SELECT count(*) FROM care_requests c JOIN health_profiles p ON p.id=c.profile
+            JOIN consents g ON g.patient=p.owner AND g.scope='records' AND g.grantee='self' AND g.granted=1
+            WHERE c.doctor=? AND c.state='pending'""", (actor.id,)).fetchone()[0]
+        return {**common, "pending_consultations": pending,
+                "patients": [{"id": row["id"], "name": row["name"], "demo": row["demo"], "care": row["care"],
                               "records": summary(db, row, set(json.loads(row["scopes"])) & {"history", "medication"})}
                              for row in patients]}
 

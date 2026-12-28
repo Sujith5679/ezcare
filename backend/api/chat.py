@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .. import config
 from ..agents.safety import EMERGENCY, HIGH_RISK, IDENTIFIERS, PERSONAL, normalized
-from ..agents.workflow import PRIVATE_INTENT, run
+from ..agents.workflow import EDUCATION_TOPIC, FOLLOWUP, PRIVATE_INTENT, run
 from ..auth.session import get_actor
 from ..database import connect, identifier
 from ..providers.chat import ProviderError
@@ -47,7 +47,8 @@ def transcript(conversation: str, request: Request):
     actor = actor_for(request)
     with connect() as db:
         owned(db, actor.owner, conversation)
-        return [{"role": row["role"], "text": row["text"], **json.loads(row["metadata"])}
+        return [{"role": row["role"], "text": row["text"],
+                 **{k: v for k, v in json.loads(row["metadata"]).items() if not k.startswith("_")}}
                 for row in db.execute(
                     "SELECT role,text,metadata FROM messages WHERE conversation=? ORDER BY id", (conversation,)
                 )]
@@ -68,6 +69,7 @@ class Message(BaseModel):
     mode: Literal["ask", "records", "evidence", "laboratory", "medication"] = "ask"
     cloud: bool = False
     records: bool = False
+    profile: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
     @field_validator("text")
     @classmethod
@@ -94,13 +96,17 @@ async def message(payload: Message, request: Request):
         if len(pending) >= 4:
             raise HTTPException(429, "The local assistant is busy. Try again shortly.")
     conversation = payload.conversation or identifier()
-    history, revision = [], None
+    history, revision, previous = [], None, {}
     if payload.conversation:
         with connect() as db:
             entry = owned(db, actor.owner, conversation)
             revision = entry["revision"]
             if revision >= 150:
                 raise HTTPException(409, "Start a new conversation to keep the context manageable.")
+            last = db.execute("SELECT metadata FROM messages WHERE conversation=? AND role='assistant' ORDER BY id DESC LIMIT 1",
+                              (conversation,)).fetchone()
+            if last:
+                previous = json.loads(last["metadata"])
             for row in reversed(db.execute(
                 "SELECT role,text FROM messages WHERE conversation=? AND shareable=1 ORDER BY id DESC LIMIT ?",
                 (conversation, 4 if config.PROVIDER == "ollama" else 8),
@@ -110,9 +116,10 @@ async def message(payload: Message, request: Request):
         pending.add(actor.owner)
     async def answer():
         reply = await run(payload.text, history, actor, mode=payload.mode,
-                          cloud=payload.cloud, records=payload.records)
+                          cloud=payload.cloud, records=payload.records,
+                          evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"))
         tools = reply.pop("private_tools", [])
-        return reply, [await private_result(name, actor) for name in tools]
+        return reply, tools, [await private_result(name, actor, payload.profile) for name in tools]
 
     work = asyncio.create_task(answer())
     disconnected = asyncio.create_task(watch_disconnect(request))
@@ -125,7 +132,7 @@ async def message(payload: Message, request: Request):
             raise HTTPException(499, "The request was cancelled.")
         if work not in done:
             raise HTTPException(504, "The assistant exceeded its time limit. Try again.")
-        reply, local_cards = work.result()
+        reply, used_tools, local_cards = work.result()
         if await request.is_disconnected():
             raise HTTPException(499, "The request was cancelled.")
     except ProviderError as error:
@@ -145,6 +152,16 @@ async def message(payload: Message, request: Request):
                              or IDENTIFIERS.search(payload.text) or PERSONAL.search(payload.text)))
     text = reply["text"]
     metadata = {key: value for key, value in reply.items() if key != "text"}
+    if used_tools:
+        metadata["_tool"] = used_tools[0]
+    if reply["kind"] == "evidence":
+        topic_text = previous.get("_topic", "") if FOLLOWUP.fullmatch(normalized(payload.text)) else payload.text
+        topics = list(dict.fromkeys(part.casefold() for part in EDUCATION_TOPIC.findall(topic_text)))
+        excerpts = " ".join(f"{source['title']} {source['excerpt']}" for source in reply["citations"]).casefold()
+        supported = [topic for topic in topics if topic in excerpts]
+        if supported:
+            metadata["_topic"] = " and ".join(supported[:2])
+    saved_prompt = "Local record request" if used_tools else payload.text
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         if not db.execute("SELECT 1 FROM sessions WHERE id=? AND expires>unixepoch()", (actor.session,)).fetchone():
@@ -159,7 +176,7 @@ async def message(payload: Message, request: Request):
         ).rowcount:
             raise HTTPException(409, "This conversation changed. Reload it and try again.")
         db.execute("INSERT INTO messages(conversation,role,text,shareable) VALUES(?,'user',?,?)",
-                   (conversation, payload.text, shareable))
+                   (conversation, saved_prompt, shareable))
         db.execute("INSERT INTO messages(conversation,role,text,metadata,shareable) VALUES(?,'assistant',?,?,?)",
                    (conversation, text, json.dumps(metadata), shareable))
     return {"conversation": conversation, "assistant": {"role": "assistant", **reply, "local": local_cards}}

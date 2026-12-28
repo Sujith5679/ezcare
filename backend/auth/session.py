@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException, Request, Response
 
+from .. import config
 from ..database import connect, identifier
 
 COOKIE = "ezcare_simple"
@@ -57,7 +58,7 @@ def get_actor(request: Request):
             "LEFT JOIN users u ON s.user_id=u.id WHERE s.token_hash=? AND s.expires>unixepoch()",
             (token_hash(token),),
         ).fetchone()
-    if row is None:
+    if row is None or not config.uses_local_account(request, row["email"]):
         return None
     return Actor(row["session"], row["id"], row["email"], row["role"] or "guest",
                  row["name"] or "Guest", bool(row["demo"]))
@@ -72,11 +73,16 @@ def require(request, role=None):
     return actor
 
 
-def new_session(request: Request, response: Response, user_id=None):
+def new_session(request: Request, response: Response, user_id=None, *, verified_password=None):
     previous = get_actor(request)
     token = secrets.token_urlsafe(32)
     duration = SESSION_SECONDS if user_id else GUEST_SECONDS
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if verified_password is not None and not db.execute(
+            "SELECT 1 FROM users WHERE id=? AND password=?", (user_id, verified_password)
+        ).fetchone():
+            raise HTTPException(401, "Your credentials changed. Sign in again.")
         if previous:
             remove(db, previous)
         db.execute(

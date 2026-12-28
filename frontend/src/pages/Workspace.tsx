@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { api, type Account, type RecordItem } from '../services/api'
 import { ConnectedCare } from './ConnectedCare'
+import { AccountSettings } from './AccountSettings'
+import { MeasurementFields, measurementData } from './GuestTracking'
 import {
   ActionStatus, ChartView, LoadError, confirmation, dateLabel, doctorPages, iso, jsonRequest, patientPages,
   useAction, useLoad, type Doctor, type HealthView, type Overview, type Professional,
@@ -39,7 +41,7 @@ function RecordEditor({ base, kind, rows, reload, canEdit }: {
   </section>
 }
 
-function HealthProfile({ view, base, reload }: { view: HealthView; base: string; reload: () => void }) {
+function HealthProfile({ view, base, reload, family }: { view: HealthView; base: string; reload: () => void; family: boolean }) {
   const doctors = useLoad<Doctor[]>(view.owned ? '/workspace/doctors' : undefined)
   const state = useAction(reload)
   const canEdit = view.owned || view.permission === 'manage'
@@ -64,7 +66,7 @@ function HealthProfile({ view, base, reload }: { view: HealthView; base: string;
         </select></label>}
         <button className="button" disabled={state.busy}>Save health profile</button>
       </form> : <p><strong>Reported allergies</strong> {view.profile.allergies || 'No entries recorded.'}</p>}
-      {view.owned && <details><summary>Family and caregiver permissions</summary>
+      {view.owned && family && <details open><summary>Caregiver permissions</summary>
         <ul className="plain-list">{view.grants.map(grant => <li key={grant.email}>{grant.email} · {grant.permission}
           {' '}<button className="button danger compact" disabled={state.busy} onClick={() => {
             if (window.confirm('Revoke this caregiver’s access to this profile?')) void state.act(() => api(base + '/caregiver',
@@ -106,9 +108,7 @@ function Tracking({ view, base, reload, intake }: { view: HealthView; base: stri
             description: data.get('description'), duration: data.get('duration'), severity: Number(data.get('severity')), red_flag: data.has('urgent'),
           }))), 'Symptom intake saved.')
         } else {
-          void state.act(() => api(base + '/tracking', jsonRequest('POST', {
-            kind: data.get('kind'), value: data.get('value'), unit: data.get('unit'), observed: iso(data, 'observed'), note: data.get('note'),
-          })), 'Measurement saved.')
+          void state.act(() => api(base + '/tracking', jsonRequest('POST', measurementData(data))), 'Measurement saved.')
         }
       }}>
         {intake ? <>
@@ -116,15 +116,7 @@ function Tracking({ view, base, reload, intake }: { view: HealthView; base: stri
           <label>Duration<input name="duration" required maxLength={100} /></label>
           <label>Severity (0 to 10)<input name="severity" type="number" min="0" max="10" required /></label>
           <label className="check"><input name="urgent" type="checkbox" /> Emergency signs are present, such as difficulty breathing or severe bleeding</label>
-        </> : <>
-          <label>Measurement<select name="kind"><option value="weight">Weight</option><option value="systolic_pressure">Systolic blood pressure</option>
-            <option value="diastolic_pressure">Diastolic blood pressure</option><option value="pulse">Pulse</option><option value="temperature">Temperature</option>
-            <option value="glucose">Glucose</option><option value="other">Other measurement</option></select></label>
-          <label>Value<input name="value" inputMode="decimal" required pattern="[0-9]+(\.[0-9]+)?" /></label>
-          <label>Unit as measured<input name="unit" required maxLength={100} /></label>
-          <label>Date and time<input name="observed" type="datetime-local" required /></label>
-          <label>Notes<textarea name="note" maxLength={400} /></label>
-        </>}
+        </> : <MeasurementFields />}
         <button className="button" disabled={state.busy}>Save {intake ? 'intake' : 'measurement'}</button>
       </form>
     </section>}
@@ -163,9 +155,9 @@ function ProfessionalForm({ profile, reload }: { profile: Professional; reload: 
     ['authority', 'Issuing authority'], ['affiliation', 'Hospital or clinic affiliation'], ['preferences', 'Consultation preferences'],
   ]
   return <section className="card stack"><h2>{profile.name}</h2>
-    <p role="status">Credential review · {profile.status === 'demo' ? 'Fictional demo account' :
-      profile.status === 'verified' ? 'Approved by the local reviewer' : profile.status === 'rejected' ? 'Changes requested' : 'Pending manual review'}
-      {' '}· Version {profile.revision}</p>
+    <p role="status">{profile.status === 'demo' ? 'Sample practitioner · credentials are unverified' :
+      profile.status === 'verified' ? 'Credentials reviewed for this workspace' : profile.status === 'rejected' ? 'Changes requested' : 'Credentials pending review'}</p>
+    {profile.status !== 'demo' && <small>Profile version {profile.revision}</small>}
     {profile.review_note && <p>{profile.review_note}</p>}
     <ActionStatus state={state} />
     <form className="form" onSubmit={event => {
@@ -178,28 +170,26 @@ function ProfessionalForm({ profile, reload }: { profile: Professional; reload: 
   </section>
 }
 
-export function WorkspaceNavigation({ account, route }: { account: Account; route: string }) {
-  const items = account.role === 'doctor' ? doctorPages : patientPages
-  return <nav className="workspace-nav" aria-label={account.role === 'doctor' ? 'Doctor workspace' : 'Patient workspace'}>
-    {items.map(([path, label]) => <a key={path} href={`#${path}`} aria-current={route === path ? 'page' : undefined}>{label}</a>)}
-  </nav>
-}
-
-export function Workspace({ route, account }: { route: string; account: Account }) {
+export function Workspace({ route, account, refreshAccount, selection }: {
+  route: string; account: Account; refreshAccount: () => Promise<void>; selection?: string
+}) {
   const source = useLoad<Overview>('/workspace')
   const [selected, setSelected] = useState('')
-  const showProfile = ['health-profile', 'medications', 'tracking', 'symptoms'].includes(route)
-  const active = selected || source.value?.profiles?.[0]?.id
+  const family = route === 'family'
+  const showProfile = ['family', 'health-profile', 'medications', 'tracking', 'symptoms'].includes(route)
+  const profiles = (source.value?.profiles || []).filter(profile => !family || profile.relationship !== 'self')
+  const active = selected || profiles[0]?.id
   const base = active ? '/workspace/profiles/' + active : ''
   const details = useLoad<HealthView>(showProfile && base ? base : undefined)
   const state = useAction(source.refresh)
-  const label = [...patientPages, ...doctorPages].find(([key]) => key === route)?.[1] || 'Workspace'
+  const label = (account.role === 'doctor' ? doctorPages : patientPages).find(([key]) => key === route)?.[1] || 'Workspace'
   let page: ReactNode = null
   if (route === 'notifications') page = <Notifications />
   else if (route === 'professional' && source.value?.professional) {
     page = <ProfessionalForm key={source.value.professional.revision} profile={source.value.professional} reload={source.refresh} />
   } else if (route === 'settings' && source.value) {
-    page = <section className="card stack"><h2>Record consent</h2>
+    page = <div className="stack"><AccountSettings account={account} refresh={refreshAccount} />
+      {account.role === 'patient' && <section className="card stack"><h2>Record consent</h2>
       <p>{source.value.consent ? 'Local record access is enabled.' : 'Local record access is paused.'}</p>
       <ActionStatus state={state} />
       <button className="button" disabled={state.busy} onClick={() => {
@@ -207,20 +197,21 @@ export function Workspace({ route, account }: { route: string; account: Account 
           void state.act(() => api('/consent/records', jsonRequest('PUT', { granted: !source.value?.consent })))
         }
       }}>{source.value.consent ? 'Revoke record consent' : 'Enable record consent'}</button>
-      <p><a href="#dashboard">Edit account display name</a></p></section>
+      </section>}</div>
   } else if (showProfile) {
     page = <div className="stack">
       <LoadError message={details.error} />
-      <label>Active profile<select value={active || ''} onChange={event => setSelected(event.target.value)}>
-        {source.value?.profiles?.map(profile => <option value={profile.id} key={profile.id}>{profile.name} · {profile.relationship}{profile.owned ? '' : ' · shared'}</option>)}
-      </select></label>
-      {details.value && (route === 'health-profile'
-        ? <HealthProfile key={active} view={details.value} base={base} reload={details.refresh} />
+      {profiles.length ? <label className="profile-picker">Profile<select value={active || ''} onChange={event => setSelected(event.target.value)}>
+        {profiles.map(profile => <option value={profile.id} key={profile.id}>{profile.name} · {profile.relationship}{profile.owned ? '' : ' · shared'}</option>)}
+      </select></label> : family ? <p className="card muted">No family profiles. Add a family member to manage their information separately.</p> : null}
+      {showProfile && !source.value?.consent && !details.value && <p><a href="#settings">Open record consent settings</a></p>}
+      {details.value && (route === 'health-profile' || family
+        ? <HealthProfile key={active} view={details.value} base={base} reload={details.refresh} family={family} />
         : route === 'medications'
           ? <RecordEditor key={active} base={base} kind="medication" canEdit={details.value.owned || details.value.permission === 'manage'}
               rows={details.value.chart.medication || []} reload={details.refresh} />
           : <Tracking key={active} view={details.value} base={base} reload={details.refresh} intake={route === 'symptoms'} />)}
-      {route === 'health-profile' && source.value?.consent && <details className="card"><summary>Add a family profile</summary>
+      {family && source.value?.consent && <details className="card"><summary>Add a family profile</summary>
         <ActionStatus state={state} />
         <form className="form" onSubmit={event => {
           event.preventDefault()
@@ -233,12 +224,10 @@ export function Workspace({ route, account }: { route: string; account: Account 
       </details>}
     </div>
   } else if (source.value) {
-    page = <ConnectedCare route={route} account={account} overview={source.value} refresh={source.refresh} />
+    page = <ConnectedCare route={route} account={account} overview={source.value} refresh={source.refresh} selection={selection} />
   }
   return <section>
-    <header className="page-heading"><div><p className="eyebrow">{account.role === 'doctor' ? 'Doctor workspace' : 'Patient workspace'}</p>
-      <h1>{label}</h1></div></header>
-    <WorkspaceNavigation account={account} route={route} />
+    <header className="page-heading"><h1>{label}</h1></header>
     <LoadError message={source.error} />
     {!source.error && !source.value ? <p role="status">Loading workspace…</p> : page}
   </section>

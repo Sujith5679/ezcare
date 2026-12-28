@@ -25,7 +25,7 @@ def ready(url):
 
 
 def ports_available():
-    for port in (5180, 8780):
+    for port in (config.UI_PORT, config.API_PORT):
         with socket.socket() as connection:
             try:
                 connection.bind(("127.0.0.1", port))
@@ -73,8 +73,8 @@ def main():
             processes.append(subprocess.Popen([str(bundled / "ollama.exe"), "serve"],
                                               cwd=config.ROOT, env=runner_env, creationflags=flags))
         processes.append(subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", "8780",
-             "--no-access-log", "--timeout-graceful-shutdown", "4"],
+            [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", str(config.API_PORT),
+             "--no-proxy-headers", "--no-access-log", "--timeout-graceful-shutdown", "4"],
             cwd=config.ROOT, env=env, creationflags=flags,
         ))
         # Vite has no need to inherit the provider's environment.
@@ -85,13 +85,15 @@ def main():
             cwd=FRONTEND, env=public_env, creationflags=flags,
         ))
         deadline = time.monotonic() + 35
-        while not (ready("http://127.0.0.1:8780/api/status") and ready(URL + "/api/status") and ready(URL)
+        while not (ready(config.API_ORIGIN + "/api/status") and ready(URL + "/api/status") and ready(URL)
                    and (not managed_ollama or ready(config.OLLAMA + "/api/tags"))):
             if time.monotonic() >= deadline or any(process.poll() is not None for process in processes):
                 raise ValueError("EzCare did not become ready. Check the service output.")
             time.sleep(0.35)
         print(f"EzCare Simple is ready at {URL}. Press Ctrl+C to stop the local services.", flush=True)
         print(f"Demo credentials file: {CREDENTIALS}", flush=True)
+        if not (config.KNOWLEDGE / config.ASSET_MANIFEST).is_file():
+            print("Optional local assets are missing. See README.md for installing the approved bundle.", flush=True)
         if config.PROVIDER == "groq" and not config.GROQ_KEY:
             print("Groq is unconfigured. Set GROQ_API_KEY in .env and restart when ready.", flush=True)
         if not arguments.no_browser:

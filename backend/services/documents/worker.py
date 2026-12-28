@@ -11,13 +11,14 @@ from pathlib import Path
 from pypdf import PdfReader
 
 
-def structured_rows(page):
+def table_rows(page):
     from .analysis import NUMBER, fields
     from .contracts import Extraction
 
     parsed = Extraction.model_validate({"sha256": "", "pages": [page]})
-    return sum(bool(row.value and row.unit and re.fullmatch(NUMBER, row.value.text))
-               for row in fields(parsed)[0])
+    findings = fields(parsed)[0]
+    numeric = sum(bool(row.value and row.unit and re.fullmatch(NUMBER, row.value.text)) for row in findings)
+    return numeric, len(findings)
 
 
 def looks_tabular(page):
@@ -27,6 +28,53 @@ def looks_tabular(page):
                 and re.search(r"\b(?:unit|reference)\b", text, re.I))
 
 
+def paddle(path, kind, numbers):
+    from .ocr import image_pages
+    from .paddle_ocr import PaddleOCR
+
+    with PaddleOCR() as adapter:
+        return image_pages(path, kind, adapter, numbers)
+
+
+def uncertain_table(page):
+    if not looks_tabular(page):
+        return False
+    numeric, total = table_rows(page)
+    return not numeric or numeric < total
+
+
+def review_fallback(path, kind, pages):
+    uncertain = [page for page in pages if len(page["lines"]) < 2
+                 or (page.get("confidence") is not None and page["confidence"] < .78)
+                 or uncertain_table(page)][:2]
+    if not uncertain:
+        return
+    try:
+        alternate = {page["number"]: page for page in paddle(path, kind, {page["number"] for page in uncertain})}
+    except (ValueError, OSError, subprocess.TimeoutExpired, ImportError, RuntimeError):
+        alternate = {}
+    for page in uncertain:
+        candidate = alternate.get(page["number"])
+        if candidate is None:
+            page["review_notes"] = ("Review this low-confidence page against the original.",)
+            continue
+        original_text = [line["text"] for line in page["lines"]]
+        alternative_text = [line["text"] for line in candidate["lines"]]
+        original_rows, _ = table_rows(page)
+        alternate_rows, _ = table_rows(candidate)
+        if (alternative_text and not original_text) or (
+            alternate_rows >= 2 and alternate_rows > original_rows and (candidate.get("confidence") or 0) >= .86
+        ):
+            replacement = {**candidate, "alternate_lines": tuple(original_text[:24]),
+                           "review_notes": ("PaddleOCR supplied additional text. Verify every value against the original.",)}
+            pages[pages.index(page)] = replacement
+        elif alternative_text and original_text != alternative_text:
+            page["review_notes"] = ("OCR engines produced different text. Check both against the original.",)
+            page["alternate_lines"] = tuple(alternative_text[:24])
+        else:
+            page["review_notes"] = ("Review this low-confidence page against the original.",)
+
+
 def native(path, kind, numbers=None):
     # Select the replaceable open-source adapter when installed. An unavailable
     # dependency falls back to Windows; invalid/failed OCR remains an explicit error.
@@ -34,33 +82,12 @@ def native(path, kind, numbers=None):
 
     engine = os.environ.get("EZCARE_OCR_ENGINE", "auto")
     if engine == "paddle":
-        from .paddle_ocr import PaddleOCR
-
-        return image_pages(path, kind, PaddleOCR(), numbers)
+        return paddle(path, kind, numbers)
     if engine != "windows" and executable() is not None:
         try:
             pages = image_pages(path, kind, numbers=numbers)
             if engine == "auto":
-                uncertain = next((page for page in pages if len(page["lines"]) < 2
-                                  or (page.get("confidence") is not None and page["confidence"] < .78)
-                                  or (looks_tabular(page) and not structured_rows(page))), None)
-                if uncertain:
-                    try:
-                        from .paddle_ocr import PaddleOCR
-
-                        alternate = image_pages(path, kind, PaddleOCR(), {uncertain["number"]})[0]
-                        original_text = [line["text"] for line in uncertain["lines"]]
-                        alternative_text = [line["text"] for line in alternate["lines"]]
-                        if (not original_text and alternative_text) or (not structured_rows(uncertain)
-                                and structured_rows(alternate) >= 2 and (alternate.get("confidence") or 0) >= .86):
-                            replacement = {**alternate, "alternate_lines": tuple(original_text[:24]),
-                                           "review_notes": ("PaddleOCR supplied additional text. Verify every value against the original.",)}
-                            pages = [replacement if page is uncertain else page for page in pages]
-                        elif original_text and alternative_text and original_text != alternative_text:
-                            uncertain["review_notes"] = ("OCR engines produced different text. Check both against the original.",)
-                            uncertain["alternate_lines"] = tuple(alternative_text[:24])
-                    except (ValueError, IndexError, OSError, subprocess.TimeoutExpired, ImportError, RuntimeError):
-                        uncertain["review_notes"] = ("Review this low-confidence page against the original.",)
+                review_fallback(path, kind, pages)
             return pages
         except ImportError:
             # Missing optional local decoding/rendering dependencies may use the

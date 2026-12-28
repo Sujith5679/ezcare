@@ -1,4 +1,5 @@
 from pathlib import Path
+from collections import defaultdict
 from os import environ
 from uuid import uuid4
 
@@ -7,6 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 
 from backend import config
+from backend.api import accounts
 from backend.auth import demo
 from backend.database import connect
 from backend.main import app
@@ -22,6 +24,8 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(demo, "CREDENTIALS", tmp_path / "demo.json")
     monkeypatch.setattr(config, "GROQ_KEY", "")
     monkeypatch.setattr(config, "PROVIDER", "groq")
+    monkeypatch.setattr(config, "LOCAL_DEVELOPMENT", False)
+    monkeypatch.setattr(accounts, "attempts", defaultdict(list))
     # TestClient's temporary directory is intentionally outside the app root.
     config.validate()
     return tmp_path

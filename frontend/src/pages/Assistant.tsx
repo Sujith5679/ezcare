@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DirectoryCards } from '../components/Directory'
 import { WorkspaceIcon } from '../components/Icon'
 import { api, errorText, safeLink, type Account, type Conversation, type Message, type Status } from '../services/api'
+import { useLoad, type Overview } from './WorkspaceSupport'
 
 function AssistantMessage({ message }: { message: Message }) {
   return <article className={`bubble ${message.role} ${message.kind === 'emergency' ? 'urgent' : ''}`}>
@@ -28,7 +29,6 @@ function AssistantMessage({ message }: { message: Message }) {
       {!panel.notice && !panel.items?.length && <p>No saved records are available.</p>}
       {panel.items?.map((item, i) => <div key={item.id ?? i}>
         <strong>{item.title ?? item.name}</strong>
-        {item.demo && <small>Fictional demo</small>}
         {item.email && <p>{item.email}</p>}{item.note && <p>{item.note}</p>}
         {item.findings?.map((finding, index) => <p key={index}>
           {item.corrections?.[`${index}.test_name`] ?? finding.test_name?.text}{' '}
@@ -39,18 +39,21 @@ function AssistantMessage({ message }: { message: Message }) {
         {item.pages?.map(page => <details key={page.number}><summary>Page {page.number} · {page.method.replaceAll('_', ' ')}</summary><pre>{page.text}</pre></details>)}
       </div>)}
     </section>)}
-    {message.provider && <small className="model-label">{message.provider === 'groq' ? 'Groq' : 'Ollama'} · {message.model}
-      {message.tool_calls?.length ? ` · ${message.tool_calls.map(name => name.replaceAll('_', ' ')).join(', ')}` : ''}</small>}
+    {message.provider && <small className="model-label">{message.provider === 'groq' ? 'Online answer' : 'On-device answer'}</small>}
   </article>
 }
 
-export function Assistant({ account, status }: { account: Account; status?: Status }) {
+export function Assistant({ account, status, startingMode = 'ask' }: {
+  account: Account; status?: Status; startingMode?: 'ask' | 'medication'
+}) {
   const [messages, setMessages] = useState<Message[]>([])
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [id, setId] = useState<string>()
   const [text, setText] = useState('')
-  const [mode, setMode] = useState<'ask' | 'evidence' | 'records' | 'medication' | 'laboratory'>('ask')
+  const [mode, setMode] = useState<'ask' | 'evidence' | 'records' | 'medication' | 'laboratory'>(startingMode)
   const [cloud, setCloud] = useState(false)
+  const [profile, setProfile] = useState('')
+  const { value: workspace } = useLoad<Overview>(account.role === 'patient' ? '/workspace' : undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const sending = useRef<AbortController | null>(null)
@@ -88,7 +91,7 @@ export function Assistant({ account, status }: { account: Account; status?: Stat
       if (!account.authenticated) await api('/guest', { method: 'POST', signal: controller.signal })
       const result = await api<{ conversation: string; assistant: Message }>('/conversations/message', {
         method: 'POST', signal: controller.signal,
-        body: JSON.stringify({ conversation: id, text: question, mode, cloud, records: account.authenticated }),
+        body: JSON.stringify({ conversation: id, text: question, mode, cloud, profile: mode === 'records' ? profile || undefined : undefined }),
       })
       setId(result.conversation)
       setMessages(current => [...current.map(message => ({ ...message, local: undefined })), { role: 'user', text: question }, result.assistant])
@@ -99,7 +102,9 @@ export function Assistant({ account, status }: { account: Account; status?: Stat
     } finally { sending.current = null; setBusy(false) }
   }
   return <section>
-    <header className="page-heading"><div><p className="eyebrow">{account.authenticated ? 'Your workspace' : 'Guest access'}</p><h1>Health assistant</h1><p>General education and public care discovery. For emergencies in India, call <a href="tel:112">112</a>.</p></div></header>
+    <header className="page-heading"><div><h1>Health assistant</h1>
+      <p>{account.authenticated ? 'Ask about a health topic or review information in your workspace.' :
+        'Ask a health question without creating an account. Guest conversations are temporary.'}</p></div></header>
     <div className="chat-layout">
       <aside className="card chat-history">
         <button className="button secondary" disabled={busy} onClick={reset}><WorkspaceIcon name="message" /> New conversation</button>
@@ -108,13 +113,14 @@ export function Assistant({ account, status }: { account: Account; status?: Stat
         {id && <button className="button danger" disabled={busy} onClick={() => void remove()}>Delete conversation</button>}
       </aside>
       <section className="card chat">
-        {status?.provider_notice && <p className="notice">{status.provider_notice} Local evidence is available below.</p>}
+        {status?.provider_notice && <p className="notice">Online chat is unavailable. You can still search health references, look up medicines and review reports.</p>}
         <div className="thread" aria-label="Conversation">
           {messages.length === 0 && <div className="chat-empty"><div className="square-icon"><WorkspaceIcon name="sparkles" /></div><h2>What would you like to know?</h2>
             <div className="suggestions">
               <button className="chip" onClick={() => { setMode('ask'); setText('Explain what public health means in plain language.') }}>Ask a general question</button>
               <button className="chip" onClick={() => { setMode('evidence'); setText('Hypertension') }}>Find local evidence</button>
-              <button className="chip" onClick={() => { setMode('ask'); setText('Find hospitals near Connaught Place, New Delhi.') }}>Find nearby hospitals</button>
+              <button className="chip" onClick={() => { setMode('medication'); setText('') }}>Look up a medicine</button>
+              <a className="chip" href="#reports">Review a report</a>
             </div></div>}
           {messages.map((message, index) => <AssistantMessage key={index} message={message} />)}
           {busy && <p role="status" className="muted">Working…</p>}
@@ -122,13 +128,18 @@ export function Assistant({ account, status }: { account: Account; status?: Stat
         </div>
         {error && <p role="alert" className="error">{error}</p>}
         <form className="composer" onSubmit={submit}>
-          <label>Sources and access<select value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
-            <option value="ask">Ask assistant</option><option value="evidence">Local evidence</option>
-            <option value="medication">Medication name or RxCUI</option><option value="laboratory">Laboratory name or LOINC code</option>
-            <option value="records">{account.authenticated ? 'Workspace records · local only' : 'Temporary reports · local only'}</option>
+          <label>What do you need?<select value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
+            <option value="ask">Ask the assistant</option><option value="evidence">Find health references</option>
+            <option value="medication">Look up a medicine</option><option value="laboratory">Look up a laboratory test</option>
+            <option value="records">{account.authenticated ? 'Review workspace records' : 'Review temporary reports or measurements'}</option>
           </select></label>
+          {mode === 'records' && workspace?.profiles && <label>Health profile<select disabled={busy} value={profile}
+            onChange={event => { setProfile(event.target.value); setMessages(current => current.map(message => ({ ...message, local: undefined }))) }}>
+            <option value="">My profile</option>{workspace.profiles.filter(item => item.relationship !== 'self').map(item =>
+              <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>}
           {mode === 'ask' && status?.provider === 'groq' && <label className="check"><input type="checkbox" checked={cloud} onChange={event => setCloud(event.target.checked)} /> Share general chat text with Groq for this conversation</label>}
-          <p className="muted">Use fictional information. Reports and saved records stay on this device.</p>
+          <p className="muted">Reports and saved records stay on this device.</p>
           <div className="composer-row"><textarea required maxLength={1800} aria-label="Message" placeholder="Type a message…" rows={2} value={text} onChange={event => setText(event.target.value)} />
             {busy ? <button className="button secondary" type="button" onClick={() => sending.current?.abort()}>Cancel</button> :
               <button className="button" type="submit" disabled={!text.trim()}><WorkspaceIcon name="send" /> Send</button>}

@@ -1,5 +1,57 @@
 # EzCare Simple verification
 
+## V0.2 refinement
+
+The role-based workspaces now use shared navigation, and the overview screens display real visits, sharing requests, reports, measurements and notifications from the API. Guests can use session-only tracking and report review. Patients can select their active family profile in record chat. Doctors review shared charts, summaries, care plans and follow-ups through the existing consent and revision checks. The two requested sample sign-ins require explicit local enablement and a loopback client.
+
+| Verification | Result |
+| --- | --- |
+| API and backend integration | Expanded from six to fourteen tests. The tests cover normal and local-only registration and login, session revocation, family grants, record-context isolation, appointment and review permissions, draft rejection and approval, reminders, report handling, citation integrity, OCR fallback routing and table segmentation. |
+| UI and browser | TypeScript and the Vite build passed. Edge exercised 32 primary pages at 1,365 and 390 pixels, with visual inspection at both widths. It used both requested sign-ins, saved temporary guest data, reviewed reports, generated and approved a private summary, booked an appointment, and acknowledged the released item. |
+| Windows clean source install | Installed Python and npm packages into an empty application copy. A code-only start initialized SQLite, returned the health status through Vite, served the included reference card and abstained when the external index was unavailable. A second start used the full pinned Python dependency list and the authorized asset root. |
+| Restart | FastAPI completed shutdown and the test listeners closed. A full restart preserved the browser-created appointment, measurement, reviewed report, approved draft acknowledgement and source citations. |
+| Provider and directory | The configured Groq model answered a fictional two-turn exchange, recovered the fictional name and selected the hospital tool. Delhi and Bengaluru each returned 12 live map entries. Local evidence returned fingerprinted citations. |
+| Asset integrity | Verified all 141 files in the authorized local bundle. A small transfer fixture passed installation, and an equal-size modification failed verification. The code-only checkout and the runtime with the verified bundle needed no Core, Gateway or Model repository. |
+
+### V0.2 retrieval comparison
+
+The expanded screen uses ten positive queries and two unsupported queries with fixed topic labels. Recall measures coverage of expected topics at rank three. nDCG credits the first retrieved source for each distinct expected topic. The grounding check counts correctly labeled sources that contain the expected terms in the displayed excerpt. Citation integrity checks source URL, locator and content hash. The opposition control is fictional and tests literal negation between separate source documents.
+
+| Metric | V0.1 | V0.2 |
+| --- | ---: | ---: |
+| Precision@3 | 0.367 | 0.467 |
+| Topic Recall@3 | 0.50 | 0.80 |
+| MRR@3 | 0.50 | 0.75 |
+| Topic nDCG@3 | 0.449 | 0.763 |
+| Verified citation integrity | 27/27 | 23/23 |
+| Evidence with expected terms | 11 | 14 |
+| Unsupported queries returning results | 1/2 | 0/2 |
+| Literal opposition control | Missed | Flagged |
+| First query | 14.18 s | 11.96 s |
+| Warm median | 1.44 s | 0.23 s |
+
+These results describe one Windows workstation and a fixed engineering screen. Evidence term matching does not establish clinical relevance or claim entailment. The earlier release results use a different retrieval set and are retained below.
+
+### V0.2 OCR comparison
+
+Both releases processed the same eight fictional documents, including a two-column table, a printed prescription and a three-page scanned PDF. Exact rows require the correct test name, value, unit and reference range. The separate forced-Paddle comparison measures the OCR worker directly on three scanned pages.
+
+| Metric | V0.1 | V0.2 |
+| --- | ---: | ---: |
+| Exact structured rows | 22/30 | 24/30 |
+| Exact numeric values | 22/30 | 28/30 |
+| Exact units | 24/30 | 30/30 |
+| Exact reference ranges | 22/30 | 24/30 |
+| Exact printed medication and strength | 1/1 | 1/1 |
+| Mean character error rate | 5.56% | 0.49% |
+| Mean word error rate | 8.13% | 3.33% |
+| Automatic mode median document time | 17.23 s | 14.80 s |
+| Forced Paddle, one three-page document | 64.76 s | 37.22 s |
+
+The rotated fixture held its result. The blurred and cursive-type fixtures lost one and two exact rows respectively. The automatic three-page scan improved from three to six exact rows. Six V0.2 rows contained an incorrect literal field, and the app retains source text and review controls. Cursive type is a printed font. Actual handwriting and representative clinical reports remain unvalidated. [V0.2 per-case results](docs/evaluation/v02-comparison.json)
+
+The separately supervised Windows OCR worker processed all three forced-Paddle pages in 35.3 seconds within the application timeout. The independent test app's SQLite integrity check returned `ok` after restart, with no guest uploads carried into the patient account.
+
 ## Independent workspaces and care integration
 
 The independent launcher ran with 141 verified asset files in Simple's own `data/assets` installation. Standalone Groq smoke checks blocked reads from Core, Gateway and Model after loading the test credential in memory. Repository status checks matched the pre-existing state of the three source repositories. The changes are uncommitted in Simple.

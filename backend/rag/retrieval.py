@@ -8,10 +8,11 @@ import time
 from functools import lru_cache
 
 from .. import config
-from ..agents.safety import CONTROL, IDENTIFIERS
+from ..agents.safety import CONTROL, IDENTIFIERS, PERSONAL
 from ..services.discovery.contracts import public_url
 from ..sources import digest, file_hash, readonly
 from .ranking import fuse, rerank
+from .reference_cards import references
 
 ROOT = config.KNOWLEDGE / "data"
 ARCHIVE = ("pretraining-education", "7ef19bbb7c515138427f21493d2b108b801debecb2502fddef47fd60ee7b5119")
@@ -22,7 +23,7 @@ MODELS = {
 }
 STOP = frozenset(
     "about after and any are before between both but can clinical could current define definition does drug effects "
-    "explain for from guideline guidelines guidance protocol have how information interaction interactions is it latest may "
+    "explain for from guideline guidelines guidance protocol have how information interaction interactions is it its latest may "
     "meaning medication medical medicine please possible recommendations safe should side signs symptoms take taking "
     "tell than the their there these this those together treatment use what when where which with would you".split()
 )
@@ -238,17 +239,29 @@ ALIASES = {
 }
 
 
+@lru_cache(maxsize=32)
+def public_embedding(topic):
+    return embed(topic)
+
+
+PUBLIC_TOPICS = frozenset((*ALIASES, *ALIASES.values(), "asthma", "hypertension", "diabetes", "migraine", "anemia"))
+
+
+def compound_parts(text):
+    parts = [part.strip(" ?.!,") for part in re.split(r"\band\b|;", text, maxsplit=1, flags=re.I)]
+    return parts if len(parts) == 2 and all(terms(part) for part in parts) else []
+
+
+def rewrite(text):
+    for phrase, term in ALIASES.items():
+        text = re.sub(r"\b" + re.escape(phrase) + r"\b", term, text, flags=re.I)
+    return text
+
+
 def query_paths(text, purpose):
-    paths = [text]
-    normalized = text.casefold()
-    alternatives = [value for key, value in ALIASES.items() if re.search(r"\b" + re.escape(key) + r"\b", normalized)]
-    if alternatives and purpose != "interaction":
-        paths.append(" ".join(alternatives))
-    if purpose == "education" and not alternatives:
-        parts = [part.strip(" ?.!,") for part in re.split(r"\band\b|;", text, maxsplit=1, flags=re.I)]
-        if len(parts) == 2 and all(len(terms(part)) >= 2 for part in parts):
-            paths.extend(parts)
-    return list(dict.fromkeys(paths))[:3]
+    parts = compound_parts(text) if purpose == "education" else []
+    alternatives = [rewrite(part) for part in parts or [text]] if purpose != "interaction" else []
+    return list(dict.fromkeys([text, *alternatives]))
 
 
 @lru_cache(maxsize=8)
@@ -280,9 +293,32 @@ def acceptable(source, wanted, purpose, published_after, semantic=None):
     )
 
 
+def opposing_pair(sources, wanted):
+    """Flag literal opposite wording across documents. Leave interpretation to the reader."""
+    claims = {}
+    for source in sources:
+        for raw in re.split(r"[.!?;]", source["excerpt"]):
+            statement = " ".join(raw.casefold().split()).strip(" ,:")
+            negatives = re.findall(r"\b(?:do not|does not|did not|not)\b", statement)
+            key = re.sub(r"\s+(?:do not|does not|did not|not)\s+", " ", statement)
+            if len(negatives) > 1 or len(key.split()) < 5 or not wanted.intersection(terms(key)):
+                continue
+            direction = bool(negatives)
+            opposing = claims.get((key, not direction))
+            if opposing and opposing["document"] != source["document"]:
+                return [opposing, source]
+            claims[(key, direction)] = source
+    return []
+
+
 def education(query, *, purpose="education", published_after=None, cancelled=lambda: False, seconds=20):
     import numpy as np
 
+    if CONTROL.search(query) or IDENTIFIERS.search(query) or PERSONAL.search(query):
+        return [], "scope_restricted"
+    cards = references(query) if purpose == "education" and not published_after else []
+    if cards and re.fullmatch(r"(?:what (?:is|are|does)|define|meaning of|explain)?\s*(?:a1c|hba1c|egfr|uacr|hemoglobin a1c|glomerular filtration rate|urine albumin)(?:\s+(?:test|mean|definition))*[?.!]*", query.strip(), re.I):
+        return cards, "reviewed_reference"
     paths = query_paths(query, purpose)
     token_set = set(terms(query))
     wanted = set(term for variant in paths for term in terms(variant))
@@ -307,6 +343,7 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
                     tokens = terms(variant)
                     if not tokens:
                         continue
+                    path_wanted = token_set if purpose == "interaction" else set(tokens)
                     if book:
                         hits = sorted(
                             ((key, len(set(tokens) & set(terms(source["title"])))) for key, source in rows),
@@ -320,10 +357,10 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
                     ranked = []
                     for key, score in hits:
                         source = by_key.get(key)
-                        if source and acceptable(source, token_set if purpose == "interaction" else wanted, purpose, published_after):
+                        if source and acceptable(source, path_wanted, purpose, published_after):
                             name = f"{generation}:{key}"
                             bank[name] = source
-                            title_hits = len(wanted & set(terms(source["title"])))
+                            title_hits = len(path_wanted & set(terms(source["title"])))
                             ranked.append(dict(id=name, body=source["excerpt"], score=score + title_hits * 3))
                     rankings[f"{generation}:bm25:{i}"] = sorted(ranked, key=lambda row: -row["score"])
         except (OSError, KeyError, ValueError, sqlite3.Error):
@@ -361,14 +398,16 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
             for i, variant in enumerate(paths[:2]):
                 if cancelled() or time.monotonic() >= timeout:
                     break
-                vector = embed(variant)
+                name = variant.strip().casefold()
+                vector = public_embedding(name) if name in PUBLIC_TOPICS else embed(variant)
+                path_wanted = token_set if purpose == "interaction" else set(terms(variant))
                 ranked = []
                 for generation, rows, matrix in snapshots:
                     scores = matrix @ vector
                     for k in np.argsort(-scores, kind="stable")[:24]:
                         key, source = rows[k]
                         score = float(scores[k])
-                        if not acceptable(source, token_set if purpose == "interaction" else wanted,
+                        if not acceptable(source, path_wanted,
                                           purpose, published_after, score):
                             continue
                         name = f"{generation}:{key}"
@@ -387,9 +426,19 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
             MODEL_LOCK.release()
     if cancelled():
         return [], "cancelled"
+    ranked = [bank[row.id] for row in order]
+    conflict = opposing_pair(ranked[:10], wanted)
+    if conflict:
+        return conflict, f"{mode}_conflict"
+    priority = []
+    if purpose == "education":
+        for part in compound_parts(query):
+            wanted_part = set(terms(rewrite(part)))
+            match = next((item for item in ranked if wanted_part.intersection(terms(item["title"]))), None)
+            if match:
+                priority.append(match)
     results, spans, context_chars = {}, set(), 0
-    for row in order:
-        item = bank[row.id]
+    for item in [*cards, *priority, *ranked]:
         if item["document"] in results or item["sha256"] in spans or context_chars + len(item["excerpt"]) > 4100:
             continue
         results[item["document"]] = item
@@ -397,7 +446,9 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
         context_chars += len(item["excerpt"])
         if len(results) == 3:
             break
-    return list(results.values()), mode if results else "no_evidence" if index_opened else "index_unavailable"
+    if results:
+        return list(results.values()), mode if ranked else "reviewed_reference"
+    return [], "no_evidence" if index_opened else "index_unavailable"
 
 
 async def aeducation(query, **options):

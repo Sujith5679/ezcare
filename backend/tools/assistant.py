@@ -3,16 +3,17 @@ import json
 from datetime import UTC, datetime
 from typing import Literal
 
+from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..api.accounts import rate_limit
 from ..api.reports import details, extract_upload, summaries
-from ..database import connect, consent, record_summary
+from ..database import connect
 from ..rag.retrieval import aeducation
 from ..services.discovery.contracts import PLACES, SPECIALTIES, Preferences
 from ..services.discovery.search import search
 from ..services.terminology import lookup
-from ..services.workspace import visits
+from ..services.workspace import subject, visits
 from ..agents.safety import CONTROL, IDENTIFIERS
 
 
@@ -63,7 +64,25 @@ def schemas(include_private):
     ]
 
 
-def private(name, actor):
+def active_profile(db, actor, profile):
+    if not db.execute("SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires>unixepoch()",
+                      (actor.session, actor.id)).fetchone():
+        return None
+    try:
+        return subject(db, actor, profile)
+    except HTTPException:
+        return None
+
+
+UNAVAILABLE = "This profile is unavailable or its owner has not enabled local record sharing."
+
+
+def private(name, actor, profile=None):
+    if actor.role == "guest" and name == "health_tracking":
+        with connect() as db:
+            rows = db.execute("SELECT kind AS title,value||' '||unit AS note FROM guest_measurements "
+                              "WHERE session=? ORDER BY observed DESC LIMIT 8", (actor.session,)).fetchall()
+        return {"label": "Temporary measurements", "action": "tracking", "items": [dict(row) for row in rows]}
     if actor.role == "guest" and name == "medical_reports":
         with connect() as db:
             row = db.execute("SELECT * FROM guest_reports WHERE session=? AND expires>unixepoch() ORDER BY expires DESC LIMIT 1",
@@ -79,6 +98,13 @@ def private(name, actor):
     if actor.id and name == "appointments":
         with connect() as db:
             rows = visits(db, actor)
+            if actor.role == "patient":
+                active = active_profile(db, actor, profile)
+                if active is None:
+                    return {"label": "Appointments", "notice": UNAVAILABLE}
+                allowed = {row["id"] for row in db.execute("SELECT id FROM care_requests WHERE profile=?",
+                                                           (active["id"],))}
+                rows = [row for row in rows if row["care"] in allowed]
         return {"label": "Your in-app appointments", "action": "appointments", "items": [
             {"title": row["patient"] if actor.role == "doctor" else row["doctor"],
              "note": f'{datetime.fromtimestamp(row["starts"], UTC):%Y-%m-%d %H:%M UTC} · {row["status"]}'}
@@ -97,25 +123,26 @@ def private(name, actor):
     if not actor.id or actor.role != "patient":
         return {"label": "Your records", "notice": "Sign in with a patient account to see local records."}
     with connect() as db:
-        if not db.execute("SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires>unixepoch()",
-                          (actor.session, actor.id)).fetchone() or not consent(db, actor.id, "records"):
-            return {"label": "Your records", "notice": "Enable local record consent in your patient dashboard."}
+        active = active_profile(db, actor, profile)
+        if active is None:
+            return {"label": "Your records", "notice": UNAVAILABLE}
+        key = active["id"]
         if name == "patient_profile":
-            row = db.execute("SELECT name,email,demo FROM users WHERE id=?", (actor.id,)).fetchone()
-            return {"label": "Your profile", "items": [dict(row)]}
+            return {"label": "Selected health profile", "items": [{"title": active["name"],
+                    "note": active["allergies"] or "No allergies recorded."}]}
         if name in {"health_tracking", "symptom_intake"}:
             tracking = name == "health_tracking"
             query = ("SELECT kind AS title,value||' '||unit AS note FROM tracked_health WHERE profile=? ORDER BY observed DESC"
                      if tracking else "SELECT duration AS title,description AS note FROM symptom_intakes WHERE profile=? ORDER BY created DESC")
             return {"label": "Your measurements" if tracking else "Your symptom intake",
                     "action": "tracking" if tracking else "symptoms",
-                    "items": [dict(row) for row in db.execute(query + " LIMIT 8", (actor.id,))]}
+                    "items": [dict(row) for row in db.execute(query + " LIMIT 8", (key,))]}
         if name == "medical_reports":
-            reports = summaries(db, actor.id, saved=True)
+            reports = summaries(db, key, saved=True)
             items = []
             for report in reports[:3]:
-                row = db.execute("SELECT * FROM reports WHERE id=? AND patient=? AND saved=1",
-                                 (report["id"], actor.id)).fetchone()
+                row = db.execute("SELECT * FROM reports WHERE id=? AND coalesce(profile,patient)=? AND saved=1",
+                                 (report["id"], key)).fetchone()
                 if not row:
                     continue
                 item = details(row)
@@ -124,32 +151,30 @@ def private(name, actor):
                 items.append(view)
             return {"label": "Your reports", "items": items}
         kinds = ("medication",) if name == "patient_medications" else ("history", "followup", "appointment")
-        rows = record_summary(db, actor.id, kinds)
+        rows = db.execute("SELECT kind,payload FROM records WHERE coalesce(profile,patient)=? "
+                          "ORDER BY rowid DESC LIMIT 24", (key,)).fetchall()
         return {"label": "Your medications" if name == "patient_medications" else "Your medical history",
-                "items": [item for subgroup in rows.values() for item in subgroup]}
+                "items": [json.loads(row["payload"]) for row in rows if row["kind"] in kinds][:8]}
 
 
-async def private_result(name, actor):
+async def private_result(name, actor, profile=None):
     if name != "report_ocr":
-        return private(name, actor)
+        return private(name, actor, profile)
     if actor.role == "guest":
         return private("medical_reports", actor)
     label = "Report transcription"
     if not actor.id or actor.role != "patient":
         return {"label": label, "notice": "Sign in with a patient account to use local OCR."}
-    def authorized(db):
-        return consent(db, actor.id, "records") and db.execute(
-            "SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires>unixepoch()",
-            (actor.session, actor.id),
-        ).fetchone()
     with connect() as db:
-        if not authorized(db):
-            return {"label": label, "notice": "Enable local record consent in your patient dashboard."}
+        active = active_profile(db, actor, profile)
+        if active is None:
+            return {"label": label, "notice": UNAVAILABLE}
+        key = active["id"]
         row = db.execute("""
             SELECT r.id,r.label,f.mime,f.body FROM reports r JOIN report_files f ON f.report=r.id
             WHERE coalesce(r.profile,r.patient)=? AND (r.saved=1 OR r.created>unixepoch()-86400)
             ORDER BY r.created DESC,r.rowid DESC LIMIT 1
-        """, (actor.id,)).fetchone()
+        """, (key,)).fetchone()
     if not row:
         return {"label": label, "notice": "Upload a fictional report to run local OCR."}
     try:
@@ -158,9 +183,9 @@ async def private_result(name, actor):
     except (TimeoutError, OSError, ValueError, RuntimeError, ArithmeticError):
         return {"label": label, "notice": "Local extraction was unavailable. Check the file or open it from Reports."}
     with connect() as db:
-        if not authorized(db) or not db.execute(
-            "SELECT 1 FROM reports WHERE id=? AND patient=? AND (saved=1 OR created>unixepoch()-86400)",
-            (row["id"], actor.id),
+        if active_profile(db, actor, key) is None or not db.execute(
+            "SELECT 1 FROM reports WHERE id=? AND coalesce(profile,patient)=? AND (saved=1 OR created>unixepoch()-86400)",
+            (row["id"], key),
         ).fetchone():
             return {"label": label, "notice": "The report or consent is no longer available."}
     pages = [

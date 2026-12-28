@@ -24,12 +24,12 @@ export type Chart = {
 export const patientPages = [
   ['health-profile', 'Health profile'], ['medications', 'Medications'], ['my-doctors', 'My doctors'],
   ['appointments', 'Appointments'], ['symptoms', 'Symptom intake'], ['tracking', 'Health tracking'],
-  ['care-plans', 'Care plans and reminders'], ['notifications', 'Notifications'], ['settings', 'Settings and consent'],
+  ['care-plans', 'Care plans and reminders'], ['family', 'Family members'], ['notifications', 'Notifications'], ['settings', 'Settings & privacy'],
 ]
 export const doctorPages = [
   ['patients', 'Assigned patients'], ['consultations', 'Consultations'], ['appointments', 'Appointments'],
   ['availability', 'Availability'], ['clinical-drafts', 'Clinical drafts'], ['care-plans', 'Care plans and follow-ups'],
-  ['notifications', 'Notifications'], ['professional', 'Professional profile'],
+  ['notifications', 'Notifications'], ['professional', 'Professional profile'], ['settings', 'Settings & privacy'],
 ]
 export const dateLabel = (seconds: number) => new Date(seconds * 1000).toLocaleString()
 export const iso = (data: FormData, key: string) => new Date(String(data.get(key))).toISOString()
