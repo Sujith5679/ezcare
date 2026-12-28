@@ -1,5 +1,21 @@
 # EzCare Simple verification
 
+## Dataset and runtime consolidation
+
+The independently managed inference path is in place. The packaged Ollama copies and installer were moved out of the application and Core runtime paths into a reversible quarantine. A blocking automatic approval review requires exact confirmation before permanent deletion. The migration moved 15,289,209,557 bytes and recovered zero bytes. Core’s evaluation logs, the user-profile identity files and the original references are retained. [Migration and moved paths](DATASET_MIGRATION_REPORT.md)
+
+| Verification | Observed result |
+| --- | --- |
+| Installed references | The existing bundle passed verification with 102 files, covering 498,149,189 bytes. An isolated one-time rebuild from Core also produced 102 verified files with no packaged inference. Ten OCR documents and eight original Model cases were copied and verified against the pinned 13-file receipt. The old bundle receipt and historical results are retained. |
+| Corpus and preparation | Audited 85,669 Core registry entries. The installed proof database carries 3,355 retrieval-only passages. The 2,224 historical candidate examples are held, and the number of cleared training records is zero. The offline CLI ran on a two-row synthetic smoke set with the installed tokenizer and produced one held-out example, one rights hold and an empty training export. |
+| Windows startup and Groq | The launcher started only Vite and FastAPI. The configured Groq model answered the fictional direct and follow-up questions and used the native hospital-search tool. Local evidence returned three fingerprinted citations. Delhi and Bengaluru each supplied 12 live map entries. |
+| Browser | Edge covered 32 primary pages at mobile and desktop sizes, plus guest tracking, terminology, report review, shared charts, sample sign-ins, booking, draft review and acknowledgement. A cold evidence request timed out while parallel benchmarks were running. The sequential retry and the independent live evidence checks passed. |
+| Optional local inference | Started with Ollama selected and its configured endpoint absent. Readiness and local citations worked, while general chat returned an actionable 503. No Ollama process or listener appeared. Mock tests also covered a running endpoint with a missing model. |
+| Independence and preservation | Hybrid retrieval and offline discovery passed with reads from Core, Gateway and Model blocked. The existing application database hash, account and record counts and SQLite integrity matched the pre-change baseline. The isolated launchers shut down. |
+| Automated checks | All 18 backend tests passed. Dependency checks, TypeScript, Vite production build and browser script syntax passed. |
+
+The [gap analysis](GAP_ANALYSIS.md) retains V0.2’s OCR regressions and engineering-vs-clinical evaluation boundaries. The [consolidated roadmap](ROADMAP.md) separates application work from the gates before model training. No model replacement was activated.
+
 ## V0.2 refinement
 
 The role-based workspaces now use shared navigation, and the overview screens display real visits, sharing requests, reports, measurements and notifications from the API. Guests can use session-only tracking and report review. Patients can select their active family profile in record chat. Doctors review shared charts, summaries, care plans and follow-ups through the existing consent and revision checks. The two requested sample sign-ins require explicit local enablement and a loopback client.

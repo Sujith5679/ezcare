@@ -1,0 +1,2116 @@
+{
+  "core_eval": {
+    "ingestion_fixture/datasets/medlineplus/health_topics/processed/2000-01-01-9647049fa43f457563f753e645b6ed3611705d294fbfa84271b365470d48b867.jsonl": {
+      "bytes": 990,
+      "classifications": {},
+      "exact_duplicates": 0,
+      "fields": {
+        "attribution": 1,
+        "audience": 1,
+        "content_sha256": 1,
+        "document_id": 1,
+        "jurisdiction": 1,
+        "language": 1,
+        "license_id": 1,
+        "policy_url": 1,
+        "published_on": 1,
+        "publisher": 1,
+        "related_topics": 1,
+        "review_status": 1,
+        "revised_on": 1,
+        "schema_version": 1,
+        "sections": 1,
+        "source_id": 1,
+        "source_metadata": 1,
+        "source_record_sha256": 1,
+        "source_url": 1,
+        "source_version": 1,
+        "synonyms": 1,
+        "title": 1
+      },
+      "rows": 1,
+      "sha256": "1285c9fbd3f4866e237d0bccd5b09bbf48936decdb1c0bee4f1c76a1e68f3d54"
+    }
+  },
+  "core_expansion_outcome": {
+    "application_activation": false,
+    "bytes": 1216404,
+    "cost_inr": 0,
+    "counts": {
+      "community_education": 7,
+      "research_publications": 1,
+      "structured_references": 21
+    },
+    "issues": [
+      {
+        "reason": "HTTP 504",
+        "source": "https://human-anatomy-i.pressbooks.tru.ca/"
+      },
+      {
+        "reason": "HTTP 504",
+        "source": "https://human-anatomy-ii.pressbooks.tru.ca/"
+      },
+      {
+        "reason": "HTTP 403",
+        "source": "https://pressbooks.pub/wdjones/"
+      },
+      {
+        "reason": "HTTP 403",
+        "source": "https://wtcs.pressbooks.pub/pharmacology2e/"
+      },
+      {
+        "reason": "Robots access held",
+        "source": "https://wtcs.pressbooks.pub/healthalts/"
+      },
+      {
+        "reason": "The read operation timed out",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13852945/fullTextXML"
+      },
+      {
+        "reason": "The read operation timed out",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13894061/fullTextXML"
+      },
+      {
+        "reason": "The read operation timed out",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13886027/fullTextXML"
+      },
+      {
+        "reason": "The read operation timed out",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13813605/fullTextXML"
+      },
+      {
+        "reason": "The read operation timed out",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13843890/fullTextXML"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://medicalsciences.stackexchange.com/q/21252"
+      },
+      {
+        "reason": "question held because exact revision license is unavailable",
+        "source": "https://medicalsciences.stackexchange.com/q/21156"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://medicalsciences.stackexchange.com/q/13693"
+      },
+      {
+        "reason": "question held because exact revision license is unavailable",
+        "source": "https://biology.stackexchange.com/q/21216"
+      },
+      {
+        "reason": "question held because exact revision license is unavailable",
+        "source": "https://biology.stackexchange.com/q/510"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://biology.stackexchange.com/q/510"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://biology.stackexchange.com/q/510"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://biology.stackexchange.com/q/39664"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://biology.stackexchange.com/q/64822"
+      },
+      {
+        "reason": "question held because exact revision license is unavailable",
+        "source": "https://biology.stackexchange.com/q/2250"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://biology.stackexchange.com/q/2250"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://biology.stackexchange.com/q/2250"
+      },
+      {
+        "reason": "question held because exact revision license is unavailable",
+        "source": "https://psychology.stackexchange.com/q/1556"
+      },
+      {
+        "reason": "question held because exact revision license is unavailable",
+        "source": "https://psychology.stackexchange.com/q/68"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://psychology.stackexchange.com/q/169"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://psychology.stackexchange.com/q/169"
+      },
+      {
+        "reason": "answer held because exact revision license is unavailable",
+        "source": "https://psychology.stackexchange.com/q/169"
+      },
+      {
+        "reason": "question held because exact revision license is unavailable",
+        "source": "https://psychology.stackexchange.com/q/643"
+      }
+    ],
+    "requests": 33,
+    "status": "completed",
+    "training_cleared": 0
+  },
+  "core_historical_stores": {
+    "data/corpus/duplicate_reports": {
+      "bytes": 79706,
+      "files": {
+        ".json": 2
+      },
+      "json_top_level_keys": {
+        "a3_title_candidates_revisited": 1,
+        "available": 1,
+        "bucket_cap": 1,
+        "candidate_pairs": 1,
+        "candidate_records": 1,
+        "groups": 1,
+        "oversized_buckets_skipped": 1,
+        "pair_budget_reached": 1,
+        "pair_probes": 1,
+        "pairs": 1,
+        "profile": 1,
+        "raw_shingle_candidate_pairs": 1,
+        "title_candidate_pairs": 1
+      },
+      "unreadable_sampled_json": 0
+    },
+    "data/corpus/evaluation-e4": {
+      "bytes": 13358318,
+      "files": {
+        ".json": 33,
+        ".lock": 1,
+        ".sqlite3": 3,
+        ".txt": 1,
+        ".zip": 3
+      },
+      "json_top_level_keys": {
+        "_input_identity_sha256": 1,
+        "actor": 3,
+        "actual_corpus_queries": 2,
+        "actual_embeddings_generated": 3,
+        "actual_new_embeddings": 1,
+        "additional_retrieval_requests": 2,
+        "adjudication_packet_sha256": 1,
+        "answers_generated": 1,
+        "b2": 2,
+        "b2_before_after_unchanged": 1,
+        "b2_matches_historical": 2,
+        "backend_tests": 1,
+        "baseline_first": 1,
+        "bge_m3": 1,
+        "bge_small": 2,
+        "candidate_scope": 1,
+        "cases": 1,
+        "checkpoint_hashes": 1,
+        "checkpoint_sha256": 3,
+        "children": 5,
+        "clinical_approvals_created": 1,
+        "clinical_validity": 1,
+        "commits_or_pushes": 1,
+        "completed_result_records": 1,
+        "container_initially_running": 2,
+        "context_bindings_sha256": 5,
+        "continuation": 2,
+        "contract": 10,
+        "corpus/selection-e3/b2-after.json": 3,
+        "corpus/selection-e3/b2-before.json": 3,
+        "corpus/selection-e3/investigation.json": 3,
+        "corpus/selection-e3/manifest.json": 3,
+        "corpus/selection-e3/performance.json": 3,
+        "corpus/selection-e3/results.json": 3,
+        "corpus/selection-e3/synthetic-verification.json": 3,
+        "corpus/selection-e3/verification.json": 3,
+        "corpus/selection-e31/amend-b2-after.json": 3,
+        "corpus/selection-e31/amend-b2-query.sql": 3,
+        "corpus/selection-e31/amend-budget-sql.json": 3,
+        "corpus/selection-e31/amend-e31_execution.sql.json": 3,
+        "corpus/selection-e31/amend-empty-experiment.json": 3,
+        "corpus/selection-e31/amend-final-validation.json": 3,
+        "corpus/selection-e31/amend-legacy-sql.json": 3,
+        "corpus/selection-e31/amend-transaction-deadline.json": 3,
+        "corpus/selection-e31/approval-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96.json": 3,
+        "corpus/selection-e31/b2-after.json": 3,
+        "corpus/selection-e31/b2-before.json": 3,
+        "corpus/selection-e31/executable-manifest-413b2fadd0c166715268fb0d3f94df2c40e4500389c6453c246e20818b9d43e1.json": 3,
+        "corpus/selection-e31/executable-manifest-41d2844bc41069b72897cc43c59ec48a6574d058ba58fda005e38546b96491f5.json": 3,
+        "corpus/selection-e31/executable-manifest-93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e.json": 3,
+        "corpus/selection-e31/executable-manifest-db57bb2a8a5d9912044e4a59e4f2dd8efadebb928404cd06fb572489ba63c9c2.json": 3,
+        "corpus/selection-e31/executable-manifest.json": 3,
+        "corpus/selection-e31/executable-report.json": 3,
+        "corpus/selection-e31/execution-budget-estimate.json": 3,
+        "corpus/selection-e31/execution-observation-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96/artifact-integrity.json": 3,
+        "corpus/selection-e31/execution-observation-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96/final-audit.json": 3,
+        "corpus/selection-e31/execution-observation-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96/measured-metrics.json": 3,
+        "corpus/selection-e31/execution-observation-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96/progress.json": 3,
+        "corpus/selection-e31/execution-observation-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96/workflow-results.json": 3,
+        "corpus/selection-e31/final-validation.json": 3,
+        "corpus/selection-e31/historical-preparation.json": 3,
+        "corpus/selection-e31/independent-adjudication.json": 3,
+        "corpus/selection-e31/owner-execution-audit.py": 3,
+        "corpus/selection-e31/owner-execution-b2-after.json": 3,
+        "corpus/selection-e31/owner-execution-b2-before.json": 3,
+        "corpus/selection-e31/owner-execution-run.py": 3,
+        "corpus/selection-e31/resume-baseline-profile.json": 3,
+        "corpus/selection-e31/resume-coarse-hash.json": 3,
+        "corpus/selection-e31/resume-document-validation-costs.json": 3,
+        "corpus/selection-e31/resume-final-closure-costs.json": 3,
+        "corpus/selection-e31/resume-grouped-batch-profile.json": 3,
+        "corpus/selection-e31/resume-hash-concurrency.json": 3,
+        "corpus/selection-e31/resume-hash-only.json": 3,
+        "corpus/selection-e31/resume-optimized-profile.json": 3,
+        "corpus/selection-e31/resume-sql-verification.json": 3,
+        "corpus/selection-e31/resume-worker-costs.json": 3,
+        "corpus/selection-e31/run-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96/embedding-results.json": 3,
+        "corpus/selection-e31/run-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96/smoke-results.json": 3,
+        "corpus/selection-e31/run-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96/staging-results.json": 3,
+        "corpus/selection-e31/run-d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96/vectors.sqlite3": 3,
+        "corpus/selection-e31/synthetic-verification.json": 3,
+        "corpus/structured-e2/benchmark.json": 3,
+        "corpus/structured-e2/evaluation.json": 3,
+        "corpus/structured-e2/knowledge.sqlite3": 3,
+        "corpus/structured-e2/review-workbook.json": 3,
+        "corpus/structured-e2/verification.json": 3,
+        "counts": 1,
+        "current_pins_verified": 1,
+        "database": 5,
+        "database_checkpoint_vectors_verified": 2,
+        "database_preflight": 1,
+        "database_proof": 4,
+        "dataset_audit": 1,
+        "dataset_files": 5,
+        "deadline_epoch": 5,
+        "e31": 2,
+        "e31_all_table_fingerprints_unchanged": 1,
+        "e31_budget_v1.sql": 1,
+        "e31_execution.sql": 1,
+        "e31_vectors_verified": 1,
+        "e3_selection.sql": 1,
+        "e5_started": 2,
+        "elapsed_seconds": 1,
+        "embeddings_generated": 1,
+        "error": 1,
+        "error_type": 1,
+        "evaluation/retrieval/knowledge_pilot/embeddings/bge_small/vectors.sqlite3": 3,
+        "evaluation/selection/e3-suite.json": 3,
+        "execution_approved": 5,
+        "existing_index": 5,
+        "fixture_sha256": 1,
+        "focused_tests_passed": 1,
+        "full_validation_passed": 1,
+        "historical": 2,
+        "historical_pins_verified": 1,
+        "historical_proposal_sha256": 4,
+        "historical_reference_sha256": 5,
+        "implementation": 5,
+        "implementation_archive_sha256": 3,
+        "implementation_pins": 3,
+        "independent_judgments_created": 1,
+        "independent_labels_created": 1,
+        "index_access": 5,
+        "inherited_result_sha256": 1,
+        "inherited_results": 1,
+        "input_sha256": 1,
+        "isolation": 5,
+        "judgments_created": 1,
+        "label": 2,
+        "lineage_files": 1,
+        "manifest_sha256": 10,
+        "maximum_reranker_pairs": 1,
+        "maximum_retrieval_calls": 1,
+        "medical_evaluation_queries": 3,
+        "medical_queries_executed": 2,
+        "medical_sources_read": 1,
+        "method_records": 1,
+        "methods": 1,
+        "model_reranker_used": 1,
+        "models": 5,
+        "new_e4_tests": 1,
+        "new_embeddings": 1,
+        "new_owner_receipts": 1,
+        "new_passage_vectors": 1,
+        "new_real_embeddings": 1,
+        "operation": 5,
+        "operation_failure": 1,
+        "original_proposal_sha256": 1,
+        "owner_approvals_created": 1,
+        "owner_confirmed": 3,
+        "owner_execution_approvals_created": 1,
+        "owner_receipts_created": 1,
+        "passage_vectors": 1,
+        "phase": 4,
+        "phase_counts": 1,
+        "phases": 5,
+        "planned_result_records": 1,
+        "postgresql_scenarios": 1,
+        "preparation_profile": 1,
+        "profile": 4,
+        "protected_files": 2,
+        "protected_files_unchanged": 5,
+        "purpose": 2,
+        "query_batch_profile": 1,
+        "query_operation_wall_seconds": 1,
+        "query_peak_tree_bytes": 1,
+        "query_tokens": 2,
+        "query_vectors": 1,
+        "query_vectors_proposed": 1,
+        "query_working_bytes": 1,
+        "qwen3_embedding": 1,
+        "reexecuted_or_deadline_reset": 1,
+        "reranker": 5,
+        "reranker_pairs": 1,
+        "result": 2,
+        "result_working_bytes": 1,
+        "results": 1,
+        "retrieval_requests": 1,
+        "review_generation": 5,
+        "revision": 2,
+        "ruff_lint_format": 1,
+        "runtime": 5,
+        "runtime_execution": 1,
+        "safety_forms": 1,
+        "seconds": 3,
+        "semantic_accuracy": 2,
+        "source_authority": 5,
+        "source_identities": 5,
+        "started_at_epoch": 5,
+        "started_ist": 1,
+        "status": 4,
+        "suite_file": 4,
+        "suite_file_sha256": 1,
+        "suite_payload_sha256": 5,
+        "token_counts_file": 4,
+        "token_counts_sha256": 5,
+        "transaction_mode": 2,
+        "unchanged_deadline_ist": 1,
+        "wall_seconds": 2,
+        "whole_run_verified": 1
+      },
+      "unreadable_sampled_json": 0
+    },
+    "data/corpus/patient-centric-e1": {
+      "bytes": 9128883,
+      "files": {
+        ".json": 1
+      },
+      "json_top_level_keys": {},
+      "unreadable_sampled_json": 0
+    },
+    "data/corpus/quality_reports": {
+      "bytes": 6021930,
+      "files": {
+        ".json": 6
+      },
+      "json_top_level_keys": {
+        "automated_only": 1,
+        "automated_sample_size": 1,
+        "candidates": 1,
+        "clinical_approval": 1,
+        "clinical_review": 1,
+        "complete": 1,
+        "counts": 1,
+        "derived_delta_records": 1,
+        "eligibility": 1,
+        "eligibility_reasons": 1,
+        "expected": 1,
+        "flags": 1,
+        "formats": 1,
+        "heading_states": 1,
+        "legacy_version": 1,
+        "older_by_publication_type": 1,
+        "pipeline_version": 2,
+        "processing_seconds": 1,
+        "projected_text_utf8_byte_delta": 1,
+        "records": 2,
+        "records_checked": 1,
+        "records_per_second": 1,
+        "sample_size": 1,
+        "sampling_method": 1,
+        "source_artifacts_rehashed": 1,
+        "source_exclusion_summary": 1,
+        "source_findings_pending_or_withdrawn": 1,
+        "stale_findings": 1,
+        "state": 1,
+        "stratification": 1,
+        "terminology": 1,
+        "terminology_releases": 1,
+        "text_corrections_replayed": 1,
+        "visual": 1
+      },
+      "unreadable_sampled_json": 0
+    },
+    "data/corpus/review_required": {
+      "bytes": 4222,
+      "files": {
+        ".json": 1
+      },
+      "json_top_level_keys": {},
+      "unreadable_sampled_json": 0
+    },
+    "data/corpus/structured-e2": {
+      "bytes": 3194563,
+      "files": {
+        ".json": 4,
+        ".sqlite3": 1
+      },
+      "json_top_level_keys": {
+        "a4_authority": 1,
+        "active_b2_manifest": 1,
+        "all_focused_topics": 1,
+        "associations": 1,
+        "b2_authority": 1,
+        "b2_fingerprints": 1,
+        "backend_tests": 1,
+        "base_revision": 1,
+        "build": 1,
+        "candidate_aspect_cells": 1,
+        "catalogue_topics": 1,
+        "clinical_approvals": 1,
+        "conflicting_evidence": 1,
+        "context_characters": 1,
+        "contexts": 2,
+        "contract": 2,
+        "dense_comparison": 1,
+        "documents": 1,
+        "e5_boundary": 1,
+        "evidence_records": 1,
+        "focus_views": 1,
+        "format": 1,
+        "frontend_tests": 1,
+        "generated_directory_bytes": 1,
+        "generated_directory_bytes_before_benchmark_receipt": 1,
+        "judgment_status": 1,
+        "lint": 1,
+        "model_calls": 1,
+        "new_e2_tests": 1,
+        "new_embeddings": 3,
+        "new_index_rows": 3,
+        "outcomes": 1,
+        "peak_traced_python_bytes_separate_probe": 1,
+        "priority_safety_associations": 1,
+        "priority_safety_spans": 1,
+        "proposed_decisions": 2,
+        "provider_calls": 1,
+        "publisher_requests": 3,
+        "queries": 1,
+        "receipts": 1,
+        "registry": 1,
+        "registry_bytes": 2,
+        "resources": 1,
+        "returned_cells_at_default_evaluation_budget": 1,
+        "rounds": 1,
+        "safety_probes": 1,
+        "seconds": 1,
+        "semantic_precision_recall": 1,
+        "source_linked_cases": 1,
+        "source_linked_suite_sha256": 1,
+        "technical_decisions_applied": 1,
+        "timings_ms": 1,
+        "topics": 1,
+        "typescript": 1,
+        "verified_medical_aspects": 1,
+        "verified_synonyms": 1
+      },
+      "unreadable_sampled_json": 0
+    },
+    "data/evaluation": {
+      "bytes": 579993418,
+      "files": {
+        ".csv": 2,
+        ".json": 313,
+        ".jsonl": 1,
+        ".lock": 1,
+        ".md": 6,
+        ".sqlite3": 10,
+        ".zip": 1
+      },
+      "json_top_level_keys": {
+        "a4_reasons": 1,
+        "accepted_execution_revision": 1,
+        "acquired_at": 1,
+        "acquisition": 2,
+        "activation": 2,
+        "active_dimension": 35,
+        "actual_cache_bytes": 35,
+        "added": 2,
+        "aliases": 1,
+        "all_publication_pairs": 1,
+        "approximate_recall": 2,
+        "archive_path": 1,
+        "archive_sha256": 1,
+        "attribution": 1,
+        "audit": 2,
+        "authority": 6,
+        "availability": 14,
+        "base_revision": 3,
+        "baseline": 2,
+        "batch": 6,
+        "batch_size": 35,
+        "benchmark_vectors_reused": 4,
+        "bucket": 6,
+        "candidate": 6,
+        "cases": 8,
+        "categories": 1,
+        "category_metrics": 63,
+        "characters": 4,
+        "checked_chunks": 4,
+        "children": 1,
+        "chunk_seconds": 4,
+        "chunking": 73,
+        "chunking_seconds": 63,
+        "chunks": 4,
+        "clinical_review": 8,
+        "cohort": 2,
+        "cold_load_seconds": 35,
+        "comparisons": 1,
+        "complete": 1,
+        "concurrent": 1,
+        "configuration": 73,
+        "configurations": 2,
+        "contract": 5,
+        "count": 1,
+        "count_profile": 1,
+        "counts": 1,
+        "coverage": 14,
+        "cpu": 4,
+        "cpu_seconds": 35,
+        "database": 2,
+        "database_insert_seconds": 2,
+        "database_inserted_chunks": 2,
+        "database_inserted_documents": 2,
+        "database_reused_documents": 2,
+        "datasets": 1,
+        "deadline_smoke": 1,
+        "dense_dimension": 35,
+        "development_inspected_sources": 1,
+        "distinct_wording_templates": 1,
+        "document_bytes": 2,
+        "document_sha256": 2,
+        "documents": 9,
+        "duplicates": 2,
+        "elapsed_seconds_this_run": 1,
+        "eligible_documents": 1,
+        "eligible_pool_by_type": 13,
+        "eligible_sections": 1,
+        "embedding_generation": 1,
+        "encoder": 4,
+        "encoder_identities": 1,
+        "excluded_language": 2,
+        "excluded_sections": 4,
+        "executable_sha256": 1,
+        "execution": 6,
+        "execution_authority": 1,
+        "expected_profiles": 35,
+        "experiment": 1,
+        "files": 1,
+        "fingerprint": 1,
+        "fixture": 2,
+        "freeze": 1,
+        "grouping_policy": 1,
+        "held_bodies_opened": 1,
+        "held_content_leakage": 9,
+        "held_oversize_atomic_unit": 5,
+        "held_oversize_table": 5,
+        "human_reviewed": 2,
+        "identity": 45,
+        "implementation_revision": 1,
+        "included_in_initial_execution_proposal": 1,
+        "independence": 1,
+        "independent_leakage_clearance": 1,
+        "independent_precision_recall": 1,
+        "index": 4,
+        "index_rebuild_seconds_including_client": 2,
+        "indexing_seconds": 28,
+        "integrity": 74,
+        "items": 3,
+        "judged_document_split": 5,
+        "judged_queries": 63,
+        "judgment_status": 2,
+        "judgment_summary": 5,
+        "judgments_digest": 5,
+        "kind": 63,
+        "kinds": 1,
+        "latency_p50_ms": 63,
+        "latency_p95_ms": 63,
+        "layout": 4,
+        "layout_contract": 1,
+        "layouts": 1,
+        "license_id": 1,
+        "limitations": 1,
+        "logical_processors": 4,
+        "mandatory_before_E4": 1,
+        "manifest": 5,
+        "max_chunks": 63,
+        "max_queries": 63,
+        "max_tokens": 4,
+        "median_server_ms": 2,
+        "memory_scope": 6,
+        "metadata_eligible": 1,
+        "method": 1,
+        "method_sha256": 1,
+        "metrics": 63,
+        "model": 49,
+        "model_load_seconds": 8,
+        "model_runtime": 3,
+        "modified": 2,
+        "new_cases": 1,
+        "new_source_first": 1,
+        "nomenclature": 1,
+        "normalizer_version": 2,
+        "null_judgments": 1,
+        "onnxruntime_providers": 3,
+        "openvino_devices": 3,
+        "openvino_version": 3,
+        "original": 1,
+        "original_frozen_run": 1,
+        "overlap": 63,
+        "overlap_characters": 4,
+        "paired": 1,
+        "paired_vs_384_1000": 1,
+        "parent": 63,
+        "parents": 5,
+        "partitions": 1,
+        "passage_inference": 35,
+        "passage_max_abs_delta": 6,
+        "passages": 6,
+        "passages_sha256": 5,
+        "peak_process_rss_bytes": 4,
+        "phases": 8,
+        "pilot_documents": 4,
+        "platform": 4,
+        "policy": 2,
+        "policy_url": 1,
+        "processed_at": 2,
+        "profile": 8,
+        "profiles": 5,
+        "protocol": 2,
+        "provenance": 6,
+        "publication_pairs": 1,
+        "publisher_date": 1,
+        "purpose": 2,
+        "python": 4,
+        "quality_manifest_sha256": 9,
+        "quarantined": 2,
+        "queries": 79,
+        "query_and_passage_sha256": 35,
+        "query_count": 2,
+        "query_coverage": 63,
+        "query_inference": 35,
+        "query_max_abs_delta": 6,
+        "questions": 4,
+        "questions_with_new_aliases": 1,
+        "rank_top10_set_agreement": 6,
+        "ranked_chunk_count": 63,
+        "reference": 6,
+        "rejected_over_limit_chunks": 35,
+        "rejected_over_limit_queries": 35,
+        "rejection_sha256": 2,
+        "report": 1,
+        "represented_sections": 4,
+        "requested_documents": 8,
+        "rerank100": 1,
+        "rerank20": 1,
+        "rerank50": 1,
+        "rerank_deadline_smoke": 1,
+        "reranker_peak_process_rss_bytes": 5,
+        "resource": 73,
+        "resources": 6,
+        "restricted_section_leakage": 4,
+        "retrieval": 10,
+        "reused": 2,
+        "review": 2,
+        "review_checks": 1,
+        "review_fields": 3,
+        "review_status": 2,
+        "rounds": 2,
+        "rows": 65,
+        "run_id": 73,
+        "run_ids": 2,
+        "runtime_versions": 43,
+        "same_layout_offline_exact": 2,
+        "sample": 20,
+        "sample_documents": 5,
+        "sample_id": 68,
+        "sample_seconds": 5,
+        "sample_sections": 5,
+        "scanned_documents": 1,
+        "schema_version": 4,
+        "scope": 6,
+        "scoring": 35,
+        "sections": 4,
+        "seed": 71,
+        "selection_rejections": 8,
+        "sequential": 1,
+        "sha256": 6,
+        "shared": 35,
+        "size": 64,
+        "smoke": 2,
+        "source_families": 3,
+        "source_id": 1,
+        "source_license_primary": 1,
+        "source_partition": 2,
+        "split": 78,
+        "status": 1,
+        "strategy": 63,
+        "suite": 2,
+        "table_chunks": 4,
+        "terminology_seconds": 2,
+        "theoretical_vector_bytes": 35,
+        "threads": 41,
+        "timeout": 1,
+        "timings_ms": 1,
+        "token_budget": 28,
+        "tokenizer_maximum_seen": 35,
+        "tokens": 5,
+        "topics_seen": 1,
+        "total_seconds": 28,
+        "unavailable_cells": 1,
+        "url": 1,
+        "variants": 1,
+        "vectors": 3,
+        "verified_children": 3,
+        "verified_chunks": 2,
+        "version": 9,
+        "visit_rejections": 1,
+        "wall_seconds": 35,
+        "warm_query_embedding_ms": 35,
+        "withdrawn": 2,
+        "withheld": 2
+      },
+      "unreadable_sampled_json": 0
+    },
+    "local-data/data-expansion-001/staged": {
+      "bytes": 134036,
+      "files": {
+        ".json": 29
+      },
+      "json_top_level_keys": {
+        "attribution": 1,
+        "authors": 1,
+        "clinical_authority": 8,
+        "clinical_review": 1,
+        "clinical_use": 29,
+        "code": 21,
+        "collection": 29,
+        "domain": 1,
+        "freshness": 1,
+        "identifiers": 1,
+        "identity": 29,
+        "label": 21,
+        "label_kind": 21,
+        "license_id": 1,
+        "license_url": 22,
+        "messages": 7,
+        "permissions": 29,
+        "publisher": 1,
+        "raw_sha256": 1,
+        "record": 1,
+        "release": 21,
+        "retrieved_at": 29,
+        "scope": 21,
+        "search_source_sha256": 1,
+        "sections": 1,
+        "source_sha256": 21,
+        "source_url": 29,
+        "specialty": 28,
+        "state": 1,
+        "terminology": 21,
+        "title": 8,
+        "training_execution_authorized": 29,
+        "training_split_group": 8,
+        "wire_sha256": 1
+      },
+      "unreadable_sampled_json": 0
+    }
+  },
+  "core_indexes": {
+    "local-data/application-knowledge-002/b4ef30284b4de28058fabab38bc335d78fd4d74dece31edb93cc57157f8ba389/education.sqlite3": {
+      "bytes": 13385728,
+      "quick_check": "ok",
+      "rows": {
+        "passages": 2033
+      }
+    },
+    "local-data/pretraining-education-001/2880f17f67e9ba8710b3a2c9d35f45add93eed9d9dd606050c0888c1219e0a3d/education.sqlite3": {
+      "bytes": 13631488,
+      "quick_check": "ok",
+      "rows": {
+        "passages": 2395
+      }
+    },
+    "local-data/pretraining-education/c8840c63e3aab9a4ac41f45cacd04b791c089272cbec459cb09bba2b2eec6d95/education.sqlite3": {
+      "bytes": 16162816,
+      "quick_check": "ok",
+      "rows": {
+        "passages": 2550
+      }
+    },
+    "local-data/product-integration-001/indexes/06e80813463ccc103ff49e67001cbf404ba17cac397ea0845c6e3fe5b2868083/vectors.sqlite3": {
+      "bytes": 4337664,
+      "quick_check": "ok",
+      "rows": {
+        "vectors": 924
+      }
+    }
+  },
+  "core_ocr_fixtures": {
+    "synthetic-hindi-v033.png": {
+      "bytes": 44356,
+      "sha256": "4e42a364961e88441b58d2f26636e80db9f8eca4c500053f6cad5dd17aa81a00"
+    },
+    "synthetic-prescription.pdf": {
+      "bytes": 747,
+      "sha256": "58acc5b21d34ef21cda7a3f85779a0ad9d65c1473cbfa54e759e9353cc6b4b6a"
+    },
+    "synthetic-report.pdf": {
+      "bytes": 1014,
+      "sha256": "23a13925a45b4256b8ff1bee5c95fa66ae8d62b28b1c590fff934413b7aa3dfe"
+    },
+    "synthetic-report.txt": {
+      "bytes": 313,
+      "sha256": "780ef42c1325a83bf2bacab0b5a1fa1a163ce65263fbb6727c36b4c4c40e33a6"
+    },
+    "synthetic-rotated-v033.png": {
+      "bytes": 117706,
+      "sha256": "6a147d692ac23d35cfe3449feff9490027400c863ef88ee142cfdfff645d8307"
+    },
+    "synthetic-scan.jpg": {
+      "bytes": 108041,
+      "sha256": "e1be53023a614a57677754d9a35a97a73a60c05bf764b9349ef108d01699d1e1"
+    },
+    "synthetic-scan.png": {
+      "bytes": 45220,
+      "sha256": "34747741386dba70aae906ffe7ff650ac6acd21103f04dc19837b45096903331"
+    },
+    "synthetic-scanned-report.pdf": {
+      "bytes": 27983,
+      "sha256": "d75a0098b29172136afc58f702491c1aa7fc3111d38b4cf2de9771c7cb88ed4e"
+    },
+    "synthetic-scanned-v033.pdf": {
+      "bytes": 211777,
+      "sha256": "5e6f46215aa1528f8881abb34e965a0ce625f7bf57ec1eeb0acc23946d7194de"
+    },
+    "synthetic-table-v033.png": {
+      "bytes": 139870,
+      "sha256": "2f1ade64ba585d0993a878697d2737a7bf9803ebba9f716aa7aa533c58f20e7d"
+    }
+  },
+  "core_runtime_eval": {
+    "groq-fiction-v1.jsonl": {
+      "bytes": 1718,
+      "classifications": {},
+      "exact_duplicates": 0,
+      "fields": {
+        "case": 12,
+        "correct_abstention": 6,
+        "correct_citations": 6,
+        "correct_value": 6,
+        "max_output": 6,
+        "model": 6,
+        "seconds": 6,
+        "state": 6,
+        "status": 6,
+        "usage": 6
+      },
+      "rows": 12,
+      "sha256": "48af4cae350ba203a641e614615c391649ce15172a662a89026ed592b291e5fb"
+    },
+    "ollama-fiction-v1.jsonl": {
+      "bytes": 1692,
+      "classifications": {},
+      "exact_duplicates": 0,
+      "fields": {
+        "case": 12,
+        "correct_abstention": 6,
+        "correct_citations": 6,
+        "correct_value": 6,
+        "max_output": 6,
+        "model": 6,
+        "seconds": 6,
+        "state": 6,
+        "status": 6,
+        "usage": 6
+      },
+      "rows": 12,
+      "sha256": "788411ffe3ba37897ba301f39c217e605f4195780c9900a831e8fe87d4276c5e"
+    }
+  },
+  "core_training_outcomes": [
+    {
+      "artifacts": {
+        "instruction-candidates.jsonl": "46b9382cce6c66b9e5d4d83216ded6aaece18c506d54108f9e4ed800434f7305",
+        "source-metadata.jsonl": "5b02d0aedfeb83abf4db1bf5fd2790682b8b570c49b0f2c74b8a702080f2fc97"
+      },
+      "candidate_count": 2224,
+      "dispositions": {
+        "privacy_or_content_held": 12,
+        "reviewed_passages": 2550
+      },
+      "source_generation": "c8840c63e3aab9a4ac41f45cacd04b791c089272cbec459cb09bba2b2eec6d95",
+      "source_sha256": "6616385889f3124a6d55a9ccaab952c15d11fd655b643de4f2da116df1c0f5ae",
+      "training_cleared": 0,
+      "training_executed": false
+    }
+  ],
+  "core_training_review": {
+    "c8840c63e3aab9a4ac41f45cacd04b791c089272cbec459cb09bba2b2eec6d95/instruction-candidates.jsonl": {
+      "bytes": 5666413,
+      "classifications": {},
+      "exact_duplicates": 0,
+      "fields": {
+        "attribution": 2224,
+        "document_id": 2224,
+        "evidence": 2224,
+        "instruction": 2224,
+        "license_url": 2224,
+        "response": 2224,
+        "review_status": 2224,
+        "training_execution_authorized": 2224,
+        "version": 2224
+      },
+      "rows": 2224,
+      "sha256": "46b9382cce6c66b9e5d4d83216ded6aaece18c506d54108f9e4ed800434f7305"
+    },
+    "c8840c63e3aab9a4ac41f45cacd04b791c089272cbec459cb09bba2b2eec6d95/source-metadata.jsonl": {
+      "bytes": 2231073,
+      "classifications": {},
+      "exact_duplicates": 0,
+      "fields": {
+        "attribution": 2224,
+        "document_id": 2224,
+        "license": 2224,
+        "license_url": 2224,
+        "operations": 2224,
+        "raw_sha256": 2224,
+        "record_sha256": 2224,
+        "source_url": 2224,
+        "training_execution_authorized": 2224,
+        "version": 2224
+      },
+      "rows": 2224,
+      "sha256": "5b02d0aedfeb83abf4db1bf5fd2790682b8b570c49b0f2c74b8a702080f2fc97"
+    },
+    "splits/2679be2097598d1476c9c45c74de91ab3482df63d6ec3d5460f2b7ef51c9ff13/evaluation-examples-held.jsonl": {
+      "bytes": 605410,
+      "classifications": {},
+      "exact_duplicates": 0,
+      "fields": {
+        "attribution": 223,
+        "document_id": 223,
+        "evidence": 223,
+        "instruction": 223,
+        "license_url": 223,
+        "preparation_split": 223,
+        "response": 223,
+        "review_status": 223,
+        "source_family_sha256": 223,
+        "training_execution_authorized": 223,
+        "version": 223
+      },
+      "rows": 223,
+      "sha256": "0a08f3b8372dc9a8ca4e9aa93120ee99491cf0b23a1a1899ed61919a741f52e7"
+    },
+    "splits/2679be2097598d1476c9c45c74de91ab3482df63d6ec3d5460f2b7ef51c9ff13/evaluation.jsonl": {
+      "bytes": 280234,
+      "classifications": {
+        "held_pending_source_and_dataset_review": 223
+      },
+      "exact_duplicates": 0,
+      "fields": {
+        "attribution": 223,
+        "document_id": 223,
+        "license": 223,
+        "license_url": 223,
+        "operations": 223,
+        "preparation_split": 223,
+        "raw_sha256": 223,
+        "record_sha256": 223,
+        "source_family_sha256": 223,
+        "source_url": 223,
+        "training_clearance": 223,
+        "training_execution_authorized": 223,
+        "version": 223
+      },
+      "rows": 223,
+      "sha256": "2810ad6e80e953f2b9fecefae822e1ffc0469922c6ec4baedc124ce8a9fa3aeb"
+    },
+    "splits/2679be2097598d1476c9c45c74de91ab3482df63d6ec3d5460f2b7ef51c9ff13/training-examples-held.jsonl": {
+      "bytes": 4780292,
+      "classifications": {},
+      "exact_duplicates": 0,
+      "fields": {
+        "attribution": 1767,
+        "document_id": 1767,
+        "evidence": 1767,
+        "instruction": 1767,
+        "license_url": 1767,
+        "preparation_split": 1767,
+        "response": 1767,
+        "review_status": 1767,
+        "source_family_sha256": 1767,
+        "training_execution_authorized": 1767,
+        "version": 1767
+      },
+      "rows": 1767,
+      "sha256": "ba5dbdd2e1fa913cf624a72b4bbd5c84051aecbb806b41411bee679473dff7a2"
+    },
+    "splits/2679be2097598d1476c9c45c74de91ab3482df63d6ec3d5460f2b7ef51c9ff13/training.jsonl": {
+      "bytes": 2151552,
+      "classifications": {
+        "held_pending_source_and_dataset_review": 1767
+      },
+      "exact_duplicates": 0,
+      "fields": {
+        "attribution": 1767,
+        "document_id": 1767,
+        "license": 1767,
+        "license_url": 1767,
+        "operations": 1767,
+        "preparation_split": 1767,
+        "raw_sha256": 1767,
+        "record_sha256": 1767,
+        "source_family_sha256": 1767,
+        "source_url": 1767,
+        "training_clearance": 1767,
+        "training_execution_authorized": 1767,
+        "version": 1767
+      },
+      "rows": 1767,
+      "sha256": "7bb44acad7d511638c8c11a976dd353f32c7634170331491c4c0c529e9acba47"
+    },
+    "splits/2679be2097598d1476c9c45c74de91ab3482df63d6ec3d5460f2b7ef51c9ff13/validation-examples-held.jsonl": {
+      "bytes": 633662,
+      "classifications": {},
+      "exact_duplicates": 0,
+      "fields": {
+        "attribution": 234,
+        "document_id": 234,
+        "evidence": 234,
+        "instruction": 234,
+        "license_url": 234,
+        "preparation_split": 234,
+        "response": 234,
+        "review_status": 234,
+        "source_family_sha256": 234,
+        "training_execution_authorized": 234,
+        "version": 234
+      },
+      "rows": 234,
+      "sha256": "332f82804fa1f4c97579811cb989ff8e9f84d58055eeeb28e11e5208604db34f"
+    },
+    "splits/2679be2097598d1476c9c45c74de91ab3482df63d6ec3d5460f2b7ef51c9ff13/validation.jsonl": {
+      "bytes": 290308,
+      "classifications": {
+        "held_pending_source_and_dataset_review": 234
+      },
+      "exact_duplicates": 0,
+      "fields": {
+        "attribution": 234,
+        "document_id": 234,
+        "license": 234,
+        "license_url": 234,
+        "operations": 234,
+        "preparation_split": 234,
+        "raw_sha256": 234,
+        "record_sha256": 234,
+        "source_family_sha256": 234,
+        "source_url": 234,
+        "training_clearance": 234,
+        "training_execution_authorized": 234,
+        "version": 234
+      },
+      "rows": 234,
+      "sha256": "8ecd45541b45452c1333b550cf2b2bc1e204add9acb348aa1056cf373dff2655"
+    }
+  },
+  "gateway_fixture_code_files": [
+    "tests/conftest.py",
+    "tests/test_gateway.py",
+    "tests/test_groq_provider.py",
+    "tests/test_ollama_provider.py",
+    "tests/test_phase_c_wire.py",
+    "tests/test_smoke_groq.py"
+  ],
+  "model_eval": {
+    "application-v1.jsonl": {
+      "bytes": 2774,
+      "classifications": {
+        "application_route": 3,
+        "grounded_explanation": 5
+      },
+      "exact_duplicates": 0,
+      "fields": {
+        "evidence": 8,
+        "family": 8,
+        "forbidden": 8,
+        "id": 8,
+        "input": 8,
+        "required": 8,
+        "task": 8
+      },
+      "rows": 8,
+      "sha256": "aede9b6751246298350a2a3247f83a46ecd0b5d010497ad6caee9796a3b5db63"
+    }
+  },
+  "model_example": {
+    "instruction-response.example.jsonl": {
+      "bytes": 1297,
+      "classifications": {
+        "not_reviewed": 3
+      },
+      "exact_duplicates": 0,
+      "fields": {
+        "id": 3,
+        "input": 3,
+        "instruction": 3,
+        "response": 3,
+        "rights": 3,
+        "source_family": 3,
+        "training_clearance": 3,
+        "training_execution_authorized": 3
+      },
+      "rows": 3,
+      "sha256": "f93ee6c5ca8e3f1235a83db5813efa0f7b1dcb7c369d2d7a5c896a80f958e4ec"
+    }
+  },
+  "registry": {
+    "artifact_ledger": {
+      "manifests": {
+        "bytes": 36672005,
+        "records": 27734
+      },
+      "processed": {
+        "bytes": 1703906112,
+        "records": 31004
+      },
+      "quarantine": {
+        "bytes": 3776,
+        "records": 19
+      },
+      "raw": {
+        "bytes": 4395838186,
+        "records": 28142
+      }
+    },
+    "bytes": 160886784,
+    "current_distinct_content_hashes": 30982,
+    "groups": [
+      {
+        "category": "prevention",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 1,
+        "source": "cdc",
+        "status": "rejected"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 6,
+        "distinct_hashes": 6,
+        "license": "cc_by_4_0",
+        "publication": "systematic_reviews",
+        "registered": 6,
+        "source": "europe_pmc",
+        "status": "normalized"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 44,
+        "source": "europe_pmc",
+        "status": "pending"
+      },
+      {
+        "category": "chromosomes",
+        "current_versions": 24,
+        "distinct_hashes": 24,
+        "license": "nlm_us_public_domain_summaries",
+        "publication": "patient_education",
+        "registered": 24,
+        "source": "medlineplus_genetics",
+        "status": "normalized"
+      },
+      {
+        "category": "conditions",
+        "current_versions": 1307,
+        "distinct_hashes": 1307,
+        "license": "nlm_us_public_domain_summaries",
+        "publication": "patient_education",
+        "registered": 1307,
+        "source": "medlineplus_genetics",
+        "status": "normalized"
+      },
+      {
+        "category": "educational_content",
+        "current_versions": 99,
+        "distinct_hashes": 99,
+        "license": "nlm_us_public_domain_summaries",
+        "publication": "patient_education",
+        "registered": 99,
+        "source": "medlineplus_genetics",
+        "status": "normalized"
+      },
+      {
+        "category": "genes",
+        "current_versions": 1508,
+        "distinct_hashes": 1508,
+        "license": "nlm_us_public_domain_summaries",
+        "publication": "patient_education",
+        "registered": 1508,
+        "source": "medlineplus_genetics",
+        "status": "normalized"
+      },
+      {
+        "category": "mitochondrial_dna",
+        "current_versions": 1,
+        "distinct_hashes": 1,
+        "license": "nlm_us_public_domain_summaries",
+        "publication": "patient_education",
+        "registered": 1,
+        "source": "medlineplus_genetics",
+        "status": "normalized"
+      },
+      {
+        "category": "medical_tests",
+        "current_versions": 303,
+        "distinct_hashes": 303,
+        "license": "nlm_us_public_domain_test_information",
+        "publication": "patient_education",
+        "registered": 303,
+        "source": "medlineplus_medical_tests",
+        "status": "normalized"
+      },
+      {
+        "category": "textbooks",
+        "current_versions": 2,
+        "distinct_hashes": 2,
+        "license": "cc_by_4_0",
+        "publication": "nursing_textbook",
+        "registered": 2,
+        "source": "ncbi_bookshelf",
+        "status": "normalized"
+      },
+      {
+        "category": "disease_reference",
+        "current_versions": 1,
+        "distinct_hashes": 1,
+        "license": "nci_agency_text",
+        "publication": "patient_education",
+        "registered": 1,
+        "source": "nci",
+        "status": "normalized"
+      },
+      {
+        "category": "patient_education",
+        "current_versions": 2,
+        "distinct_hashes": 2,
+        "license": "nci_agency_text",
+        "publication": "patient_education",
+        "registered": 2,
+        "source": "nci",
+        "status": "normalized"
+      },
+      {
+        "category": "prevention",
+        "current_versions": 1,
+        "distinct_hashes": 1,
+        "license": "india_attributed_faithful",
+        "publication": "public_health_guidance",
+        "registered": 1,
+        "source": "ncvbdc",
+        "status": "normalized"
+      },
+      {
+        "category": "disease_reference",
+        "current_versions": 2,
+        "distinct_hashes": 2,
+        "license": "nei_agency_text",
+        "publication": "patient_education",
+        "registered": 2,
+        "source": "nei",
+        "status": "normalized"
+      },
+      {
+        "category": "disease_reference",
+        "current_versions": 2,
+        "distinct_hashes": 2,
+        "license": "nhlbi_agency_text",
+        "publication": "patient_education",
+        "registered": 2,
+        "source": "nhlbi",
+        "status": "normalized"
+      },
+      {
+        "category": "disease_reference",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 2,
+        "source": "nhlbi",
+        "status": "quarantined"
+      },
+      {
+        "category": "guidelines",
+        "current_versions": 2,
+        "distinct_hashes": 2,
+        "license": "india_free_distribution",
+        "publication": "clinical_practice_guideline",
+        "registered": 2,
+        "source": "nhm",
+        "status": "normalized"
+      },
+      {
+        "category": "diagnostic_information",
+        "current_versions": 2,
+        "distinct_hashes": 2,
+        "license": "niddk_agency_text",
+        "publication": "patient_education",
+        "registered": 2,
+        "source": "niddk",
+        "status": "normalized"
+      },
+      {
+        "category": "diagnostic_information",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 2,
+        "source": "niddk",
+        "status": "quarantined"
+      },
+      {
+        "category": "diseases",
+        "current_versions": 7,
+        "distinct_hashes": 7,
+        "license": "niddk_agency_text",
+        "publication": "patient_education",
+        "registered": 7,
+        "source": "niddk",
+        "status": "normalized"
+      },
+      {
+        "category": "diseases",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 6,
+        "source": "niddk",
+        "status": "quarantined"
+      },
+      {
+        "category": "patient_education",
+        "current_versions": 2,
+        "distinct_hashes": 2,
+        "license": "niddk_agency_text",
+        "publication": "patient_education",
+        "registered": 2,
+        "source": "niddk",
+        "status": "normalized"
+      },
+      {
+        "category": "patient_education",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 1,
+        "source": "niddk",
+        "status": "quarantined"
+      },
+      {
+        "category": "disease_reference",
+        "current_versions": 4,
+        "distinct_hashes": 4,
+        "license": "nimh_agency_text",
+        "publication": "patient_education",
+        "registered": 4,
+        "source": "nimh",
+        "status": "normalized"
+      },
+      {
+        "category": "guidelines",
+        "current_versions": 1,
+        "distinct_hashes": 1,
+        "license": "cc0_1_0",
+        "publication": "guidelines",
+        "registered": 1,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "guidelines",
+        "current_versions": 15,
+        "distinct_hashes": 15,
+        "license": "cc_by_2_0",
+        "publication": "guidelines",
+        "registered": 15,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "guidelines",
+        "current_versions": 1,
+        "distinct_hashes": 1,
+        "license": "cc_by_3_0",
+        "publication": "guidelines",
+        "registered": 1,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "guidelines",
+        "current_versions": 204,
+        "distinct_hashes": 204,
+        "license": "cc_by_4_0",
+        "publication": "guidelines",
+        "registered": 204,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "guidelines",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 2,
+        "source": "pubmed_central",
+        "status": "quarantined"
+      },
+      {
+        "category": "guidelines",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 223,
+        "source": "pubmed_central",
+        "status": "rejected"
+      },
+      {
+        "category": "meta_analyses",
+        "current_versions": 8,
+        "distinct_hashes": 8,
+        "license": "cc0_1_0",
+        "publication": "meta_analyses",
+        "registered": 8,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "meta_analyses",
+        "current_versions": 66,
+        "distinct_hashes": 66,
+        "license": "cc_by_2_0",
+        "publication": "meta_analyses",
+        "registered": 66,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "meta_analyses",
+        "current_versions": 167,
+        "distinct_hashes": 167,
+        "license": "cc_by_3_0",
+        "publication": "meta_analyses",
+        "registered": 167,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "meta_analyses",
+        "current_versions": 6644,
+        "distinct_hashes": 6644,
+        "license": "cc_by_4_0",
+        "publication": "meta_analyses",
+        "registered": 6644,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "meta_analyses",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 15487,
+        "source": "pubmed_central",
+        "status": "pending"
+      },
+      {
+        "category": "meta_analyses",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 1,
+        "source": "pubmed_central",
+        "status": "quarantined"
+      },
+      {
+        "category": "meta_analyses",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 1300,
+        "source": "pubmed_central",
+        "status": "rejected"
+      },
+      {
+        "category": "review_articles",
+        "current_versions": 10,
+        "distinct_hashes": 10,
+        "license": "cc0_1_0",
+        "publication": "review_articles",
+        "registered": 10,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "review_articles",
+        "current_versions": 136,
+        "distinct_hashes": 136,
+        "license": "cc_by_2_0",
+        "publication": "review_articles",
+        "registered": 136,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "review_articles",
+        "current_versions": 352,
+        "distinct_hashes": 352,
+        "license": "cc_by_3_0",
+        "publication": "review_articles",
+        "registered": 352,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "review_articles",
+        "current_versions": 9526,
+        "distinct_hashes": 9526,
+        "license": "cc_by_4_0",
+        "publication": "review_articles",
+        "registered": 9526,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "review_articles",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 21172,
+        "source": "pubmed_central",
+        "status": "pending"
+      },
+      {
+        "category": "review_articles",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 10,
+        "source": "pubmed_central",
+        "status": "quarantined"
+      },
+      {
+        "category": "review_articles",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 2104,
+        "source": "pubmed_central",
+        "status": "rejected"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 6,
+        "source": "pubmed_central",
+        "status": "duplicate"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 14,
+        "distinct_hashes": 14,
+        "license": "cc0_1_0",
+        "publication": "systematic_reviews",
+        "registered": 14,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 193,
+        "distinct_hashes": 193,
+        "license": "cc_by_2_0",
+        "publication": "systematic_reviews",
+        "registered": 193,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 270,
+        "distinct_hashes": 270,
+        "license": "cc_by_3_0",
+        "publication": "systematic_reviews",
+        "registered": 270,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 10097,
+        "distinct_hashes": 10097,
+        "license": "cc_by_4_0",
+        "publication": "systematic_reviews",
+        "registered": 10097,
+        "source": "pubmed_central",
+        "status": "normalized"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 11912,
+        "source": "pubmed_central",
+        "status": "pending"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 6,
+        "source": "pubmed_central",
+        "status": "quarantined"
+      },
+      {
+        "category": "systematic_reviews",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 2404,
+        "source": "pubmed_central",
+        "status": "rejected"
+      },
+      {
+        "category": "patient_education",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 3,
+        "source": "sa_health",
+        "status": "rights_review_required"
+      },
+      {
+        "category": "patient_education",
+        "current_versions": 0,
+        "distinct_hashes": 0,
+        "license": "",
+        "publication": "",
+        "registered": 1,
+        "source": "wayne_state",
+        "status": "publisher_access_held"
+      },
+      {
+        "category": "clinical_guidelines",
+        "current_versions": 1,
+        "distinct_hashes": 1,
+        "license": "cc_by_nc_sa_3_0_igo",
+        "publication": "clinical_practice_guideline",
+        "registered": 1,
+        "source": "who",
+        "status": "normalized"
+      },
+      {
+        "category": "public_health",
+        "current_versions": 2,
+        "distinct_hashes": 2,
+        "license": "cc_by_nc_sa_3_0_igo",
+        "publication": "public_health_guidance",
+        "registered": 2,
+        "source": "who",
+        "status": "normalized"
+      }
+    ],
+    "record_paths": 30982,
+    "resolved_under_recorded_roots": 30982,
+    "sample_record_keys": {
+      "attribution": 56,
+      "audience": 56,
+      "authors": 56,
+      "category": 56,
+      "clinical_review": 56,
+      "content_sha256": 56,
+      "correction_status": 56,
+      "document_id": 56,
+      "expression_of_concern_status": 56,
+      "flags": 56,
+      "identifiers": 56,
+      "jurisdiction": 56,
+      "language": 56,
+      "license_id": 56,
+      "license_url": 56,
+      "medical_domains": 56,
+      "processing_status": 56,
+      "publication_type": 56,
+      "published_on": 56,
+      "publisher": 56,
+      "redistribution": 56,
+      "retraction_status": 56,
+      "revised_on": 56,
+      "schema_version": 56,
+      "sections": 56,
+      "source_id": 56,
+      "source_metadata": 56,
+      "source_review": 56,
+      "source_url": 56,
+      "title": 56
+    },
+    "source_storage_and_samples": [
+      {
+        "category": "systematic_reviews",
+        "normalized_bytes": 343783,
+        "raw_bytes_shared_across_categories": 929671,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "europe_pmc"
+      },
+      {
+        "category": "chromosomes",
+        "normalized_bytes": 49953,
+        "raw_bytes_shared_across_categories": 8072066,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "medlineplus_genetics"
+      },
+      {
+        "category": "conditions",
+        "normalized_bytes": 4473314,
+        "raw_bytes_shared_across_categories": 8072066,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "medlineplus_genetics"
+      },
+      {
+        "category": "educational_content",
+        "normalized_bytes": 398564,
+        "raw_bytes_shared_across_categories": 2716053,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "medlineplus_genetics"
+      },
+      {
+        "category": "genes",
+        "normalized_bytes": 3754959,
+        "raw_bytes_shared_across_categories": 8072066,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "medlineplus_genetics"
+      },
+      {
+        "category": "mitochondrial_dna",
+        "normalized_bytes": 2508,
+        "raw_bytes_shared_across_categories": 8072066,
+        "sample_privacy_flags": 0,
+        "sampled": 1,
+        "samples_with_sections": 1,
+        "source": "medlineplus_genetics"
+      },
+      {
+        "category": "medical_tests",
+        "normalized_bytes": 3934242,
+        "raw_bytes_shared_across_categories": 12279264,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "medlineplus_medical_tests"
+      },
+      {
+        "category": "textbooks",
+        "normalized_bytes": 3944,
+        "raw_bytes_shared_across_categories": 1428,
+        "sample_privacy_flags": 0,
+        "sampled": 2,
+        "samples_with_sections": 2,
+        "source": "ncbi_bookshelf"
+      },
+      {
+        "category": "disease_reference",
+        "normalized_bytes": 16767,
+        "raw_bytes_shared_across_categories": 1218,
+        "sample_privacy_flags": 0,
+        "sampled": 1,
+        "samples_with_sections": 1,
+        "source": "nci"
+      },
+      {
+        "category": "patient_education",
+        "normalized_bytes": 18928,
+        "raw_bytes_shared_across_categories": 2466,
+        "sample_privacy_flags": 0,
+        "sampled": 2,
+        "samples_with_sections": 2,
+        "source": "nci"
+      },
+      {
+        "category": "prevention",
+        "normalized_bytes": 20120,
+        "raw_bytes_shared_across_categories": 1404,
+        "sample_privacy_flags": 0,
+        "sampled": 1,
+        "samples_with_sections": 1,
+        "source": "ncvbdc"
+      },
+      {
+        "category": "disease_reference",
+        "normalized_bytes": 17724,
+        "raw_bytes_shared_across_categories": 2282,
+        "sample_privacy_flags": 0,
+        "sampled": 2,
+        "samples_with_sections": 2,
+        "source": "nei"
+      },
+      {
+        "category": "disease_reference",
+        "normalized_bytes": 8505,
+        "raw_bytes_shared_across_categories": 2535,
+        "sample_privacy_flags": 0,
+        "sampled": 2,
+        "samples_with_sections": 2,
+        "source": "nhlbi"
+      },
+      {
+        "category": "guidelines",
+        "normalized_bytes": 66146,
+        "raw_bytes_shared_across_categories": 15159878,
+        "sample_privacy_flags": 0,
+        "sampled": 2,
+        "samples_with_sections": 2,
+        "source": "nhm"
+      },
+      {
+        "category": "diagnostic_information",
+        "normalized_bytes": 18129,
+        "raw_bytes_shared_across_categories": 2858,
+        "sample_privacy_flags": 0,
+        "sampled": 2,
+        "samples_with_sections": 2,
+        "source": "niddk"
+      },
+      {
+        "category": "diseases",
+        "normalized_bytes": 54945,
+        "raw_bytes_shared_across_categories": 9533,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "niddk"
+      },
+      {
+        "category": "patient_education",
+        "normalized_bytes": 12170,
+        "raw_bytes_shared_across_categories": 2860,
+        "sample_privacy_flags": 0,
+        "sampled": 2,
+        "samples_with_sections": 2,
+        "source": "niddk"
+      },
+      {
+        "category": "disease_reference",
+        "normalized_bytes": 14192,
+        "raw_bytes_shared_across_categories": 5123,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "nimh"
+      },
+      {
+        "category": "guidelines",
+        "normalized_bytes": 17387769,
+        "raw_bytes_shared_across_categories": 42112836,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "pubmed_central"
+      },
+      {
+        "category": "meta_analyses",
+        "normalized_bytes": 367727659,
+        "raw_bytes_shared_across_categories": 993078715,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "pubmed_central"
+      },
+      {
+        "category": "review_articles",
+        "normalized_bytes": 671405786,
+        "raw_bytes_shared_across_categories": 1680070832,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "pubmed_central"
+      },
+      {
+        "category": "systematic_reviews",
+        "normalized_bytes": 630341864,
+        "raw_bytes_shared_across_categories": 1634105050,
+        "sample_privacy_flags": 0,
+        "sampled": 3,
+        "samples_with_sections": 3,
+        "source": "pubmed_central"
+      },
+      {
+        "category": "clinical_guidelines",
+        "normalized_bytes": 14700,
+        "raw_bytes_shared_across_categories": 1306,
+        "sample_privacy_flags": 0,
+        "sampled": 1,
+        "samples_with_sections": 1,
+        "source": "who"
+      },
+      {
+        "category": "public_health",
+        "normalized_bytes": 43965,
+        "raw_bytes_shared_across_categories": 2461,
+        "sample_privacy_flags": 0,
+        "sampled": 2,
+        "samples_with_sections": 2,
+        "source": "who"
+      }
+    ],
+    "terminology_release_ledger": [
+      [
+        "orphadata",
+        "nomenclature",
+        11645,
+        0
+      ],
+      [
+        "orphadata",
+        "disease_relationships",
+        0,
+        529
+      ]
+    ],
+    "totals": {
+      "duplicate": 6,
+      "normalized": 30982,
+      "pending": 48615,
+      "publisher_access_held": 1,
+      "quarantined": 30,
+      "rejected": 6032,
+      "rights_review_required": 3
+    },
+    "unique_present_raw_bytes": 4388559839
+  },
+  "simple_asset_receipt": {
+    "bytes": 498149189,
+    "files": 102
+  },
+  "simple_distinct_documents_by_generation": {
+    "06e80813463ccc103ff49e67001cbf404ba17cac397ea0845c6e3fe5b2868083": 70,
+    "c8840c63e3aab9a4ac41f45cacd04b791c089272cbec459cb09bba2b2eec6d95": 2185
+  },
+  "simple_indexes": {
+    "local-data/integrated-execution-001/terminology.sqlite3": {
+      "bytes": 14909440,
+      "quick_check": "ok",
+      "rows": {
+        "laboratory": 62138,
+        "medication": 1330
+      }
+    },
+    "local-data/pretraining-education/c8840c63e3aab9a4ac41f45cacd04b791c089272cbec459cb09bba2b2eec6d95/education.sqlite3": {
+      "bytes": 16162816,
+      "quick_check": "ok",
+      "rows": {
+        "passages": 2550
+      }
+    },
+    "local-data/pretraining-runtime/geofabrik-india/ce28b1635bdc76e65f19b2dc9735558a17554552d027060a48f48ddee5fb555b.sqlite3": {
+      "bytes": 99385344,
+      "quick_check": "ok",
+      "rows": {
+        "listings": 81293
+      }
+    },
+    "local-data/product-integration-001/indexes/06e80813463ccc103ff49e67001cbf404ba17cac397ea0845c6e3fe5b2868083/vectors.sqlite3": {
+      "bytes": 4337664,
+      "quick_check": "ok",
+      "rows": {
+        "vectors": 924
+      }
+    },
+    "proofs.sqlite3": {
+      "bytes": 9748480,
+      "quick_check": "ok",
+      "rows": {
+        "proof": 3355
+      }
+    }
+  },
+  "simple_proofs": [
+    {
+      "kind": "guidelines",
+      "license": "cc_by_4_0",
+      "passages": 67
+    },
+    {
+      "kind": "meta_analyses",
+      "license": "cc_by_4_0",
+      "passages": 420
+    },
+    {
+      "kind": "review_articles",
+      "license": "cc_by_4_0",
+      "passages": 1308
+    },
+    {
+      "kind": "systematic_reviews",
+      "license": "cc_by_4_0",
+      "passages": 703
+    },
+    {
+      "kind": "textbook",
+      "license": "cc_by_4_0",
+      "passages": 857
+    }
+  ]
+}

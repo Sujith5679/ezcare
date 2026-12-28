@@ -29,7 +29,7 @@ Paths below are relative to `data/assets`. The bundle is ignored by Git.
 
 | Path or component | Contents |
 | --- | --- |
-| `bundle.json` | File sizes, SHA-256 fingerprints, source activation paths and the optional MedGemma capability. |
+| `bundle.json` | File sizes, SHA-256 fingerprints and source activation paths. |
 | `proofs.sqlite3` | Filtered exact citation proofs bound to activated index generations and packet hashes. |
 | `local-data/pretraining-education/` | Activated educational archive and receipt. Core counted 2,550 vectors across 2,235 documents before Simple's stricter excerpt validation. |
 | `local-data/product-integration-001/` | Activated pharmacology vectors for the permitted BCcampus/Open RN projection. |
@@ -39,9 +39,10 @@ Paths below are relative to `data/assets`. The bundle is ignored by Git.
 | `data/models/embeddings/` | BGE-small-en-v1.5 encoder and MiniLM-L6-v2 reranker, pinned and verified. |
 | `local-data/ocr/`, `local-data/b1-native-runtime/` | Licensed Tesseract runtime and language data, and checksum-pinned app-local Microsoft runtime files. |
 | `local-data/pretraining-runtime/paddle-models/` | Optional English PaddleOCR PP-OCRv5 CPU model files and local OpenMP dependency. |
-| `local-data/pretraining-runtime/ollama/` | Optional CPU executable, local libraries and checked MedGemma 2 e4b manifest layers. These private weights stay subject to the model terms. |
 | `provenance/` | Source rights, measured engineering reports, model provenance, and archived OCR evaluation evidence. |
 
 Incremental ingestion uses `python -m scripts.ingest <manifest.json>`. Put individually reviewed normalized documents in `data/knowledge/sources/` and include local-display permission, relative paths and hashes in the manifest. New vectors go into `data/knowledge/approved-local.sqlite3`. The immutable copied indexes stay separate from the new SQLite projection. Only the explicit one-time migration command reads sibling assets.
+
+The starter migrations now separate the application bundle from inference. Legacy ZIPs are accepted with their Ollama files omitted. Local inference is configured independently. [Consolidation report](DATASET_MIGRATION_REPORT.md) · [Model setup](MODEL_SETUP.md)
 
 [OpenStreetMap attribution and ODbL](https://www.openstreetmap.org/copyright) · [LOINC license](https://loinc.org/kb/license/) · [PaddleOCR upstream license](https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE) · [Ollama local configuration](https://docs.ollama.com/faq) · [MedGemma terms](https://developers.google.com/health-ai-developer-foundations/terms)

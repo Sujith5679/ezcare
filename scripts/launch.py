@@ -7,7 +7,6 @@ import sys
 import time
 import urllib.request
 import webbrowser
-from urllib.parse import urlsplit
 
 from backend import config
 from backend.auth.demo import CREDENTIALS, seed
@@ -61,17 +60,6 @@ def main():
                "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1",
                "HF_HOME": str(config.DATA / "hf-cache"), "LANGSMITH_TRACING": "false"}
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
-        bundled = config.KNOWLEDGE / "local-data/pretraining-runtime/ollama"
-        managed_ollama = (config.PROVIDER == "ollama" and (bundled / "ollama.exe").is_file()
-                          and not ready(config.OLLAMA + "/api/tags"))
-        if managed_ollama:
-            origin = urlsplit(config.OLLAMA)
-            runner_env = {**env, "OLLAMA_HOST": origin.netloc, "OLLAMA_MODELS": str(bundled / "models"),
-                          "OLLAMA_NO_CLOUD": "1", "OLLAMA_NOPRUNE": "1", "OLLAMA_NUM_PARALLEL": "1",
-                          "OLLAMA_MAX_LOADED_MODELS": "1"}
-            runner_env.pop("GROQ_API_KEY", None)
-            processes.append(subprocess.Popen([str(bundled / "ollama.exe"), "serve"],
-                                              cwd=config.ROOT, env=runner_env, creationflags=flags))
         processes.append(subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", str(config.API_PORT),
              "--no-proxy-headers", "--no-access-log", "--timeout-graceful-shutdown", "4"],
@@ -85,8 +73,7 @@ def main():
             cwd=FRONTEND, env=public_env, creationflags=flags,
         ))
         deadline = time.monotonic() + 35
-        while not (ready(config.API_ORIGIN + "/api/status") and ready(URL + "/api/status") and ready(URL)
-                   and (not managed_ollama or ready(config.OLLAMA + "/api/tags"))):
+        while not (ready(config.API_ORIGIN + "/api/status") and ready(URL + "/api/status") and ready(URL)):
             if time.monotonic() >= deadline or any(process.poll() is not None for process in processes):
                 raise ValueError("EzCare did not become ready. Check the service output.")
             time.sleep(0.35)
@@ -96,6 +83,8 @@ def main():
             print("Optional local assets are missing. See README.md for installing the approved bundle.", flush=True)
         if config.PROVIDER == "groq" and not config.GROQ_KEY:
             print("Groq is unconfigured. Set GROQ_API_KEY in .env and restart when ready.", flush=True)
+        if config.PROVIDER == "ollama":
+            print(f"Local chat uses your Ollama at {config.OLLAMA} with {config.MODEL}. See MODEL_SETUP.md.", flush=True)
         if not arguments.no_browser:
             webbrowser.open(URL)
         while all(process.poll() is None for process in processes):

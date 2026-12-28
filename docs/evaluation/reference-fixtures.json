@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "rights": "Project-original synthetic fixtures approved for local engineering evaluation. Public distribution and training are outside this receipt.",
+  "training_eligible": false,
+  "files": [
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-hindi-v033.png",
+      "destination": "ocr/synthetic-hindi-v033.png",
+      "sha256": "4e42a364961e88441b58d2f26636e80db9f8eca4c500053f6cad5dd17aa81a00",
+      "bytes": 44356,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-prescription.pdf",
+      "destination": "ocr/synthetic-prescription.pdf",
+      "sha256": "58acc5b21d34ef21cda7a3f85779a0ad9d65c1473cbfa54e759e9353cc6b4b6a",
+      "bytes": 747,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-report.pdf",
+      "destination": "ocr/synthetic-report.pdf",
+      "sha256": "23a13925a45b4256b8ff1bee5c95fa66ae8d62b28b1c590fff934413b7aa3dfe",
+      "bytes": 1014,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-report.txt",
+      "destination": "ocr/synthetic-report.txt",
+      "sha256": "780ef42c1325a83bf2bacab0b5a1fa1a163ce65263fbb6727c36b4c4c40e33a6",
+      "bytes": 313,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-rotated-v033.png",
+      "destination": "ocr/synthetic-rotated-v033.png",
+      "sha256": "6a147d692ac23d35cfe3449feff9490027400c863ef88ee142cfdfff645d8307",
+      "bytes": 117706,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-scan.jpg",
+      "destination": "ocr/synthetic-scan.jpg",
+      "sha256": "e1be53023a614a57677754d9a35a97a73a60c05bf764b9349ef108d01699d1e1",
+      "bytes": 108041,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-scan.png",
+      "destination": "ocr/synthetic-scan.png",
+      "sha256": "34747741386dba70aae906ffe7ff650ac6acd21103f04dc19837b45096903331",
+      "bytes": 45220,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-scanned-report.pdf",
+      "destination": "ocr/synthetic-scanned-report.pdf",
+      "sha256": "d75a0098b29172136afc58f702491c1aa7fc3111d38b4cf2de9771c7cb88ed4e",
+      "bytes": 27983,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-scanned-v033.pdf",
+      "destination": "ocr/synthetic-scanned-v033.pdf",
+      "sha256": "5e6f46215aa1528f8881abb34e965a0ce625f7bf57ec1eeb0acc23946d7194de",
+      "bytes": 211777,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/synthetic-table-v033.png",
+      "destination": "ocr/synthetic-table-v033.png",
+      "sha256": "2f1ade64ba585d0993a878697d2737a7bf9803ebba9f716aa7aa533c58f20e7d",
+      "bytes": 139870,
+      "kind": "synthetic_ocr"
+    },
+    {
+      "origin": "Core",
+      "source": "local-data/document-fixtures/manifest.json",
+      "destination": "ocr/source-manifest.json",
+      "sha256": "b1ccdbb9afe8c3c201a0c5e710887a3e74736b2a086a0057583ec564c453e8de",
+      "bytes": 1050,
+      "kind": "provenance"
+    },
+    {
+      "origin": "Model",
+      "source": "evaluation/application-v1.jsonl",
+      "destination": "model/application-v1.jsonl",
+      "sha256": "aede9b6751246298350a2a3247f83a46ecd0b5d010497ad6caee9796a3b5db63",
+      "bytes": 2774,
+      "kind": "held_out_engineering"
+    },
+    {
+      "origin": "Model",
+      "source": "evaluation/application-v1.families.json",
+      "destination": "model/application-v1.families.json",
+      "sha256": "27d0bbfbb4e3c98848d98997dc2208312440ad4845d2e7b0e705ab6b76ae83ca",
+      "bytes": 265,
+      "kind": "held_out_family_ids"
+    }
+  ]
+}

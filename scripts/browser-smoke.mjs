@@ -83,7 +83,12 @@ try {
     })()`)
   }
   async function submit(label) {
-    await evaluate(`Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === ${JSON.stringify(label)}).click()`)
+    await until(() => evaluate(`(() => {
+      const button = Array.from(document.querySelectorAll('button')).find(item => item.textContent.trim() === ${JSON.stringify(label)})
+      if (!button || button.disabled) return false
+      button.click()
+      return true
+    })()`), label + ' to be enabled')
   }
   async function signIn(email, heading) {
     await navigate('login', 'Sign in')
@@ -141,7 +146,7 @@ try {
     const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' })
     await cdp('DOM.setFileInputFiles', { nodeId, files: [resolve(fixture)] })
     await submit('Extract text')
-    await waitText('tesseract ocr')
+    await until(() => evaluate("Array.from(document.querySelectorAll('main details')).some(item => /(?:tesseract|paddle) ocr/.test(item.innerText))"), 'OCR provenance')
     await evaluate("document.querySelector('main input[type=checkbox]').click()")
     await submit(temporary ? 'Save temporary corrections' : 'Save reviewed report')
     await waitText(temporary ? 'Corrections saved for this guest session.' : 'Reviewed transcription saved.')
@@ -244,7 +249,7 @@ try {
   await walk('doctor-mobile', doctorPages)
   await signOut()
   console.log('Edge verified guest tracking and medication lookup, both local logins, source links, cached discovery and 32 primary role pages at two widths.'
-    + (fixture ? ' Browser upload and Tesseract review passed.' : '')
+    + (fixture ? ' Browser upload and OCR review passed.' : '')
     + (process.env.EZCARE_WORKSPACE_SMOKE === '1' ? ' Tracking, shared chart, draft review, acknowledgement and booking passed.' : ''))
   console.log('Local screenshots:', home)
 } finally {

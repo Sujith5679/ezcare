@@ -63,6 +63,8 @@ async def generate(messages, tools):
                 if response.status_code == 429:
                     raise ProviderError("The inference provider rate limit was reached. Wait and try again.")
                 if response.status_code == 404:
+                    if not groq:
+                        raise ProviderError("The local model is unavailable. Check `ollama list` and match CHAT_MODEL to an installed name.")
                     raise ProviderError("The configured model is unavailable. Check CHAT_MODEL and your provider.")
                 response.raise_for_status()
                 data = bytearray()
@@ -110,7 +112,9 @@ async def generate(messages, tools):
             raise ProviderError("This Ollama model rejected tool calling. Set OLLAMA_NATIVE_TOOLS=false for direct chat.") from None
         raise ProviderError("The inference provider rejected the request. Check CHAT_MODEL and provider settings.") from None
     except httpx.HTTPError:
-        raise ProviderError("The inference provider could not be reached. Check your connection or start local Ollama.") from None
+        if not groq:
+            raise ProviderError("Could not reach Ollama. Start your local server and check OLLAMA_BASE_URL in .env.") from None
+        raise ProviderError("Could not reach Groq. Check your internet connection and try again.") from None
     except (ValueError, KeyError, TypeError, IndexError, AttributeError):
         raise ProviderError("The inference provider returned an invalid response.") from None
 

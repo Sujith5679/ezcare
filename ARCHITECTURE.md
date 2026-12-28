@@ -2,7 +2,9 @@
 
 ## Runtime boundaries
 
-Vite proxies same-origin API requests to FastAPI. Both bind to loopback with default ports 5180 and 8780. The launcher supervises both and can also start a bundled loopback Ollama process. The browser uses HTTP-only same-site sessions. SQLite stores password and session hashes, consent, workspaces and transcripts. The asset root is separate from database, cache and upload paths. Immutable reference indexes are read through SQLite's read-only URI with fingerprinted source proofs.
+Vite proxies same-origin API requests to FastAPI. Both bind to loopback with default ports 5180 and 8780. The launcher supervises both. The inference adapter calls Groq or an operator-managed Ollama endpoint. Application readiness is independent of inference availability. The browser uses HTTP-only same-site sessions. SQLite stores password and session hashes, consent, workspaces and transcripts. The asset root is separate from database, cache and upload paths. Immutable reference indexes are read through SQLite's read-only URI with fingerprinted source proofs.
+
+Model preparation is an explicit offline CLI operation using `data/datasets`. Its rights decisions, private raw input and versioned outputs are separate from `data/assets` and application records. Held-out synthetic cases and OCR fixtures are installed by their own receipt. The launcher reads no sibling repositories and has no model artifact provisioning path. [Dataset preparation](DATASET_PREPARATION.md) · [Model setup](MODEL_SETUP.md)
 
 ## Identity, consent and care
 
