@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { WorkspaceIcon } from '../components/Icon'
 import { api, errorText, type FieldName, type Report, type ReportSummary } from '../services/api'
+import { useLanguage } from '../services/Language'
 
 const fields: [FieldName, string][] = [
   ['test_name', 'Test'], ['value', 'Value'], ['unit', 'Unit'], ['reference_range', 'Report range'], ['report_flag', 'Flag'],
 ]
 
 export function Reports({ temporary = false, profile, reportId }: { temporary?: boolean; profile?: string; reportId?: string }) {
+  const {language,t} = useLanguage()
   const [list, setList] = useState<ReportSummary[]>([])
   const [selected, setSelected] = useState<Report>()
   const [edits, setEdits] = useState<Record<string, string>>({})
@@ -44,10 +46,13 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
     event.preventDefault()
     const form = event.currentTarget
     const body = new FormData(form)
+    const query = new URLSearchParams({language:String(body.get('language') || language)})
+    if (profile) query.set('profile',profile)
+    body.delete('language')
     setBusy(true); setError(''); setNotice('')
     try {
       if (temporary) await api('/guest', { method: 'POST' })
-      show(await api<Report>(index, { method: 'POST', body }))
+      show(await api<Report>('/reports?'+query, { method: 'POST', body }))
       form.reset()
       await load()
     } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
@@ -72,7 +77,7 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
     } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
   }
   return <section>
-    <header className="page-heading"><div><h1>Medical records</h1>
+    <header className="page-heading"><div><h1>{t('Medical records')}</h1>
       <p>{temporary ? 'Review a temporary report.' : 'Upload, review and keep your reports together.'} PDF, PNG or JPEG up to 4 MiB.</p></div></header>
     {error && <p className="error" role="alert">{error} <a href="#dashboard">Patient dashboard</a></p>}
     {notice && <p role="status" className="notice">{notice}</p>}
@@ -80,11 +85,13 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
       <aside className="stack">
         <form className="card form" onSubmit={upload}>
           <div className="square-icon"><WorkspaceIcon name="attach" /></div>
-          <h2>Upload report</h2>
+          <h2>{t('Upload report')}</h2>
           <label>Printed report file<input aria-label="Printed report file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
+          <label>{t('Language')}<select name="language" key={language} defaultValue={language}>
+            <option value="en">English</option><option value="hi">Hindi and English</option></select></label>
           <p className="muted">{temporary ? 'Guest files expire after one hour or when the guest session ends.' :
             'Handwriting is unverified. Files awaiting review expire after 24 hours.'}</p>
-          <button className="button" disabled={busy}>{busy ? 'Working…' : 'Extract text'}</button>
+          <button className="button" disabled={busy}>{busy ? t('Loading…') : t('Extract text')}</button>
         </form>
         <div className="card"><h2>Your reports</h2>
           {!list.length && <p className="muted">No reports uploaded yet.</p>}
@@ -134,8 +141,8 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
               <pre>{page.lines.map(line => line.text).join('\n')}</pre>
               {page.alternate_lines?.length ? <details><summary>Alternative OCR transcription</summary><pre>{page.alternate_lines.join('\n')}</pre></details> : null}
             </details>)}</div>
-            <label className="check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> I reviewed this transcription against the original.</label>
-            <div className="actions"><button className="button" disabled={!confirmed || busy}>{temporary ? 'Save temporary corrections' : 'Save reviewed report'}</button>
+            <label className="check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> {t('I reviewed this transcription against the original.')}</label>
+            <div className="actions"><button className="button" disabled={!confirmed || busy}>{t(temporary ? 'Save temporary corrections' : 'Save reviewed report')}</button>
               <button className="button danger" type="button" disabled={busy} onClick={() => void remove(selected.id)}>Delete report</button></div>
           </form>
         </>}

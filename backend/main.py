@@ -6,17 +6,25 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import config
-from .api import accounts, care, chat, reports, workspace
+from .api import accounts, admin, care, chat, longitudinal, matching, reports, workspace
 from .auth.demo import seed
 from .providers.chat import NATIVE_TOOLS, configured
 from .services.discovery.contracts import PLACES, SPECIALTIES, Preferences
 from .services.discovery.search import search
+from .services.scheduler import run_due, schedule
 
 
 @asynccontextmanager
 async def lifespan(app):
     await asyncio.to_thread(seed)
-    yield
+    await asyncio.to_thread(run_due)
+    stop = asyncio.Event()
+    task = asyncio.create_task(schedule(stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        await task
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -65,5 +73,6 @@ async def discover(preferences: Preferences):
     return await search(preferences)
 
 
-for router in (accounts.router, reports.router, chat.router, workspace.router, care.router):
+for router in (accounts.router, reports.router, chat.router, workspace.router, care.router, matching.router,
+               admin.router, admin.credentials, longitudinal.router, longitudinal.monitoring):
     app.include_router(router, prefix="/api")

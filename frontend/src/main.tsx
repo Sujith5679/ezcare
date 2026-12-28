@@ -4,7 +4,11 @@ import { api, errorText, type Account, type Status } from './services/api'
 import { Assistant } from './pages/Assistant'
 import { Dashboard } from './pages/Dashboard'
 import { Discovery } from './pages/Discovery'
-import { Authentication, Landing } from './pages/Entry'
+import { Authentication, Landing, Recovery } from './pages/Entry'
+import { Admin } from './pages/Admin'
+import { RegisteredDoctors } from './pages/RegisteredDoctors'
+import { LanguagePicker, LanguageProvider, useLanguage } from './services/Language'
+import { AccountSettings } from './pages/AccountSettings'
 import { Reports } from './pages/Reports'
 import { Workspace, doctorPages, patientPages } from './pages/Workspace'
 import { GuestTracking } from './pages/GuestTracking'
@@ -15,6 +19,7 @@ import './styles/workspace.css'
 const guest: Account = { authenticated: false, role: 'guest', name: 'Guest', email: null, demo: false }
 
 function App() {
+  const { t } = useLanguage()
   const [route, setRoute] = useState(location.hash.slice(1) || 'home')
   const [account, setAccount] = useState(guest)
   const [status, setStatus] = useState<Status>()
@@ -49,9 +54,10 @@ function App() {
       page = account.authenticated ? <Dashboard account={account} /> :
         <Authentication key={section} register={section === 'register'} signedIn={refresh} />
       break
+    case 'recover': page = <Recovery />; break
     case 'assistant': page = <Assistant key={route + (account.email ?? 'guest')} account={account} status={status}
       startingMode={options.get('topic') === 'medication' ? 'medication' : 'ask'} />; break
-    case 'discovery': page = <Discovery />; break
+    case 'discovery': page = options.get('view') === 'registered' ? <RegisteredDoctors account={account} /> : <Discovery />; break
     case 'dashboard': page = account.authenticated
       ? <Dashboard key={account.email} account={account} />
       : <Authentication key="dashboard-login" register={false} signedIn={refresh} />; break
@@ -68,9 +74,14 @@ function App() {
     default:
       page = account.authenticated && roles.some(([path]) => path === section)
         ? <Workspace key={account.email + route} route={section} selection={options.get('case') || undefined}
+            targetDoctor={options.get('doctor') || undefined} targetProfile={options.get('profile') || undefined}
             account={account} refreshAccount={refresh} />
         : <section className="card"><h1>Page unavailable</h1><p>Open a page available to your account.</p>
           <a className="button" href={account.authenticated ? '#dashboard' : '#assistant'}>Continue</a></section>
+  }
+  if (account.role === 'admin') {
+    page = section === 'settings' ? <section className="stack"><h1>Administrator account</h1><AccountSettings account={account} refresh={refresh} /></section>
+      : <Admin route={section.startsWith('admin-') ? section : 'dashboard'} key={section} />
   }
   const main = <main id="content" tabIndex={-1} className="container">
     {error && <p className="error" role="alert">{error}</p>}
@@ -80,16 +91,16 @@ function App() {
   return <>
     <a className="skip" href="#content" onClick={event => {
       event.preventDefault(); document.getElementById('content')?.focus()
-    }}>Skip to content</a>
+    }}>{t('Skip to content')}</a>
     {account.authenticated ? <WorkspaceShell account={account} section={section === 'home' ? 'dashboard' : section}
       signOut={() => void logout()}>{main}</WorkspaceShell> : <>
       <header className="topbar"><div className="topbar-inner">
-        <Brand /><nav aria-label="Main navigation">{primaryLinks.map(([path, name]) => <a href={'#' + path}
-          aria-current={section === path ? 'page' : undefined} key={path}>{name}</a>)}</nav>
-        <a href="#login" className="button secondary compact">Sign in</a>
+        <Brand /><nav aria-label={t('Main navigation')}>{primaryLinks.map(([path, name]) => <a href={'#' + path}
+          aria-current={section === path ? 'page' : undefined} key={path}>{t(name)}</a>)}</nav>
+        <div className="actions"><LanguagePicker /><a href="#login" className="button secondary compact">{t('Sign in')}</a></div>
       </div></header>{main}<ResearchNotice />
     </>}
   </>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<LanguageProvider><App /></LanguageProvider>)

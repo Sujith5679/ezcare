@@ -311,7 +311,7 @@ def opposing_pair(sources, wanted):
     return []
 
 
-def education(query, *, purpose="education", published_after=None, cancelled=lambda: False, seconds=20):
+def education(query, *, purpose="education", published_after=None, cancelled=lambda: False, seconds=20, allow_models=True):
     import numpy as np
 
     if CONTROL.search(query) or IDENTIFIERS.search(query) or PERSONAL.search(query):
@@ -393,9 +393,9 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
     mode = "lexical"
     if cancelled():
         return [], "cancelled"
-    if snapshots and MODEL_LOCK.acquire(timeout=.25):
+    if allow_models and snapshots and MODEL_LOCK.acquire(timeout=.25):
         try:
-            for i, variant in enumerate(paths[:2]):
+            for i, variant in enumerate(paths[:3]):
                 if cancelled() or time.monotonic() >= timeout:
                     break
                 name = variant.strip().casefold()
@@ -438,10 +438,16 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
             if match:
                 priority.append(match)
     results, spans, context_chars = {}, set(), 0
+    fingerprints = []
     for item in [*cards, *priority, *ranked]:
         if item["document"] in results or item["sha256"] in spans or context_chars + len(item["excerpt"]) > 4100:
             continue
+        words = re.findall(r"\w+",item["excerpt"].casefold())
+        blocks = set(zip(words,words[1:],words[2:],words[3:]))
+        if len(blocks) >= 12 and any(10*len(blocks & prior) >= 9*len(blocks | prior) for prior in fingerprints):
+            continue
         results[item["document"]] = item
+        fingerprints.append(blocks)
         spans.add(item["sha256"])
         context_chars += len(item["excerpt"])
         if len(results) == 3:
@@ -454,9 +460,18 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
 async def aeducation(query, **options):
     flag = threading.Event()
     try:
-        async with asyncio.timeout(25):
+        async with asyncio.timeout(22):
             return await asyncio.to_thread(education, query, cancelled=flag.is_set, **options)
     except TimeoutError:
-        return [], "timeout"
+        flag.set()
+        fallback = threading.Event()
+        try:
+            async with asyncio.timeout(3):
+                rows, mode = await asyncio.to_thread(education,query,allow_models=False,cancelled=fallback.is_set,**options)
+                return rows, ("lexical_fallback" if mode=="lexical" else mode)
+        except TimeoutError:
+            return [], "timeout"
+        finally:
+            fallback.set()
     finally:
         flag.set()

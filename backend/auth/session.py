@@ -55,10 +55,13 @@ def get_actor(request: Request):
     with connect() as db:
         row = db.execute(
             "SELECT s.id AS session,u.id,u.email,u.role,u.name,u.demo FROM sessions s "
-            "LEFT JOIN users u ON s.user_id=u.id WHERE s.token_hash=? AND s.expires>unixepoch()",
+            "LEFT JOIN users u ON s.user_id=u.id WHERE s.token_hash=? AND s.expires>unixepoch() "
+            "AND (s.user_id IS NULL OR u.active=1)",
             (token_hash(token),),
         ).fetchone()
     if row is None or not config.uses_local_account(request, row["email"]):
+        return None
+    if row["role"] == "admin" and not is_loopback(request):
         return None
     return Actor(row["session"], row["id"], row["email"], row["role"] or "guest",
                  row["name"] or "Guest", bool(row["demo"]))
@@ -73,6 +76,10 @@ def require(request, role=None):
     return actor
 
 
+def is_loopback(request):
+    return request.client is not None and request.client.host in {"127.0.0.1", "::1"}
+
+
 def new_session(request: Request, response: Response, user_id=None, *, verified_password=None):
     previous = get_actor(request)
     token = secrets.token_urlsafe(32)
@@ -80,7 +87,7 @@ def new_session(request: Request, response: Response, user_id=None, *, verified_
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         if verified_password is not None and not db.execute(
-            "SELECT 1 FROM users WHERE id=? AND password=?", (user_id, verified_password)
+            "SELECT 1 FROM users WHERE id=? AND password=? AND active=1", (user_id, verified_password)
         ).fetchone():
             raise HTTPException(401, "Your credentials changed. Sign in again.")
         if previous:

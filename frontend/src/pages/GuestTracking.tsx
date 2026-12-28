@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react'
 import { api, errorText } from '../services/api'
 import { ActionStatus, LoadError, dateLabel, iso, jsonRequest, useAction, useLoad, type Chart } from './WorkspaceSupport'
 
-export function MeasurementFields() {
+export function MeasurementFields({initial}: {initial?:{kind:string;value:string;unit:string;observed:number;note:string}} = {}) {
+  const date = initial ? new Date(initial.observed*1000) : undefined
+  const observed = date ? new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16) : undefined
   return <>
-    <label>Measurement<select name="kind"><option value="weight">Weight</option><option value="systolic_pressure">Systolic blood pressure</option>
+    <label>Measurement<select name="kind" defaultValue={initial?.kind}><option value="weight">Weight</option><option value="systolic_pressure">Systolic blood pressure</option>
       <option value="diastolic_pressure">Diastolic blood pressure</option><option value="pulse">Pulse</option><option value="temperature">Temperature</option>
-      <option value="glucose">Glucose</option><option value="other">Other measurement</option></select></label>
-    <label>Value<input name="value" inputMode="decimal" required pattern="[0-9]+(\.[0-9]+)?" /></label>
-    <label>Unit as measured<input name="unit" required maxLength={100} /></label>
-    <label>Date and time<input name="observed" type="datetime-local" required /></label>
-    <label>Notes<textarea name="note" maxLength={400} /></label>
+      <option value="glucose">Glucose</option><option value="sleep">Sleep</option><option value="symptom">Symptom rating</option>
+      <option value="adherence">Medication adherence</option><option value="other">Other measurement</option></select></label>
+    <label>Value<input name="value" inputMode="decimal" required pattern="[0-9]+(\.[0-9]+)?" defaultValue={initial?.value}/></label>
+    <label>Unit as measured<input name="unit" required maxLength={100} defaultValue={initial?.unit}/></label>
+    <label>Date and time<input name="observed" type="datetime-local" required defaultValue={observed}/></label>
+    <label>Notes<textarea name="note" maxLength={400} defaultValue={initial?.note}/></label>
   </>
 }
 

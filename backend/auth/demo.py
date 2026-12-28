@@ -34,7 +34,7 @@ def seed():
                     details[email] = password
                 continue
             details[email] = saved.get(email) or secrets.token_urlsafe(18)
-            db.execute("INSERT INTO users VALUES(?,?,?,?,?,1)",
+            db.execute("INSERT INTO users(id,email,password,role,name,demo) VALUES(?,?,?,?,?,1)",
                        (identifier(), email, password_hash(details[email]), role, name))
         patient, doctor = [db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()[0]
                            for email in (PATIENT, DOCTOR)]

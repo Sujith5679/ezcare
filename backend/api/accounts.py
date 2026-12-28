@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from collections import defaultdict
 from threading import Lock
@@ -9,10 +10,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .. import config
 from ..auth.demo import DOCTOR, PATIENT
-from ..auth.session import COOKIE, DUMMY, EMAIL, get_actor, new_session, password_hash, remove, require, verify_password
+from ..auth.session import COOKIE, DUMMY, EMAIL, get_actor, is_loopback, new_session, password_hash, remove, require, token_hash, verify_password
 from ..database import connect, consent, identifier, record_summary
 from ..services.workspace import now, summary, visits
-import json
+from ..services.operations import audit, recovery_code
 
 router = APIRouter()
 attempts = defaultdict(list)
@@ -44,6 +45,7 @@ class Login(BaseModel):
 class Signup(Login):
     name: str = Field(min_length=1, max_length=70)
     role: Literal["patient", "doctor"] = "patient"
+    transfer_guest: bool = False
 
 
 class Profile(BaseModel):
@@ -58,6 +60,32 @@ class ChangePassword(BaseModel):
     model_config = ConfigDict(extra="forbid")
     current: str = Field(min_length=1, max_length=128)
     replacement: str = Field(min_length=12, max_length=128)
+
+
+class Recovery(BaseModel):
+    email: str = Field(min_length=4, max_length=254)
+    code: str = Field(pattern=r"^[A-Za-z0-9_-]{32}$")
+    password: str = Field(min_length=12, max_length=128)
+
+
+def transfer_guest(db, previous, user):
+    if not previous or previous.role != "guest" or not db.execute(
+        "SELECT 1 FROM sessions WHERE id=? AND user_id IS NULL AND expires>unixepoch()", (previous.session,)
+    ).fetchone():
+        raise HTTPException(409, "The guest session ended. Register without transferring temporary data.")
+    db.execute("INSERT INTO consents(patient,scope,grantee,granted) VALUES(?,'records','self',1)", (user,))
+    for row in db.execute("SELECT * FROM guest_measurements WHERE session=?", (previous.session,)):
+        db.execute("INSERT INTO tracked_health VALUES(?,?,?,?,?,?,?,?)",
+                   (identifier(),user,user,row["kind"],row["value"],row["unit"],row["observed"],row["note"]))
+    for row in db.execute("SELECT * FROM guest_reports WHERE session=? AND expires>unixepoch()", (previous.session,)):
+        report = identifier()
+        extraction = json.loads(row["extraction"])
+        corrections = extraction.pop("corrections", None)
+        db.execute("INSERT INTO reports(id,patient,profile,label,extraction,corrections,saved) VALUES(?,?,?,?,?,?,?)",
+                   (report,user,user,row["label"],json.dumps(extraction),json.dumps(corrections or {}),int(corrections is not None)))
+        db.execute("INSERT INTO report_files VALUES(?,?,?)", (report,row["mime"],row["body"]))
+    remove(db, previous)
+    audit(db,user,"guest_data_transferred",user)
 
 
 @router.get("/session")
@@ -87,10 +115,14 @@ def register(payload: Signup, request: Request, response: Response):
         raise HTTPException(422, "Enter a valid email address available for registration.")
     if len(payload.password) < 12 or not payload.name.strip():
         raise HTTPException(422, "Enter your display name and a password of at least 12 characters.")
+    if payload.transfer_guest and payload.role != "patient":
+        raise HTTPException(422, "Guest health data can only be transferred to a patient account.")
+    previous = get_actor(request) if payload.transfer_guest else None
     user = identifier()
     hashed = password_hash(payload.password)
     try:
         with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
             db.execute("INSERT INTO users(id,email,password,role,name) VALUES(?,?,?,?,?)",
                        (user, email, hashed, payload.role, payload.name.strip()))
             if payload.role == "patient":
@@ -98,21 +130,70 @@ def register(payload: Signup, request: Request, response: Response):
                            (user, user, payload.name.strip()))
             else:
                 db.execute("INSERT INTO professional_profiles(doctor) VALUES(?)", (user,))
+            if payload.transfer_guest:
+                transfer_guest(db, previous, user)
+            audit(db,user,"account_registered",user)
     except sqlite3.IntegrityError:
         raise HTTPException(409, "That account could not be registered.") from None
     new_session(request, response, user)
     return {"role": payload.role}
 
 
+@router.get("/guest-transfer")
+def guest_transfer_available(request: Request):
+    actor = get_actor(request)
+    if not actor or actor.role != "guest":
+        return {"available":False}
+    with connect() as db:
+        return {"available": bool(db.execute("""SELECT 1 FROM guest_measurements WHERE session=?
+            UNION ALL SELECT 1 FROM guest_reports WHERE session=? AND expires>unixepoch() LIMIT 1""",
+            (actor.session,actor.session)).fetchone())}
+
+
 @router.post("/login", status_code=204)
 def login(payload: Login, request: Request, response: Response):
     rate_limit("login", 20, 60)
     with connect() as db:
-        row = db.execute("SELECT id,password FROM users WHERE email=?", (payload.email.strip().lower(),)).fetchone()
+        row = db.execute("SELECT id,password,role,active FROM users WHERE email=?", (payload.email.strip().lower(),)).fetchone()
     if (not verify_password(payload.password, row["password"] if row else DUMMY)
-            or not row or not config.uses_local_account(request, payload.email.strip().lower())):
+            or not row or not row["active"] or (row["role"] == "admin" and not is_loopback(request))
+            or not config.uses_local_account(request, payload.email.strip().lower())):
         raise HTTPException(401, "Email or password is incorrect.")
     new_session(request, response, row["id"], verified_password=row["password"])
+
+
+@router.post("/recovery", status_code=204)
+def recover(payload: Recovery, request: Request):
+    rate_limit("recovery", 12, 60)
+    if not is_loopback(request):
+        raise HTTPException(403, "Account recovery is available at the local workstation.")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("""SELECT u.id FROM users u JOIN recovery_codes r ON r.user_id=u.id
+            WHERE u.email=? AND u.active=1 AND u.demo=0 AND u.role<>'admin' AND r.token_hash=? AND r.expires>unixepoch()""",
+            (payload.email.strip().lower(), token_hash(payload.code))).fetchone()
+        if not row:
+            raise HTTPException(401, "The recovery code is invalid or expired.")
+        db.execute("UPDATE users SET password=? WHERE id=?", (password_hash(payload.password),row["id"]))
+        db.execute("DELETE FROM recovery_codes WHERE user_id=?", (row["id"],))
+        db.execute("DELETE FROM sessions WHERE user_id=?", (row["id"],))
+        audit(db,row["id"],"account_recovered",row["id"])
+
+
+@router.post("/recovery/code")
+def own_recovery(payload: Login, request: Request):
+    actor = require(request)
+    rate_limit(f"recovery-code:{actor.id}", 4, 60)
+    if actor.demo or actor.role == "admin" or payload.email.strip().lower() != actor.email:
+        raise HTTPException(403, "Use your regular local account to generate a recovery code.")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        current = db.execute("SELECT password FROM users WHERE id=? AND active=1", (actor.id,)).fetchone()
+        if not current or not verify_password(payload.password, current["password"]):
+            raise HTTPException(403, "Current password is incorrect.")
+        code = recovery_code(db, actor.id)
+        audit(db,actor.id,"recovery_issued",actor.id)
+    return {"code":code}
 
 
 @router.post("/logout", status_code=204)
@@ -150,12 +231,16 @@ def change_password(payload: ChangePassword, request: Request, response: Respons
         replacement = password_hash(payload.replacement)
         db.execute("UPDATE users SET password=? WHERE id=?", (replacement, actor.id))
         db.execute("DELETE FROM sessions WHERE user_id=?", (actor.id,))
+        db.execute("DELETE FROM recovery_codes WHERE user_id=?", (actor.id,))
+        audit(db,actor.id,"password_changed",actor.id)
     new_session(request, response, actor.id, verified_password=replacement)
 
 
 @router.get("/dashboard")
 def dashboard(request: Request):
     actor = require(request)
+    if actor.role == "admin":
+        raise HTTPException(403, "Open the administration dashboard.")
     with connect() as db:
         current_time = now()
         schedule = [row for row in reversed(visits(db, actor))
@@ -178,7 +263,7 @@ def dashboard(request: Request):
             JOIN health_profiles p ON p.id=c.profile JOIN users u ON u.id=p.owner
             JOIN professional_profiles d ON d.doctor=c.doctor
             JOIN consents g ON g.patient=p.owner AND g.scope='records' AND g.grantee='self' AND g.granted=1
-            WHERE c.doctor=? AND c.state='accepted' AND d.status IN ('verified','demo') ORDER BY p.name
+            WHERE c.doctor=? AND c.state='accepted' AND u.active=1 AND d.status IN ('verified','demo') ORDER BY p.name
         """, (actor.id,))
         pending = db.execute("""SELECT count(*) FROM care_requests c JOIN health_profiles p ON p.id=c.profile
             JOIN consents g ON g.patient=p.owner AND g.scope='records' AND g.grantee='self' AND g.granted=1
@@ -204,7 +289,8 @@ def records_consent(payload: Consent, request: Request):
             db.execute("""UPDATE booked_visits SET status='cancelled',updated=unixepoch() WHERE status='booked'
                 AND care IN (SELECT c.id FROM care_requests c JOIN health_profiles p ON p.id=c.profile WHERE p.owner=?)
                 AND slot IN (SELECT id FROM consultation_slots WHERE starts>unixepoch())""", (actor.id,))
-            db.execute("""UPDATE care_requests SET state='revoked',scopes='[]' WHERE state IN ('pending','accepted')
+            db.execute("""UPDATE care_requests SET state='revoked',scopes='[]' WHERE state IN ('pending','accepted','clarification')
                         AND profile IN (SELECT id FROM health_profiles WHERE owner=?)""", (actor.id,))
             db.execute("""UPDATE caregiver_grants SET active=0,updated=unixepoch()
                         WHERE profile IN (SELECT id FROM health_profiles WHERE owner=?)""", (actor.id,))
+        audit(db,actor.id,"records_consent_granted" if payload.granted else "records_consent_revoked",actor.id)

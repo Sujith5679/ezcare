@@ -78,6 +78,14 @@ UNAVAILABLE = "This profile is unavailable or its owner has not enabled local re
 
 
 def private(name, actor, profile=None):
+    if name == "doctor_matches":
+        from ..api.matching import find_matches
+
+        with connect() as db:
+            selected = active_profile(db,actor,profile) if actor.role == "patient" else None
+            matches = find_matches(db,actor,selected["preferred_doctor"] if selected else None)
+        return {"label":"Registered EzCare doctors","action":"discovery?view=registered",
+                "items":[{"title":row["name"],"note":" · ".join([row["specialty"],*row["reasons"]])} for row in matches[:6]]}
     if actor.role == "guest" and name == "health_tracking":
         with connect() as db:
             rows = db.execute("SELECT kind AS title,value||' '||unit AS note FROM guest_measurements "
@@ -127,6 +135,17 @@ def private(name, actor, profile=None):
         if active is None:
             return {"label": "Your records", "notice": UNAVAILABLE}
         key = active["id"]
+        if name == "longitudinal_history":
+            from ..services.timeline import timeline
+            from ..services.workspace import SCOPES
+
+            items = timeline(db,active,SCOPES,own_notes=active["owner"]==actor.id)
+            return {"label":"Selected profile timeline","action":"timeline","items":[
+                {"title":item["title"],"note":f'{item["origin"].replace("_"," ")} · {item["text"]}'} for item in items[:10]]}
+        if name == "followup_tasks" and active["owner"] == actor.id:
+            rows = db.execute("SELECT title,kind,outcome FROM care_tasks WHERE profile=? ORDER BY due LIMIT 10",(key,))
+            return {"label":"Care tasks and follow-ups","action":"care-plans","items":[
+                {"title":row["title"],"note":row["outcome"] or "Scheduled"} for row in rows]}
         if name == "patient_profile":
             return {"label": "Selected health profile", "items": [{"title": active["name"],
                     "note": active["allergies"] or "No allergies recorded."}]}

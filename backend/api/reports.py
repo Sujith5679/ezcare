@@ -2,7 +2,7 @@ import json
 import re
 import tempfile
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
@@ -77,11 +77,11 @@ def render(extraction: Extraction):
     }
 
 
-async def extract_upload(body, mime):
+async def extract_upload(body, mime, language=None):
     with tempfile.TemporaryDirectory(prefix="ocr-", dir=config.UPLOADS) as temp:
         source = Path(temp) / ("source" + ACCEPT[mime])
         source.write_bytes(body)
-        return render(await pipeline.extract(source, mime))
+        return render(await pipeline.extract(source, mime, language=language))
 
 
 def report_actor(request):
@@ -125,7 +125,8 @@ def reports(request: Request, profile: str | None = None):
 
 
 @router.post("", status_code=201)
-async def upload(request: Request, file: Annotated[UploadFile, File()], profile: str | None = None):
+async def upload(request: Request, file: Annotated[UploadFile, File()], profile: str | None = None,
+                 language: Literal["en","hi"] = "en"):
     actor = report_actor(request)
     rate_limit(f"reports:{actor.owner}", 6, 60)
     rate_limit("reports_global", 30, 60)
@@ -143,7 +144,7 @@ async def upload(request: Request, file: Annotated[UploadFile, File()], profile:
     if len(body) > LIMIT:
         raise HTTPException(413, "The file exceeds 4 MiB.")
     try:
-        extracted = await extract_upload(body, mime)
+        extracted = await extract_upload(body, mime, language if language == "hi" else None)
     except (TimeoutError, ValueError, OSError, RuntimeError, ArithmeticError):
         raise HTTPException(422, "Extraction failed. Use a clear printed PDF or image within the page limits and check OCR installation.") from None
     if not any(line["text"].strip() for page in extracted["pages"] for line in page["lines"]):

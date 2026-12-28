@@ -6,11 +6,13 @@ export type Doctor = { id: string; name: string; specialty: string; qualificatio
 export type Professional = {
   name: string; qualification: string; specialty: string; registration: string; authority: string
   affiliation: string; preferences: string; status: string; revision: number; review_note: string
+  location: string; languages: string; bio: string; experience: number | null; fee: number | null; listed: boolean
 }
 export type Visit = { id: string; care: string; slot: string; status: string; starts: number; ends: number; mode: string; patient: string; doctor: string }
 export type Overview = { role: 'patient' | 'doctor'; profiles?: ProfileOption[]; professional?: Professional; consent?: boolean; visits: Visit[] }
 export type HealthView = {
-  profile: ProfileOption & { year_of_birth: number | null; allergies: string; preferred_doctor: string | null }
+  profile: ProfileOption & { year_of_birth: number | null; allergies: string; preferred_doctor: string | null;
+    surgical_history: string; family_history: string; emergency_contact: string }
   owned: boolean; permission: string | null; grants: { email: string; permission: string }[]
   chart: Chart
 }
@@ -18,13 +20,13 @@ export type Chart = {
   history?: (RecordItem & { id: string })[]; medication?: (RecordItem & { id: string })[]
   reports?: { id: string; label: string; created: number }[]
   tracking?: { id: string; kind: string; value: string; unit: string; note: string; observed: number }[]
-  intake?: { id: string; description: string; duration: string; severity: number; urgent: number }[]
-  allergies?: string; year_of_birth?: number | null
+  intake?: { id: string; description: string; duration: string; severity: number; urgent: number; answers?:Record<string,string> }[]
+  allergies?: string; year_of_birth?: number | null; surgical_history?:string; family_history?:string
 }
 export const patientPages = [
   ['health-profile', 'Health profile'], ['medications', 'Medications'], ['my-doctors', 'My doctors'],
   ['appointments', 'Appointments'], ['symptoms', 'Symptom intake'], ['tracking', 'Health tracking'],
-  ['care-plans', 'Care plans and reminders'], ['family', 'Family members'], ['notifications', 'Notifications'], ['settings', 'Settings & privacy'],
+  ['care-plans', 'Care plans and reminders'], ['family', 'Family members'], ['timeline','Health timeline'], ['notifications', 'Notifications'], ['settings', 'Settings & privacy'],
 ]
 export const doctorPages = [
   ['patients', 'Assigned patients'], ['consultations', 'Consultations'], ['appointments', 'Appointments'],
@@ -82,6 +84,8 @@ export function ChartView({ chart }: { chart: Chart }) {
   return <div className="stack chart-content">
     {typeof chart.allergies === 'string' && <p><strong>Reported allergies</strong> {chart.allergies || 'No entries recorded.'}</p>}
     {chart.year_of_birth != null && <p><strong>Year of birth</strong> {chart.year_of_birth}</p>}
+    {chart.surgical_history && <p><strong>Surgical history</strong> {chart.surgical_history}</p>}
+    {chart.family_history && <p><strong>Family medical history</strong> {chart.family_history}</p>}
     {chart.history && <><h3>Medical history</h3>{chart.history.length ? <ul className="plain-list">{chart.history.map(item =>
       <li key={item.id}><strong>{item.title}</strong><p>{item.note}</p></li>)}</ul> : <p>No history entries.</p>}</>}
     {chart.medication && <><h3>Existing medications</h3>{chart.medication.length ? <ul className="plain-list">{chart.medication.map(item =>
@@ -89,7 +93,8 @@ export function ChartView({ chart }: { chart: Chart }) {
     {chart.tracking && <><h3>Measurements</h3>{chart.tracking.length ? <ul className="plain-list">{chart.tracking.map(item =>
       <li key={item.id}>{item.kind.replaceAll('_', ' ')} · {item.value} {item.unit} · {dateLabel(item.observed)}{item.note && <p>{item.note}</p>}</li>)}</ul> : <p>No measurements yet.</p>}</>}
     {chart.intake && <><h3>Symptom intake</h3>{chart.intake.length ? <ul className="plain-list">{chart.intake.map(item =>
-      <li key={item.id}><p>{item.description}</p><small>{item.duration} · Severity {item.severity}/10{item.urgent ? ' · Emergency guidance displayed' : ''}</small></li>)}</ul> : <p>No symptom intake entries.</p>}</>}
+      <li key={item.id}><p>{item.description}</p><small>{item.duration} · Severity {item.severity}/10{item.urgent ? ' · Emergency guidance displayed' : ''}</small>
+        {Object.entries(item.answers || {}).map(([key,value])=><p key={key}><strong>{key.replaceAll('_',' ')}:</strong> {value}</p>)}</li>)}</ul> : <p>No symptom intake entries.</p>}</>}
   </div>
 }
 

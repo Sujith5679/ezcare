@@ -1,5 +1,13 @@
 # EzCare Simple verification
 
+## V0.3 local product integration
+
+Implemented loopback administration, revision-bound credential review, consented guest transfer, account recovery, registered doctor filters, consultation clarification/reassignment/closure, profile timelines, private draft history, scheduled care tasks and local backup/restore. Source and medical records remain in the existing standalone architecture.
+
+The V0.3 verification includes 22 backend tests, five frontend checks, the production build, Windows Edge journeys through the four roles, a database migration on a read-only source snapshot, a real restart with missed-task catch-up, verification of 102 assets, and live Groq smoke tests with fictional/public prompts. The fixed retrieval suite maintained precision@3 of 0.4667 and recall@3 of 0.80. Printed OCR recovered 27/30 exact rows, including all rows in the blurred and printed cursive regression fixtures.
+
+The [test report](docs/END_TO_END_TEST_REPORT.md) records the results and limitations. The [completion checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) and [gap analysis](GAP_ANALYSIS.md) track gaps including validated handwriting and Hindi terminology, representative clinical evaluation, broader evidence contradiction handling and live optional Ollama coverage. The historical results below remain available for comparison.
+
 ## Dataset and runtime consolidation
 
 The independently managed inference path is in place. The packaged Ollama copies and installer were moved out of the application and Core runtime paths into a reversible quarantine. A blocking automatic approval review requires exact confirmation before permanent deletion. The migration moved 15,289,209,557 bytes and recovered zero bytes. Core’s evaluation logs, the user-profile identity files and the original references are retained. [Migration and moved paths](DATASET_MIGRATION_REPORT.md)

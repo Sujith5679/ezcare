@@ -14,12 +14,14 @@ from ... import config
 PROCESSING_SECONDS = 54
 
 
-async def extract(path: Path, mime: str) -> Extraction:
+async def extract(path: Path, mime: str, *, language=None) -> Extraction:
     environment = worker_environment(path.parent)
     environment.update(OMP_NUM_THREADS="2", TEMP=str(path.parent), TMP=str(path.parent),
                        EZCARE_OCR_ASSETS=str(config.KNOWLEDGE))
     if config.OCR.is_file():
         environment["EZCARE_TESSERACT_PATH"] = str(config.OCR)
+    if language == "hi":
+        environment.update(EZCARE_OCR_ENGINE="tesseract",EZCARE_OCR_LANGUAGES="eng+hin")
     process = subprocess.Popen(
         [sys.executable, "-m", "backend.services.documents.worker", str(path), mime],
         stdin=subprocess.PIPE,

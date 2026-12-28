@@ -31,25 +31,44 @@ Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq projec
 
 Local chat uses an independently managed Ollama service. The launcher starts the web and API processes only. See [Model setup](MODEL_SETUP.md) for the optional installation, model selection and loopback endpoint.
 
-Text PDFs use direct extraction. Printed scans and images use Tesseract with optional PaddleOCR for uncertain pages. Run `scripts\setup_paddle.ps1` once after installing the asset bundle to enable PaddleOCR. Its recognizer is reused across selected pages of the same document. The app supports PDFs up to six pages and 4 MiB. Review uncertain text, units and source locations before saving corrections.
+Text PDFs use direct extraction. Printed scans and images use Tesseract with optional PaddleOCR for uncertain pages. Run `scripts\setup_paddle.ps1` once after installing the asset bundle to enable PaddleOCR. Its recognizer is reused within a document. For bilingual pages, choose Hindi and English in the report form. The app supports PDFs up to six pages and 4 MiB. Compare values and units against the original before saving corrections. Handwritten entries require manual review.
 
 ## Local workflows
 
-- Guests can use general health chat, medication lookup, care discovery, temporary reports and optional measurement tracking. Files expire after one hour or on session exit. Temporary measurements expire with the guest session. Registration starts a separate workspace.
-- Patients can manage their own and family profiles, allergies, medications, health observations, symptom intake, consultations, appointments, notifications, and reminders. Sharing is granted per consultation and record category. A caregiver sees only the profile covered by the grant.
-- Doctors enter their qualifications and registration details in **Professional profile**. The local owner can check the evidence and record a review for the current version using `.venv\Scripts\python.exe -m scripts.review_doctor --email <email> --revision <number> --decision verified --reference <review-reference>`. Use `rejected` to record a rejection. Demonstration accounts are visibly fictional.
-- The registered doctor can view the shared chart and original reports, publish availability and review exact draft versions. In-app appointments and reminders stay in EzCare. Patients only receive approved drafts and can confirm that they read them. The local Ollama model can select existing chart lines or fixed symptom-intake questions for review. The application controls emergency escalation.
+- Guests can use general chat, medicine lookup, discovery, temporary reports and health tracking. Report files expire after one hour or when the guest session ends. To bring reviewed and pending guest reports and measurements into a new patient account, select the transfer consent box when registering.
+- Patients can manage profiles and caregiver grants, track measurements and symptoms, review their timeline, search the registered doctor directory and confirm internal appointments. Select the record categories to share in each consultation. Profile exports and health-data erasure are on **Health timeline**.
+- Doctors submit each revised professional profile with evidence. Under **Professional verification**, the operator can review it, request clarification, reject or approve the displayed revision. Local approval applies to the EzCare profile. Public directory credentials and demo credentials remain unverified.
+- Doctors can view the authorized chart, compare report values with matching labels and units, and review private draft revisions. Patients can acknowledge approved items and record outcomes for scheduled follow-ups. The scheduler catches up on missed tasks on restart.
+- The language selector covers English and Hindi navigation, core entry points and chat preference. Further translation and accessibility validation are listed in the [gap analysis](GAP_ANALYSIS.md).
 - For an emergency in India, call **112**. [India's Emergency Response Support System](https://www.mha.gov.in/emergency-response-support-system-erss/)
+
+## Local administration and recovery
+
+Provision a local operator by running the command below from the repository directory. The script prompts for the password and stores a password hash. Sign in at the usual login page to use the admin workspace.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.configure_admin --email owner@example.test
+```
+
+Use **Settings** to generate a one-time recovery code while signed in, or have the local administrator issue one under **Accounts**. Use the recovery link on the sign-in page. Codes expire after 24 hours and resetting a password revokes existing sessions.
+
+To make a local SQLite backup and validate its checksum, run the first command below. Backups can contain the full database including original report bytes. Before restoring, stop the launcher and confirm using the second command. Restore creates a safety backup and signs users out.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.backup_database --create before-update
+.\.venv\Scripts\python.exe -m scripts.backup_database --restore before-update --confirm
+```
 
 ## Verification
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -p no:cacheprovider backend/tests -q
+npm.cmd --prefix frontend test
 npm.cmd --prefix frontend run build
 .\.venv\Scripts\python.exe -m scripts.evaluate --output data/evaluation.json
 .\.venv\Scripts\python.exe -m scripts.evaluate_v02 --output data/v02-evaluation.json
 ```
 
-Use `scripts/browser-smoke.mjs` with the running local app. Use `scripts.verify_live` to check configured remote inference and public directory calls. Results and remaining scope are in [Status](STATUS.md) and [Roadmap](ROADMAP.md).
+See the [end-to-end test report](docs/END_TO_END_TEST_REPORT.md) for the Edge workflow, live provider checks and engineering comparisons. The [product checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) maps the current and original requirements.
 
 The [dataset inventory](DATASET_INVENTORY.md) and [migration report](DATASET_MIGRATION_REPORT.md) record the asset scope and reference provenance. [Dataset preparation](DATASET_PREPARATION.md) covers local processing and held-out isolation. The [model plan](MODEL_TRAINING_PLAN.md) and [gap analysis](GAP_ANALYSIS.md) describe the remaining gates.

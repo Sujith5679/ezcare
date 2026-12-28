@@ -2,8 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { DirectoryCards } from '../components/Directory'
 import { WorkspaceIcon } from '../components/Icon'
 import { api, errorText, type Directory, type Options } from '../services/api'
+import { useLanguage } from '../services/Language'
 
 export function Discovery() {
+  const {t} = useLanguage()
   const [options, setOptions] = useState<Options>()
   const [result, setResult] = useState<Directory>()
   const [coordinates, setCoordinates] = useState(false)
@@ -28,7 +30,8 @@ export function Discovery() {
     } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
   }
   return <section>
-    <header className="page-heading"><div><p className="eyebrow">India directory</p><h1>Find care</h1><p>Search for hospitals, clinics and mapped doctor practices.</p></div></header>
+    <header className="page-heading"><div><p className="eyebrow">India directory</p><h1>{t('Find care')}</h1><p>Search for hospitals, clinics and mapped doctor practices.</p></div>
+      <a className="button secondary" href="#discovery?view=registered">{t('Registered EzCare doctors')}</a></header>
     <form className="card form" onSubmit={submit}>
       <div className="form-grid">
         {coordinates ? <>

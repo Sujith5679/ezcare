@@ -41,13 +41,13 @@ def subject(db, actor, profile=None, *, write=False, owner=False, records=True):
 
 
 def professional(db, doctor):
-    return db.execute("""SELECT p.*,u.name,u.demo FROM professional_profiles p JOIN users u ON u.id=p.doctor
+    return db.execute("""SELECT p.*,u.name,u.demo,u.active FROM professional_profiles p JOIN users u ON u.id=p.doctor
                          WHERE p.doctor=?""", (doctor,)).fetchone()
 
 
 def verified_doctor(db, doctor, demo=False):
     row = professional(db, doctor)
-    if not row or (row["status"] != "verified" and not (demo and row["status"] == "demo")):
+    if not row or not row["active"] or (row["status"] != "verified" and not (demo and row["status"] == "demo")):
         fail(403, "This doctor account needs an approved professional profile.")
     return row
 
@@ -57,11 +57,13 @@ def link(db, actor, care, *, active=True, record_scope=None):
                         JOIN health_profiles p ON p.id=c.profile WHERE c.id=?""", (care,)).fetchone()
     if not row or actor.id not in (row["owner"], row["doctor"]):
         fail(404, "Consultation not found.")
-    if active and (row["state"] != "accepted" or not consent(db, row["owner"], "records")):
+    if active and (row["state"] != "accepted" or not consent(db, row["owner"], "records") or not db.execute(
+        "SELECT 1 FROM users WHERE id=? AND active=1", (row["owner"],)
+    ).fetchone()):
         fail(403, "Active sharing consent and an accepted consultation are required.")
     if active:
         doctor = professional(db, row["doctor"])
-        if not doctor or doctor["status"] not in {"verified", "demo"}:
+        if not doctor or not doctor["active"] or doctor["status"] not in {"verified", "demo"}:
             fail(403, "The doctor's current credential revision needs approval.")
     if record_scope and actor.id == row["doctor"] and record_scope not in json.loads(row["scopes"]):
         fail(403, "The patient has not shared this record category.")
@@ -86,6 +88,9 @@ def summary(db, profile, scopes):
     if "history" in scopes:
         result["allergies"] = profile["allergies"]
         result["year_of_birth"] = profile["year_of_birth"]
+        for key in ("surgical_history","family_history"):
+            if profile[key]:
+                result[key] = profile[key]
     if "reports" in scopes:
         result["reports"] = [dict(row) for row in db.execute(
             "SELECT id,label,created FROM reports WHERE coalesce(profile,patient)=? AND saved=1 ORDER BY created DESC LIMIT 20",
@@ -101,6 +106,9 @@ def summary(db, profile, scopes):
             "SELECT id,description,duration,severity,urgent,created FROM symptom_intakes WHERE profile=? ORDER BY created DESC LIMIT 20",
             (profile["id"],),
         )]
+        for entry in result["intake"]:
+            entry["answers"] = {row["question"]:row["answer"] for row in db.execute(
+                "SELECT question,answer FROM intake_answers WHERE entry=?", (entry["id"],))}
     return result
 
 

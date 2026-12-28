@@ -1,6 +1,6 @@
 export type Account = {
   authenticated: boolean
-  role: 'guest' | 'patient' | 'doctor'
+  role: 'guest' | 'patient' | 'doctor' | 'admin'
   name: string
   email: string | null
   demo: boolean
@@ -33,7 +33,8 @@ export type Message = {
   role: 'user' | 'assistant'; text: string; kind?: string; provider?: string; model?: string
   tool_calls?: string[]; citations?: Citation[]; directories?: Directory[]; local?: LocalCard[]
   terminology?: { title: string; version: string; kind: string; source: string; license?: string
-    candidates: { code: string; name: string; type?: string }[] }[]
+    alias?: string | null; ambiguous?: boolean
+    candidates: { code: string; name: string; type?: string; brand?: string | null; printed_composition?: string }[] }[]
 }
 export type Conversation = { id: string; title: string; updated: number }
 export type ReportSummary = { id: string; label: string; saved: boolean; created: number }

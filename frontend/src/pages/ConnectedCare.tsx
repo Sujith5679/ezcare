@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { api, type Account, type Report } from '../services/api'
+import { api, safeLink, type Account, type Report, type Citation } from '../services/api'
+import { CareTasks, TimelineEntries, type TimelineEvent, type CareTask } from './Longitudinal'
 import {
   ActionStatus, ChartView, LoadError, confirmation, dateLabel, iso, jsonRequest, useAction, useLoad,
   type Chart, type Doctor, type Overview, type Visit,
@@ -13,8 +14,9 @@ type Slot = { id: string; starts: number; ends: number; mode: string; open?: num
 type Draft = {
   id: string; body: string; origin: string; kind: 'summary' | 'care_plan' | 'followup'
   revision: number; state: string; review_note: string; due: number | null; acknowledgement: number | null
+  sources?:Citation[]
 }
-type Reminder = { id: string; title: string; due: number; completed: number }
+type Reminder = { id: string; title: string; due: number; completed: number; tracks_outcome?: boolean }
 const scopes = ['history', 'medication', 'reports', 'tracking', 'intake']
 
 function Shares({ selected = [] }: { selected?: string[] }) {
@@ -24,7 +26,7 @@ function Shares({ selected = [] }: { selected?: string[] }) {
   </fieldset>
 }
 
-function RequestForm({ overview, refresh }: { overview: Overview; refresh: () => void }) {
+function RequestForm({ overview, refresh, targetDoctor, targetProfile }: { overview: Overview; refresh: () => void; targetDoctor?:string; targetProfile?:string }) {
   const doctors = useLoad<Doctor[]>('/workspace/doctors')
   const state = useAction(refresh)
   return <section className="card stack"><h2>Request a consultation</h2>
@@ -41,9 +43,10 @@ function RequestForm({ overview, refresh }: { overview: Overview; refresh: () =>
         scopes: data.getAll('scopes'), ...confirmation,
       })), 'Consultation request sent.').then(ok => { if (ok) form.reset() })
     }}>
-      <label>Patient profile<select name="profile" required>{overview.profiles?.filter(item => item.owned).map(item =>
+      <label>Patient profile<select name="profile" required defaultValue={targetProfile}>{overview.profiles?.filter(item => item.owned).map(item =>
         <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label>EzCare doctor<select name="doctor" required>{doctors.value?.map(item =>
+      <a href="#discovery?view=registered">Compare registered doctors and availability</a>
+      <label>EzCare doctor<select key={doctors.value ? targetDoctor || 'loaded' : 'loading'} name="doctor" defaultValue={targetDoctor} required>{doctors.value?.map(item =>
         <option key={item.id} value={item.id}>{item.name} · {item.specialty}{item.status === 'demo' ? ' · Sample practitioner' : ''}</option>)}</select></label>
       <label>Reason shared with doctor<textarea name="reason" required maxLength={500} /></label>
       <Shares />
@@ -53,12 +56,32 @@ function RequestForm({ overview, refresh }: { overview: Overview; refresh: () =>
 
 function CaseList({ links, doctor, refresh }: { links: Link[]; doctor: boolean; refresh: () => void }) {
   const state = useAction(refresh)
+  const doctors=useLoad<Doctor[]>(doctor ? undefined : '/workspace/doctors')
   return <section className="card stack"><h2>{doctor ? 'Consultation requests' : 'Your consultations'}</h2>
     <ActionStatus state={state} />
     {!links.length && <p>No consultations yet.</p>}
     {links.map(link => <article key={link.id} className="care-row"><h3>{doctor ? link.patient : link.doctor_name}</h3>
       <small>{link.state}{!doctor && ' · ' + link.patient}</small>
       {link.reason && <p>{link.reason}</p>}
+      <CaseHistory care={link.id} />
+      {((doctor && link.state==='pending') || (!doctor && link.state==='clarification')) && <details>
+        <summary>{doctor ? 'Request clarification' : 'Reply to clarification'}</summary>
+        <form className="form" onSubmit={event=>{
+          event.preventDefault();const note=new FormData(event.currentTarget).get('note')
+          if(window.confirm('Send this message to the other participant?')) void state.act(()=>api(
+            `/care/${link.id}/association/${doctor?'clarification':'responded'}`,jsonRequest('PUT',{...confirmation,note})), 'Consultation updated.')
+        }}><label>Message<textarea name="note" required maxLength={500} /></label><button className="button secondary" disabled={state.busy}>Send clarification</button></form>
+      </details>}
+      {!doctor && ['pending','accepted','clarification','declined'].includes(link.state) && Boolean(doctors.value?.some(item=>item.id!==link.doctor)) &&
+        <details><summary>Choose another doctor</summary><form className="form" onSubmit={event=>{
+          event.preventDefault();const data=new FormData(event.currentTarget)
+          if(window.confirm('Close this case, cancel future appointments, and send a new request with only the selected sharing categories?'))
+            void state.act(()=>api(`/care/${link.id}/reassign`,jsonRequest('POST',{...confirmation,profile:link.profile,
+              doctor:data.get('doctor'),reason:data.get('reason'),scopes:data.getAll('scopes')})),'New consultation requested.')
+        }}><label>Alternative doctor<select name="doctor">{doctors.value?.filter(item=>item.id!==link.doctor).map(item=>
+          <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label>Reason for new doctor<textarea name="reason" required maxLength={500} /></label><Shares />
+          <button className="button secondary" disabled={state.busy}>Confirm reassignment</button></form></details>}
       {!doctor && link.state === 'accepted' && <details><summary>Change sharing</summary>
         <form className="form" onSubmit={event => {
           event.preventDefault()
@@ -77,13 +100,27 @@ function CaseList({ links, doctor, refresh }: { links: Link[]; doctor: boolean; 
               void state.act(() => api(`/care/${link.id}/association/${decision}`, jsonRequest('PUT', confirmation)))
             }
           }}>{decision === 'accepted' ? 'Accept' : 'Decline'}</button>)}
-        {!doctor && ['pending', 'accepted'].includes(link.state) && <button className="button danger" disabled={state.busy} onClick={() => {
+        {!doctor && ['pending', 'accepted', 'clarification'].includes(link.state) && <button className="button danger" disabled={state.busy} onClick={() => {
           if (window.confirm('End this consultation, revoke sharing and cancel upcoming appointments?')) void state.act(
             () => api(`/care/${link.id}/association/revoked`, jsonRequest('PUT', confirmation)), 'Sharing revoked.')
         }}>End consultation and sharing</button>}
+        {link.state==='accepted' && <button className="button secondary" disabled={state.busy} onClick={()=>{
+          if(window.confirm('Close this consultation and end future record sharing?')) void state.act(
+            ()=>api(`/care/${link.id}/association/closed`,jsonRequest('PUT',confirmation)),'Consultation closed.')
+        }}>Close consultation</button>}
       </div>
     </article>)}
   </section>
+}
+
+function CaseHistory({care}:{care:string}) {
+  const [open,setOpen]=useState(false)
+  const rows=useLoad<{id:number;event:string;note:string;created:number}[]>(open?`/care/${care}/history`:undefined)
+  return <details onToggle={event=>setOpen(event.currentTarget.open)}><summary>Consultation history</summary>
+    <LoadError message={rows.error} />{rows.value?.length===0 && <p>No changes recorded.</p>}
+    {rows.value?.map(row=><div key={row.id} className="care-row"><strong>{row.event.replaceAll('_',' ')}</strong>
+      <small>{dateLabel(row.created)}</small>{row.note && row.event!=='intake_handoff' && <p>{row.note}</p>}</div>)}
+  </details>
 }
 
 function CasePicker({ links, selected, choose, doctor }: { links: Link[]; selected: string; choose: (id: string) => void; doctor: boolean }) {
@@ -98,15 +135,23 @@ function Assigned({ links, initial }: { links: Link[]; initial?: string }) {
   const [reportId, setReport] = useState('')
   const care = selected || links.find(link => link.id === initial)?.id || links[0]?.id || ''
   const record = useLoad<{ name: string; chart: Chart }>(care ? `/care/${care}/chart` : undefined)
+  const [showTimeline,setShowTimeline]=useState(false)
+  const longitudinal=useLoad<{timeline:TimelineEvent[];tasks:CareTask[]}>(care && showTimeline ? `/care/${care}/timeline` : undefined)
   const report = useLoad<Report>(care && reportId ? `/care/${care}/reports/${reportId}` : undefined)
   return <section className="card stack"><CasePicker links={links} selected={care} choose={id => { setSelected(id); setReport('') }} doctor />
     <LoadError message={record.error || report.error} />
     {care && !record.value && !record.error && <p role="status">Loading patient chart…</p>}
     {record.value && <><h2>{record.value.name}</h2><ChartView chart={record.value.chart} />
+      <details onToggle={event=>setShowTimeline(event.currentTarget.open)}><summary>Authorized patient timeline and monitoring</summary>
+        <LoadError message={longitudinal.error} />
+        {longitudinal.value && <><TimelineEntries entries={longitudinal.value.timeline} />
+          {longitudinal.value.tasks.map(task=><p className="care-row" key={task.id}>{task.title} · {dateLabel(task.due)} · {task.outcome || 'Scheduled'}</p>)}</>}
+      </details>
       {record.value.chart.reports && <div><h3>Shared reports</h3>
         {!record.value.chart.reports.length && <p>No reviewed reports have been shared.</p>}
         {record.value.chart.reports.map(item => <button key={item.id} className="list-button" onClick={() => setReport(item.id)}>{item.label}</button>)}
       </div>}
+      {(record.value.chart.reports?.length || 0)>1 && <ReportComparison key={care} care={care} reports={record.value.chart.reports || []} />}
       {report.value && <section className="stack"><h3>{report.value.label}</h3>
         <a href={`/api/care/${care}/reports/${report.value.id}/original`}>Download original shared report</a>
         <ul className="plain-list">{report.value.findings.map((finding, index) =>
@@ -121,6 +166,24 @@ function Assigned({ links, initial }: { links: Link[]; initial?: string }) {
       </section>}
     </>}
   </section>
+}
+
+function ReportComparison({care,reports}:{care:string;reports:NonNullable<Chart['reports']>}) {
+  const [query,setQuery]=useState('')
+  type Reading={name:string;value:string;unit:string;range:string;page:number|null}
+  const view=useLoad<{first:string;second:string;values:{first:Reading;second:Reading;same_unit:boolean}[]}>(query?`/care/${care}/report-comparison?`+query:undefined)
+  return <details><summary>Compare shared reports</summary><form className="form" onSubmit={event=>{
+    event.preventDefault();const data=new FormData(event.currentTarget)
+    setQuery(new URLSearchParams({first:String(data.get('first')),second:String(data.get('second'))}).toString())
+  }}>{['first','second'].map((name,index)=><label key={name}>{index===0?'First report':'Second report'}<select name={name} defaultValue={reports[index].id}>
+    {reports.map(report=><option key={report.id} value={report.id}>{report.label}</option>)}</select></label>)}
+    <button className="button secondary">Compare literal values</button></form><LoadError message={view.error} />
+    {view.value?.values.length===0 && <p>No unambiguous matching values were found.</p>}
+    {view.value?.values.map(row=><article className="care-row" key={row.first.name}><strong>{row.first.name}</strong>
+      <p>{view.value?.first}: {row.first.value} {row.first.unit} · {row.first.range} · Page {row.first.page || '—'}</p>
+      <p>{view.value?.second}: {row.second.value} {row.second.unit} · {row.second.range} · Page {row.second.page || '—'}</p>
+      {!row.same_unit && <small>The reports use different units. Values are shown as reported.</small>}</article>)}
+  </details>
 }
 
 function Availability() {
@@ -234,6 +297,12 @@ function Drafts({ links, doctor, plans }: { links: Link[]; doctor: boolean; plan
           const result = await api<{ origin: string }>(`/care/${care}/summarize`, { method: 'POST' })
           if (result.origin === 'local_chart') return
         }, 'A private chart summary draft is ready for review.')}>Draft a chart summary</button>}
+      {!plans && <details><summary>Attach references to a private draft</summary><form className="form" onSubmit={event=>{
+        event.preventDefault();const form=event.currentTarget
+        const topic=new FormData(form).get('topic')
+        void state.act(()=>api(`/care/${care}/evidence-draft`,jsonRequest('POST',{topic})), 'Reference draft saved.').then(ok=>{if(ok)form.reset()})
+      }}><label>General topic<textarea name="topic" required minLength={3} maxLength={120} /></label>
+        <button className="button secondary" disabled={state.busy}>Find references and save draft</button></form></details>}
       <details><summary>{plans ? 'Write a care plan or follow-up' : 'Write a new clinical draft'}</summary>
         <form className="form" onSubmit={event => {
           event.preventDefault()
@@ -248,6 +317,9 @@ function Drafts({ links, doctor, plans }: { links: Link[]; doctor: boolean; plan
       <h3>{draft.kind.replaceAll('_', ' ')}</h3>
       <small>{draft.state} · Version {draft.revision} · {draft.origin.replaceAll('_', ' ')}</small>
       <p className="clinical-body">{draft.body}</p>
+      {draft.sources?.map(source=><details key={source.url+source.locator}><summary>{source.title}</summary>
+        <p>{source.excerpt}</p><a href={safeLink(source.url)} target="_blank" rel="noreferrer">Original source</a></details>)}
+      {doctor && <DraftHistory id={draft.id} />}
       {draft.review_note && <p>{draft.review_note}</p>}
       {draft.due && <p>Follow-up · {dateLabel(draft.due)}</p>}
       {doctor && ['draft', 'clarification'].includes(draft.state) && <details><summary>Revise draft</summary>
@@ -278,6 +350,15 @@ function Drafts({ links, doctor, plans }: { links: Link[]; doctor: boolean; plan
   </section>
 }
 
+function DraftHistory({id}:{id:string}) {
+  const [open,setOpen]=useState(false)
+  const rows=useLoad<{id:number;revision:number;body:string;state:string;note:string;created:number}[]>(open?`/care/clinical/${id}/history`:undefined)
+  return <details onToggle={event=>setOpen(event.currentTarget.open)}><summary>Draft revision history</summary><LoadError message={rows.error} />
+    {rows.value?.map(row=><article key={row.id} className="care-row"><small>Revision {row.revision} · {row.state} · {dateLabel(row.created)}</small>
+      <p className="clinical-body">{row.body}</p>{row.note && <p>{row.note}</p>}</article>)}
+  </details>
+}
+
 function PersonalReminders({ overview }: { overview: Overview }) {
   const [selected, setSelected] = useState('')
   const profiles = overview.profiles || []
@@ -286,12 +367,12 @@ function PersonalReminders({ overview }: { overview: Overview }) {
   const base = '/workspace/profiles/' + profile + '/reminders'
   const reminders = useLoad<Reminder[]>(profile ? base : undefined)
   const state = useAction(reminders.refresh)
+  const standalone = reminders.value?.filter(item => !item.tracks_outcome)
   return <section className="card stack"><h2>Care reminders</h2>
     <LoadError message={reminders.error} /><ActionStatus state={state} />
     {profiles.length > 1 && <label>Reminder profile<select value={profile} onChange={event => setSelected(event.target.value)}>
       {profiles.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
-    {reminders.value?.length === 0 && <p>No reminders for this profile.</p>}
-    {reminders.value?.map(item => <article className="section-heading" key={item.id}><div>{item.title}<small>{dateLabel(item.due)}</small></div>
+    {standalone?.map(item => <article className="section-heading" key={item.id}><div>{item.title}<small>{dateLabel(item.due)}</small></div>
       {item.completed ? <small>Completed</small> : (active?.owned || active?.permission === 'manage') &&
         <button className="button secondary compact" disabled={state.busy} onClick={() => void state.act(
           () => api(base + '/' + item.id, { method: 'PUT' }), 'Reminder completed.')}>Mark done</button>}</article>)}
@@ -304,11 +385,12 @@ function PersonalReminders({ overview }: { overview: Overview }) {
     }}><label>Reminder<input name="title" required maxLength={100} /></label>
       <label>Due<input name="due" type="datetime-local" required /></label>
       <button className="button" disabled={state.busy}>Add reminder</button></form>}
+    {active?.owned && <CareTasks key={profile} base={'/workspace/profiles/'+profile} />}
   </section>
 }
 
-export function ConnectedCare({ route, account, overview, refresh, selection }: {
-  route: string; account: Account; overview: Overview; refresh: () => void; selection?: string
+export function ConnectedCare({ route, account, overview, refresh, selection, targetDoctor, targetProfile }: {
+  route: string; account: Account; overview: Overview; refresh: () => void; selection?: string; targetDoctor?:string; targetProfile?:string
 }) {
   const doctor = account.role === 'doctor'
   const found = useLoad<Link[]>(route === 'availability' ? undefined : '/care')
@@ -320,8 +402,8 @@ export function ConnectedCare({ route, account, overview, refresh, selection }: 
   else if (route === 'appointments') page = <Appointments key={route} overview={overview} links={active} doctor={doctor} reload={refresh} />
   else if (route === 'patients') page = <Assigned links={active} initial={selection} />
   else if (route === 'consultations' || route === 'my-doctors') page = <div className="workspace-grid">
-    {!doctor && <RequestForm overview={overview} refresh={found.refresh} />}<CaseList links={all} doctor={doctor} refresh={found.refresh} /></div>
-  else page = <div className="workspace-grid"><Drafts links={doctor ? active : all.filter(item => ['accepted', 'revoked'].includes(item.state))}
+    {!doctor && <RequestForm overview={overview} refresh={found.refresh} targetDoctor={targetDoctor} targetProfile={targetProfile} />}<CaseList links={all} doctor={doctor} refresh={found.refresh} /></div>
+  else page = <div className="workspace-grid"><Drafts links={doctor ? active : all.filter(item => ['accepted', 'revoked','closed'].includes(item.state))}
     doctor={doctor} plans={route === 'care-plans' && doctor} />{!doctor && <PersonalReminders overview={overview} />}</div>
   return <><LoadError message={found.error} />{page}</>
 }

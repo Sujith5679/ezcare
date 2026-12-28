@@ -12,7 +12,10 @@ from .. import config
 from ..auth.session import require
 from ..database import connect, consent, identifier
 from ..providers import chat
+from ..agents.safety import CONTROL, EMERGENCY, IDENTIFIERS, PERSONAL, emergency_text, normalized
+from ..rag.retrieval import aeducation
 from ..services.workspace import SCOPES, confirmed, fail, link, notify, now, subject, summary, timestamp, verified_doctor
+from ..services.operations import audit
 from .accounts import rate_limit
 from .reports import ACCEPT, details
 from .workspace import Confirm, Input
@@ -30,6 +33,10 @@ class Consultation(Confirm):
 
 class ScopeChange(Confirm):
     scopes: set[Scope] = Field(max_length=5)
+
+
+class Association(Confirm):
+    note: str = Field(default="", max_length=500)
 
 
 class Slot(Input):
@@ -63,25 +70,47 @@ class Review(Confirm):
     note: str = Field(default="", max_length=500)
 
 
+class EvidenceTopic(Input):
+    topic: str = Field(min_length=3,max_length=120)
+
+
 @router.get("")
 def list_care(request: Request):
     actor = require(request)
+    if actor.role == "admin":
+        fail(403,"Open consultation totals in the administration dashboard.")
     condition = "c.doctor=?" if actor.role == "doctor" else "p.owner=?"
     with connect() as db:
-        rows = db.execute(f"""SELECT c.*,p.owner,p.name AS patient,u.name AS doctor_name
+        rows = db.execute(f"""SELECT c.*,p.owner,p.name AS patient,u.name AS doctor_name, owner.active AS owner_active
                              FROM care_requests c JOIN health_profiles p ON p.id=c.profile
-                             JOIN users u ON u.id=c.doctor WHERE {condition}
+                             JOIN users u ON u.id=c.doctor JOIN users owner ON owner.id=p.owner WHERE {condition}
                              ORDER BY c.created DESC,c.rowid DESC LIMIT 100""", (actor.id,))
         output = []
         for row in rows:
             value = dict(row)
-            active = consent(db, row["owner"], "records")
-            if actor.role == "doctor" and (not active or row["state"] in ("declined", "revoked")):
+            active = bool(row["owner_active"]) and consent(db, row["owner"], "records")
+            value.pop("owner_active")
+            if actor.role == "doctor" and (not active or row["state"] in ("declined", "revoked","closed")):
                 value["reason"] = ""
                 value["patient"] = "Sharing ended"
             value["scopes"] = json.loads(row["scopes"]) if active else []
             output.append(value)
         return output
+
+
+def case_event(db, care, actor, event, note=""):
+    db.execute("INSERT INTO case_events(care,actor,event,note) VALUES(?,?,?,?)", (care,actor,event,note))
+    audit(db,actor,"consultation_"+event,care)
+
+
+def add_request(db, profile, payload, actor):
+    verified_doctor(db, payload.doctor, actor.demo)
+    key = identifier()
+    db.execute("INSERT INTO care_requests(id,profile,doctor,reason,state,scopes) VALUES(?,?,?,?,'pending',?)",
+               (key,profile,payload.doctor,payload.reason,json.dumps(sorted(payload.scopes))))
+    case_event(db,key,actor.id,"requested")
+    notify(db,payload.doctor,"A consultation request is ready for review.","consultations")
+    return key
 
 
 @router.post("", status_code=201)
@@ -92,41 +121,78 @@ def request_care(payload: Consultation, request: Request):
         with connect() as db:
             db.execute("BEGIN IMMEDIATE")
             profile = subject(db, actor, payload.profile, owner=True)
-            verified_doctor(db, payload.doctor, actor.demo)
-            key = identifier()
-            db.execute("INSERT INTO care_requests(id,profile,doctor,reason,state,scopes) VALUES(?,?,?,?,'pending',?)",
-                       (key, profile["id"], payload.doctor, payload.reason, json.dumps(sorted(payload.scopes))))
-            notify(db, payload.doctor, "A consultation request is ready for review.", "consultations")
-            return {"id": key}
+            return {"id":add_request(db,profile["id"],payload,actor)}
     except sqlite3.IntegrityError:
         fail(409, "There is already an open consultation with this doctor.")
 
 
 @router.put("/{care}/association/{decision}", status_code=204)
-def association(care: str, decision: Literal["accepted", "declined", "revoked"],
-                payload: Confirm, request: Request):
-    actor = require(request, "patient" if decision == "revoked" else "doctor")
+def association(care: str, decision: Literal["accepted", "declined", "revoked", "clarification", "responded", "closed"],
+                payload: Association, request: Request):
+    actor = require(request, "patient" if decision in {"revoked","responded"} else None if decision == "closed" else "doctor")
     confirmed(payload.confirmed)
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         row = link(db, actor, care, active=False)
-        if decision == "revoked":
-            if row["state"] == "revoked":
+        if decision in {"revoked","closed"}:
+            if row["state"] == decision:
                 return
-            if row["state"] not in {"pending", "accepted"}:
+            if row["state"] not in {"pending", "accepted", "clarification"}:
                 fail(409, "This consultation was closed.")
-            db.execute("UPDATE care_requests SET state='revoked',scopes='[]' WHERE id=?", (care,))
+            if decision == "closed":
+                link(db,actor,care)
+            db.execute("UPDATE care_requests SET state=?,scopes='[]' WHERE id=?", (decision,care))
             db.execute("""UPDATE booked_visits SET status='cancelled',updated=unixepoch()
                 WHERE care=? AND status='booked' AND slot IN (SELECT id FROM consultation_slots WHERE starts>unixepoch())""",
                        (care,))
-            notify(db, row["doctor"], "A patient ended consultation and record sharing.", "consultations")
+            recipient = row["doctor"] if actor.role == "patient" else row["owner"]
+            notify(db,recipient,"A consultation and its record sharing ended.","consultations" if actor.role=="patient" else "my-doctors")
         else:
-            if row["state"] != "pending" or not consent(db, row["owner"], "records"):
+            expected = "clarification" if decision == "responded" else "pending"
+            if row["state"] != expected or not consent(db, row["owner"], "records"):
                 fail(409, "This consultation is no longer pending with the patient's consent.")
             if decision == "accepted":
                 verified_doctor(db, actor.id, actor.demo)
-            db.execute("UPDATE care_requests SET state=? WHERE id=?", (decision, care))
-            notify(db, row["owner"], f"Your consultation request was {decision}.", "my-doctors")
+            if decision in {"clarification","responded"} and not payload.note:
+                fail(422,"Enter the clarification message.")
+            db.execute("UPDATE care_requests SET state=? WHERE id=?", ("pending" if decision=="responded" else decision, care))
+            if decision == "responded":
+                notify(db,row["doctor"],"A patient replied to a consultation question.","consultations")
+            else:
+                notify(db,row["owner"],"A doctor updated your consultation request.","my-doctors")
+        case_event(db,care,actor.id,decision,payload.note)
+
+
+@router.get("/{care}/history")
+def case_history(care: str, request: Request):
+    actor = require(request)
+    with connect() as db:
+        row = link(db,actor,care,active=False)
+        include_notes = consent(db,row["owner"],"records") and (actor.role=="patient" or row["state"] in {"pending","accepted","clarification"})
+        return [{"id":r["id"],"event":r["event"],"created":r["created"],"note":r["note"] if include_notes else ""}
+                for r in db.execute("SELECT id,event,note,created FROM case_events WHERE care=? ORDER BY id DESC LIMIT 100", (care,))]
+
+
+@router.post("/{care}/reassign", status_code=201)
+def reassign(care: str, payload: Consultation, request: Request):
+    actor = require(request,"patient")
+    confirmed(payload.confirmed)
+    try:
+        with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = link(db,actor,care,active=False)
+            if row["state"] not in {"pending","accepted","clarification","declined"} or row["profile"] != payload.profile or row["doctor"] == payload.doctor:
+                fail(409,"Choose a different doctor for this consultation.")
+            subject(db,actor,payload.profile,owner=True)
+            new_case = add_request(db,payload.profile,payload,actor)
+            db.execute("UPDATE care_requests SET state='closed',scopes='[]' WHERE id=?", (care,))
+            db.execute("""UPDATE booked_visits SET status='cancelled',updated=unixepoch()
+                WHERE care=? AND status='booked' AND slot IN (SELECT id FROM consultation_slots WHERE starts>unixepoch())""", (care,))
+            case_event(db,care,actor.id,"reassigned")
+            notify(db,row["doctor"],"A consultation was closed after reassignment.","consultations")
+            return {"id":new_case}
+    except sqlite3.IntegrityError:
+        fail(409,"There is already an open consultation with the selected doctor.")
 
 
 @router.put("/{care}/sharing", status_code=204)
@@ -143,6 +209,7 @@ def update_sharing(care: str, payload: ScopeChange, request: Request):
             db.execute("""UPDATE clinical_drafts SET state='rejected',revision=revision+1,
                        review_note='Sharing changed' WHERE care=? AND state IN ('draft','clarification')""", (care,))
         notify(db, row["doctor"], "A patient's record sharing permissions changed.", "consultations")
+        case_event(db,care,actor.id,"sharing_changed")
 
 
 @router.get("/{care}/chart")
@@ -259,6 +326,7 @@ def book(payload: Booking, request: Request):
         db.execute("INSERT INTO booked_visits(id,care,slot,status) VALUES(?,?,?,'booked')",
                    (key, payload.care, payload.slot))
         notify(db, row["doctor"], "An in-app appointment was booked.", "appointments")
+        case_event(db,payload.care,actor.id,"appointment_booked")
         return {"id": key}
 
 
@@ -282,6 +350,7 @@ def move(booking: str, payload: Move, request: Request):
         db.execute("UPDATE booked_visits SET slot=?,updated=unixepoch() WHERE id=?", (payload.slot, booking))
         notify(db, row["doctor"] if actor.role == "patient" else row["owner"],
                "Your in-app appointment was rescheduled.", "appointments")
+        case_event(db,existing["care"],actor.id,"appointment_rescheduled")
 
 
 @router.put("/calendar/bookings/{booking}/{state}", status_code=204)
@@ -303,6 +372,7 @@ def appointment_state(booking: str, state: Literal["cancelled", "completed"], pa
         db.execute("UPDATE booked_visits SET status=?,updated=unixepoch() WHERE id=?", (state, booking))
         notify(db, row["doctor"] if actor.role == "patient" else row["owner"],
                f"An in-app appointment was {state}.", "appointments")
+        case_event(db,existing["care"],actor.id,"appointment_"+state)
 
 
 def draft_row(db, actor, draft, *, active=True):
@@ -321,9 +391,81 @@ def drafts(care: str, request: Request):
         if actor.role == "patient" and not consent(db, row["owner"], "records"):
             return []
         condition = "doctor_visible=1" if actor.role == "doctor" else "state='approved'"
-        return [dict(item) for item in db.execute(
+        records = [dict(item) for item in db.execute(
             f"SELECT * FROM clinical_drafts WHERE care=? AND {condition} ORDER BY created DESC LIMIT 100", (care,)
         )]
+        for item in records:
+            item["sources"] = [json.loads(source[0]) for source in db.execute(
+                "SELECT citation FROM draft_evidence WHERE draft=? ORDER BY rowid", (item["id"],))]
+        return records
+
+
+@router.get("/clinical/{draft}/history")
+def clinical_history(draft: str, request: Request):
+    actor = require(request,"doctor")
+    with connect() as db:
+        draft_row(db,actor,draft)
+        return [dict(row) for row in db.execute("SELECT * FROM draft_history WHERE draft=? ORDER BY id DESC LIMIT 50", (draft,))]
+
+
+@router.get("/{care}/report-comparison")
+def compare_reports(care: str, first: str, second: str, request: Request):
+    actor = require(request,"doctor")
+    if first == second:
+        fail(422,"Choose two different shared reports.")
+    with connect() as db:
+        reports = [details(shared_report(db,actor,care,key)) for key in (first,second)]
+
+    def fields(report):
+        output = {}
+        repeats = set()
+        for index,row in enumerate(report["findings"]):
+            picked = []
+            for field in ("test_name","value","unit","reference_range"):
+                part = row.get(field) or {}
+                picked.append(report["corrections"].get(f"{index}.{field}",part.get("text", "")))
+            name,value,unit,interval = picked
+            key = " ".join(name.casefold().split())
+            if not key or not value or not unit:
+                continue
+            if key in output:
+                repeats.add(key)
+            output[key] = {"name":name,"value":value,"unit":unit,"range":interval,
+                           "page":(row.get("value") or {}).get("page")}
+        return {key:value for key,value in output.items() if key not in repeats}
+
+    left,right = map(fields,reports)
+    return {"first":reports[0]["label"],"second":reports[1]["label"],"values":[
+        {"first":item,"second":right[key],"same_unit":item["unit"].casefold()==right[key]["unit"].casefold()}
+        for key,item in left.items() if key in right][:40]}
+
+
+@router.post("/{care}/evidence-draft",status_code=201)
+async def evidence_draft(care: str, payload: EvidenceTopic, request: Request):
+    actor = require(request,"doctor")
+    topic = normalized(payload.topic)
+    if EMERGENCY.search(topic):
+        fail(422,emergency_text(topic))
+    if CONTROL.search(topic) or IDENTIFIERS.search(topic) or PERSONAL.search(topic):
+        fail(422,"Use a general medical reference topic without patient details.")
+    rate_limit(f"case_evidence:{actor.id}",4,60)
+    with connect() as db:
+        link(db,actor,care)
+    sources, _ = await aeducation(topic)
+    if not sources:
+        fail(422,"No verified local references were found for this topic.")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        link(db,actor,care)
+        if not db.execute("SELECT 1 FROM sessions WHERE id=? AND expires>unixepoch()", (actor.session,)).fetchone():
+            fail(401,"Sign in again before creating the draft.")
+        key = identifier()
+        body = "References for clinician review\n" + "\n".join(source["title"] for source in sources)
+        db.execute("INSERT INTO clinical_drafts(id,care,kind,body,origin) VALUES(?,?,'summary',?,'local_evidence')",(key,care,body))
+        for citation in sources:
+            db.execute("INSERT INTO draft_evidence VALUES(?,?,?)", (key,citation["sha256"],json.dumps(citation)))
+        case_event(db,care,actor.id,"evidence_draft_created")
+    return {"id":key,"revision":1}
 
 
 @router.post("/{care}/drafts", status_code=201)
@@ -338,6 +480,7 @@ def create_draft(care: str, payload: Draft, request: Request):
         key = identifier()
         db.execute("INSERT INTO clinical_drafts(id,care,kind,body,origin,due) VALUES(?,?,?,?,'clinician',?)",
                    (key, care, payload.kind, payload.body, due))
+        case_event(db,care,actor.id,"draft_created")
         return {"id": key, "revision": 1}
 
 
@@ -409,11 +552,12 @@ def revise(draft: str, payload: Revision, request: Request):
         fail(422, "Set a future follow-up time.")
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        row, _ = draft_row(db, actor, draft)
+        row, court = draft_row(db, actor, draft)
         if row["state"] not in {"draft", "clarification"} or row["revision"] != payload.revision:
             fail(409, "The draft changed or already has a final decision.")
-        db.execute("""UPDATE clinical_drafts SET kind=?,body=?,due=?,state='draft',revision=revision+1
+        db.execute("""UPDATE clinical_drafts SET kind=?,body=?,due=?,state='draft',revision=revision+1,review_note=''
                       WHERE id=?""", (payload.kind, payload.body, due, draft))
+        case_event(db,court["id"],actor.id,"draft_revised")
 
 
 @router.put("/clinical/{draft}/review", status_code=204)
@@ -432,10 +576,13 @@ def review_draft(draft: str, payload: Review, request: Request):
         db.execute("""UPDATE clinical_drafts SET state=?,review_note=?,approved_at=?
                       WHERE id=? AND revision=?""",
                    (payload.state, payload.note, now() if payload.state == "approved" else None, draft, payload.revision))
+        case_event(db,court["id"],actor.id,"draft_"+payload.state)
         if payload.state == "approved":
-            if row["kind"] == "followup":
-                db.execute("INSERT INTO reminders(id,profile,title,due) VALUES(?,?,?,?)",
-                           (identifier(), court["profile"], "Clinician-reviewed follow-up", row["due"]))
+            if row["kind"] in {"care_plan","followup"} and row["due"] and row["due"]>now():
+                db.execute("INSERT INTO care_tasks(id,profile,care,draft,kind,title,due) VALUES(?,?,?,?,?,?,?)",
+                           (identifier(),court["profile"],court["id"],draft,"follow_up" if row["kind"]=="followup" else "goal",
+                            "Clinician-reviewed follow-up" if row["kind"]=="followup" else "Clinician-reviewed care plan goal",
+                            row["due"]))
             notify(db, court["owner"], "A clinician-reviewed item is available.", "care-plans")
 
 

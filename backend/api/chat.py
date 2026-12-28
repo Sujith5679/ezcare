@@ -66,7 +66,8 @@ def delete_chat(conversation: str, request: Request):
 class Message(BaseModel):
     text: str = Field(min_length=1, max_length=1800)
     conversation: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
-    mode: Literal["ask", "records", "evidence", "laboratory", "medication"] = "ask"
+    mode: Literal["ask", "records", "evidence", "laboratory", "medication", "match"] = "ask"
+    language: Literal["en", "hi"] = "en"
     cloud: bool = False
     records: bool = False
     profile: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
@@ -117,7 +118,7 @@ async def message(payload: Message, request: Request):
     async def answer():
         reply = await run(payload.text, history, actor, mode=payload.mode,
                           cloud=payload.cloud, records=payload.records,
-                          evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"))
+                          evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"),language=payload.language)
         tools = reply.pop("private_tools", [])
         return reply, tools, [await private_result(name, actor, payload.profile) for name in tools]
 

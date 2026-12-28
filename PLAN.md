@@ -1,5 +1,9 @@
 # EzCare Simple plan
 
+## V0.3 local product integration
+
+Follow the [product completion checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) in order. Preserve the existing application database, provider adapters and installed RAG/OCR reference assets. Keep private clinical content behind the existing profile and consent boundary. Admin review is local and handles credential evidence and operational metadata.
+
 ## Independent workspace integration
 
 1. Capture the existing OCR and retrieval baseline and migrate only activated, rights-reviewed assets into the private local bundle.

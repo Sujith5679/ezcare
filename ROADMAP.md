@@ -1,28 +1,20 @@
 # EzCare Simple roadmap
 
-## Local PoC
+## V0.3 local PoC
 
-- Run from Simple's own SQLite database and installed asset bundle. Transfer private bundles between authorized workstations without relying on Core, Gateway or Model during startup.
-- Use temporary guest reports, consented patient and family profiles, and manually reviewed doctor profiles. Keep public map discovery in a separate read-only surface.
-- Exercise patient-confirmed consultation requests, scoped sharing, in-app bookings, appointment changes, symptom intake, clinician draft review, acknowledgement, and personal and follow-up reminders.
-- Repeat the V0.1 and V0.2 retrieval and printed-document comparisons with `scripts/evaluate_v02.py`. Keep engineering results and clinical evaluation requirements distinct.
+- The standalone Windows launcher uses Simple's own database and approved asset bundle. The archived benchmarks and reference repositories remain available as historical sources.
+- The local care flow covers guest report review and transfer, doctor registration and evidence review, consented consultation, internal booking, draft revision and approval, acknowledgement and follow-up outcomes.
+- The admin workspace provides account, credential, system and operational activity views with loopback access. Consent is enforced on patient and clinical record reads.
+- The [completion checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) and [end-to-end test report](docs/END_TO_END_TEST_REPORT.md) show the current results. [Gap analysis](GAP_ANALYSIS.md) tracks remaining scope.
 
-## Consolidated priorities
+## Remaining product and verification work
 
-P0 blocks the relevant PoC milestone. P1 is next product work. P2 requires a future-release decision. The [gap analysis](GAP_ANALYSIS.md) maps the current behavior to the original requirements. The [model plan](MODEL_TRAINING_PLAN.md) records model-specific gates.
-
-| Area and task | Current state and priority | Dependency | Expected outcome and acceptance | Scope |
-| --- | --- | --- | --- | --- |
-| Application functionality and care | Local consult, appointments and draft revision verified. Progress tracking and review operations are partial. P1. | Existing consent and case schemas. | Exercise closed cases, overlapping visit attempts, reviewer role transitions, time zones and complete notified follow-ups in synthetic browser journeys. | PoC. Independent of training. |
-| Frontend and user experience | Responsive Edge verification exists. Assistive technology and Indian languages remain incomplete. P1. | Usability fixtures and language reviewers. | Keyboard-only and screen-reader completion of the principal journeys. Review Hindi terminology, visual states and translations. | PoC accessibility. Expanded language coverage is future work. Independent of training. |
-| Agentic AI | Bounded routing and tools work. Adaptive intake, complex context and clinician handoff are partial. P1. | Frozen provider/tool suite, explicit scope checks and safe uncertainty criteria. | Assert intended routes, bounded arguments and unchanged authorization for the same cases across configured providers. Verify refusal and safe deferral when necessary. | PoC. Independent of training. |
-| Advanced RAG | Hybrid retrieval and exact citations verified on engineering data. Independent grounding and query conflict handling remain partial. P0 for evidence claims. | Source-rights decisions and frozen clinician-reviewed reference cases. | Measure claim-level grounding, retrieval by source class, no-evidence abstention, contradiction handling, cold and warm latency and leakage against held-out medical topics. | PoC evidence gate and model comparison dependency. |
-| OCR and document understanding | Eight fictional documents benchmarked. Two regressions and handwriting remain. P1. | Versioned fixture pack and field-level human ground truth. | Reproduce the blurred and cursive-type failures. Check typed and scanned pages, multi-column layouts, units, ranges, uncertainty and optional English/Hindi accuracy. Add a separately approved handwritten set. | PoC printed documents. Handwriting is future work. Independent of training. |
-| Medical knowledge expansion | Approved local sources installed. Multiple Core cohorts remain held. P0 before activation of new material. | Exact license, provenance, clinical and privacy review per use. | Record approved byte hashes, duplicate decisions, source/date, audience and retrieval scope before activating each candidate. Retain held classes and their reasons. | PoC content growth. Training rights are separate. |
-| Model development and fine-tuning | Preparation CLI and frozen cases verified. Zero medical training records cleared. P2. | Explicit training rights, independent clinical/quality review, privacy confirmation, family isolation, hardware and budget authorization. | Produce an immutable manifest with eligible rows and measured token lengths. Then run a separately authorized small adapter pilot, compare against the unchanged baseline and require approval before activation. | Future release. Core preparation gates precede any training. |
-| Clinical evaluation and safety | Deterministic emergencies and private review work in fixtures. Clinical validity is open. P0 before clinical claims. | Independent reviewers, governance, representative test definitions. | Freeze scoring and thresholds, record all critical failures, validate multi-language emergency and uncertainty behaviors, and obtain documented oversight approval. | PoC synthetic safety and future clinical gate. |
-| Privacy and security | Scoped local consent and authorization are verified. Recovery, audit retention and release identity need work. P0 for any shared deployment. | Threat model and policy approval. | Test revocation, backup and restore, recovery, protected telemetry, least privilege, clinician/admin authentication and data handling with independent review. | Core isolation is PoC. Shared deployment safeguards are future release requirements. |
-| Testing and reliability | Backend, production build, browser and corpus checks exist. Dedicated frontend suite and load recovery are missing. P1. | Stable synthetic fixtures and use-case limits. | Run clean installation, provider outage, cold retrieval, OCR budgets, accessibility and multi-role E2E in the release matrix. Record performance and failure criteria independently of clinical claims. | PoC. Independent of training. |
-| Deployment and distribution | Windows local release is available. Public distribution and service operations are missing. P2. | License-compatible bundle, dependency review, signed artifacts, deployment threat model and operations owner. | Reproduce a supported release from pinned dependencies without sibling repositories. Stand up only approved scopes and validate rollback, observability and asset eligibility. | Local installation is PoC. Public or clinical deployment is future work. |
-
-Manual professional review, local appointments and in-app notifications remain the active prototype boundary. The original roadmap and historical benchmarks stay available in the read-only reference repositories and the preserved Simple documentation.
+| Priority | Area | Acceptance evidence |
+| --- | --- | --- |
+| PoC follow-through | Hindi and accessibility | Exercise key journeys using keyboard and screen reader. Review currently English form feedback and Hindi health wording with readers. |
+| PoC follow-through | Monitoring and intake | Verify recurring tasks and report-informed questions with fictional records, explicit scopes, missed-event recovery and simulated worsening. |
+| PoC reliability | OCR and failure handling | Extend locked fixture coverage to representative scans and bilingual fields. Compare literal failure modes while keeping correction available. Exercise interruption, cancellation and prolonged outages. |
+| Evidence gate | Grounding and medical knowledge | Use reviewed source and claim labels, varied language, contradictions and appropriate abstention on a frozen suite. Inspect rights and provenance before any new dataset activation. |
+| Optional local inference | Operator-managed Ollama | Exercise the local provider, native versus reduced tool paths and privacy with a versioned operator-managed model. |
+| Future release | Identity and clinical safety | Apply constitutional clinician/admin MFA, governance, privacy and security requirements. Validate clinical safety independently before considering patient use or accuracy claims. |
+| Future release | Model research and training | Follow the separate rights, privacy, hardware and evaluation gates in the [model plan](MODEL_TRAINING_PLAN.md). |

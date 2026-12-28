@@ -1,12 +1,15 @@
 """Local LOINC and RxNorm lookup from Core's activated terminology projection."""
 
 import json
+import re
 from functools import lru_cache
 
 from .. import config
 from ..sources import file_hash, readonly
 
 PIN = "d42fc36250668eafc1bb51867d2907e7b2f920986b95063ba7d242f495d24d9a"
+ALIASES = {"paracetamol": "acetaminophen", "पैरासिटामोल": "acetaminophen", "एसिटामिनोफेन": "acetaminophen"}
+BRAND = re.compile(r"\[([^\[\]]{2,60})\]\s*$")
 
 
 @lru_cache(maxsize=4)
@@ -34,11 +37,20 @@ def lookup(kind, text):
                         "candidates": [{"code": code, "name": name} for code, name in rows]}
             rows = db.execute("""
                 SELECT concept,name,type FROM medication
-                WHERE term=? OR name=? COLLATE NOCASE OR concept=?
-                ORDER BY CASE WHEN type='IN' THEN 0 WHEN type='BN' THEN 1 ELSE 2 END,name LIMIT 6
-            """, (term, term, term)).fetchall()
+                WHERE term IN (?,?) OR name=? COLLATE NOCASE OR concept=? OR instr(lower(name),?)>0
+                GROUP BY concept,name,type ORDER BY CASE WHEN lower(name)=? OR concept=? THEN 0
+                   WHEN type='IN' THEN 1 ELSE 2 END,name LIMIT 12
+            """, (term,ALIASES.get(term,term),term,term,"["+term+"]",term,term)).fetchall()
+            candidates = []
+            for code, name, kind_ in rows:
+                brand = BRAND.search(name)
+                candidates.append({"code":code,"name":name,"type":kind_,
+                                   "brand":brand[1] if brand else None,
+                                   "printed_composition":name[:brand.start()].strip() if brand else name})
+            exact = [item for item in candidates if item["name"].casefold() == term or item["code"] == term]
             return {"title": text, "version": receipt["rxnorm_version"], "kind": kind,
                     "source": "https://lhncbc.nlm.nih.gov/RxNav/APIs/RxNormAPIs.html",
-                    "candidates": [{"code": code, "name": name, "type": tty} for code, name, tty in rows]}
+                    "alias":ALIASES.get(term),"ambiguous":len(exact)!=1 and bool(candidates),
+                    "candidates":candidates[:6]}
     except (OSError, KeyError, ValueError):
         return None

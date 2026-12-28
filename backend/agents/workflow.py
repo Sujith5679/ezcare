@@ -11,7 +11,7 @@ from ..providers import chat
 from ..rag.retrieval import aeducation
 from ..services.terminology import lookup
 from ..tools.assistant import schemas, tool_call
-from .safety import CONTROL, EMERGENCY, EMERGENCY_TEXT, GUIDELINE, HIGH_RISK, IDENTIFIERS, INTERACTION, PERSONAL, UNSAFE_OUTPUT, normalized
+from .safety import CONTROL, EMERGENCY, GUIDELINE, HIGH_RISK, IDENTIFIERS, INTERACTION, PERSONAL, UNSAFE_OUTPUT, emergency_text, normalized
 
 SYSTEM = (
     "You are EzCare Simple, a local experimental educational assistant. Answer ordinary questions naturally "
@@ -85,6 +85,10 @@ def envelope(text, kind, **metadata):
 
 
 def record_tool(text):
+    if re.search(r"\b(?:follow[ -]?ups?|care plans?|reminders?|adherence)\b", text, re.I):
+        return "followup_tasks"
+    if re.search(r"\b(?:timeline|longitudinal|progress|trend)\b", text, re.I):
+        return "longitudinal_history"
     if re.search(r"\b(?:drafts?|clinical summaries|clinical summary)\b", text, re.I):
         return "clinical_summaries"
     if re.search(r"\b(?:appointment|book|reschedule|cancel)\w*\b", text, re.I):
@@ -119,14 +123,19 @@ async def grounded(text, purpose):
     return envelope(label, "evidence", citations=citations, retrieval=mode)
 
 
-async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", previous_tool=None):
+async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", previous_tool=None, language="en"):
     clean = normalized(text)
     if EMERGENCY.search(clean):
-        return envelope(EMERGENCY_TEXT, "emergency")
+        return envelope(emergency_text(clean,language), "emergency")
     if CONTROL.search(clean):
         return envelope("I can help with health education, local records and care discovery.", "scope")
+    if mode == "match" or re.search(r"\b(?:match|recommend|suggest|find|list)\b.{0,30}\b(?:ezcare|registered) doctors?\b",clean,re.I):
+        return envelope("See the registered EzCare directory. You choose the doctor and confirm any request.",
+                        "local_records",private_tools=["doctor_matches"])
     resume_records = previous_tool and RECORD_FOLLOWUP.fullmatch(clean) and mode in {"ask", "records"}
     if mode == "records" or PRIVATE_INTENT.search(clean) or resume_records or (
+        actor.role == "patient" and re.search(r"\bmy\b.{0,20}\b(?:timeline|trends?|progress|care plan|reminders?)\b",clean,re.I)
+    ) or (
         actor.role != "guest" and re.search(r"\b(?:book|cancel|reschedule)\b.{0,28}\bappointments?\b", clean, re.I)
     ):
         tool = previous_tool if resume_records else record_tool(clean)
@@ -155,7 +164,8 @@ async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", 
     if not chat.NATIVE_TOOLS and SOURCE_INTENT.search(clean):
         return await grounded(clean, "education")
 
-    messages = [{"role": "system", "content": SYSTEM}, *history,
+    system = SYSTEM + (" Answer in plain Hindi where possible." if language == "hi" else "")
+    messages = [{"role": "system", "content": system}, *history,
                 {"role": "user", "content": clean}]
     with tracing_context(enabled=False):
         outcome = await graph.ainvoke({

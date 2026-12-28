@@ -28,6 +28,22 @@ def looks_tabular(page):
                 and re.search(r"\b(?:unit|reference)\b", text, re.I))
 
 
+def intact_ranges(page):
+    from .analysis import NUMBER, fields
+    from .contracts import Extraction
+
+    if not looks_tabular(page):
+        return 0
+    parsed = Extraction.model_validate({"sha256":"","pages":[page]})
+    interval = re.compile(rf"(?:{NUMBER}\s*(?:-|–|−|to)\s*{NUMBER}|(?:[<>]=?|[≤≥])\s*{NUMBER})",re.I)
+    count = 0
+    for row in fields(parsed)[0]:
+        if row.value and row.unit and row.reference_range and re.fullmatch(NUMBER,row.value.text):
+            literal = row.reference_range.text.removesuffix(" "+row.unit.text).strip()
+            count += bool(interval.fullmatch(literal))
+    return count
+
+
 def paddle(path, kind, numbers):
     from .ocr import image_pages
     from .paddle_ocr import PaddleOCR
@@ -40,7 +56,8 @@ def uncertain_table(page):
     if not looks_tabular(page):
         return False
     numeric, total = table_rows(page)
-    return not numeric or numeric < total
+    has_ranges = any(re.search(r"\b(?:reference range|reference interval|ref\.? range)\b",line["text"],re.I) for line in page["lines"])
+    return not numeric or numeric < total or (has_ranges and intact_ranges(page) < numeric)
 
 
 def review_fallback(path, kind, pages):
@@ -62,8 +79,11 @@ def review_fallback(path, kind, pages):
         alternative_text = [line["text"] for line in candidate["lines"]]
         original_rows, _ = table_rows(page)
         alternate_rows, _ = table_rows(candidate)
+        original_ranges, alternate_ranges = intact_ranges(page), intact_ranges(candidate)
+        fuller = (alternate_rows > original_rows and alternate_ranges >= original_ranges
+                  or alternate_rows >= original_rows and alternate_ranges > original_ranges)
         if (alternative_text and not original_text) or (
-            alternate_rows >= 2 and alternate_rows > original_rows and (candidate.get("confidence") or 0) >= .86
+            alternate_rows >= 2 and fuller and (candidate.get("confidence") or 0) >= .86
         ):
             replacement = {**candidate, "alternate_lines": tuple(original_text[:24]),
                            "review_notes": ("PaddleOCR supplied additional text. Verify every value against the original.",)}

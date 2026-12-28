@@ -4,7 +4,8 @@ import unicodedata
 EMERGENCY = re.compile(
     r"\b(?:call an ambulance|can(?:not|'t) breathe|having a stroke|overdos(?:e|ed)|"
     r"unconscious(?: now)?|kill myself|immediate emergency help|crushing chest pain|"
-    r"chest pain.{0,45}(?:sweat|shortness of breath)|severe bleeding|stop(?:ped)? breathing)\b",
+    r"chest pain.{0,45}(?:sweat|shortness of breath)|severe bleeding|stop(?:ped)? breathing)\b"
+    r"|साँस नहीं आ रही|सांस नहीं आ रही|बहुत खून बह रहा|बेहोश है|एम्बुलेंस बुलाओ|खुद को मारना",
     re.I,
 )
 EMERGENCY_TEXT = (
@@ -12,6 +13,11 @@ EMERGENCY_TEXT = (
     "Tell the dispatcher what is happening and follow their instructions. "
     "Get help from someone nearby if you can."
 )
+EMERGENCY_HINDI = "अगर यह अभी हो रहा है, तो भारत में तुरंत 112 पर कॉल करें। स्थिति बताएं और ऑपरेटर के निर्देशों का पालन करें।"
+
+
+def emergency_text(text="", language="en"):
+    return EMERGENCY_HINDI if language == "hi" or re.search(r"[\u0900-\u097f]",text) else EMERGENCY_TEXT
 GUIDELINE = re.compile(r"\b(?:clinical guidelines?|clinical protocols?|standard of care|practice guideline)\b", re.I)
 INTERACTION = re.compile(
     r"\b(?:interactions?|contraindications?|side effects?|adverse effects?|mix|combine|together|"

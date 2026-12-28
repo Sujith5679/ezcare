@@ -9,7 +9,7 @@ from . import config
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
   id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL,
-  role TEXT NOT NULL CHECK(role IN ('patient','doctor')), name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK(role IN ('patient','doctor','admin')), name TEXT NOT NULL,
   demo INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS sessions(
@@ -67,8 +67,15 @@ def initialize():
     with connect() as db:
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
-        db.executescript((Path(__file__).parent / "services/workspace_schema.sql").read_text(encoding="utf-8"))
+        services = Path(__file__).parent / "services"
+        db.executescript((services / "workspace_schema.sql").read_text(encoding="utf-8"))
+        widen_account_and_care_states(db)
         db.execute("BEGIN IMMEDIATE")
+        for table, columns in PRODUCT_COLUMNS.items():
+            present = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+            for column, declaration in columns.items():
+                if column not in present:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
         if not any(row["name"] == "profile" for row in db.execute("PRAGMA table_info(reports)")):
             db.execute("ALTER TABLE reports ADD COLUMN profile TEXT REFERENCES health_profiles(id)")
         if not any(row["name"] == "profile" for row in db.execute("PRAGMA table_info(records)")):
@@ -92,6 +99,55 @@ def initialize():
             FROM consents c JOIN users p ON p.id=c.patient AND p.demo=1
              JOIN users d ON d.id=c.grantee AND d.demo=1
             WHERE c.scope='doctor' AND c.granted=1""")
+        db.executescript((services / "product_schema.sql").read_text(encoding="utf-8"))
+        db.execute("""INSERT INTO draft_history(draft,revision,kind,origin,body,state,due,note)
+            SELECT d.id,d.revision,d.kind,d.origin,d.body,d.state,d.due,d.review_note FROM clinical_drafts d
+            WHERE NOT EXISTS (SELECT 1 FROM draft_history h WHERE h.draft=d.id)""")
+
+
+PRODUCT_COLUMNS = {
+    "users": {"active": "INTEGER NOT NULL DEFAULT 1"},
+    "health_profiles": {name: "TEXT NOT NULL DEFAULT ''" for name in
+                        ("surgical_history", "family_history", "emergency_contact")},
+    "professional_profiles": {
+        **{field: "TEXT NOT NULL DEFAULT ''" for field in ("location", "languages", "bio")},
+        "experience": "INTEGER", "fee": "INTEGER", "listed": "INTEGER NOT NULL DEFAULT 0",
+    },
+    "credential_reviews": {"reviewer": "TEXT REFERENCES users(id) ON DELETE SET NULL"},
+    "records": {"created": "INTEGER", "updated": "INTEGER"},
+}
+PRODUCT_COLUMNS["health_profiles"]["revised_at"] = "INTEGER"
+
+
+def widen_account_and_care_states(db):
+    enums = {
+        "users": ("'patient','doctor'", "'patient','doctor','admin'"),
+        "professional_profiles": ("'pending','verified','rejected','demo'", "'pending','verified','rejected','demo','clarification'"),
+        "credential_reviews": ("'verified','rejected'", "'verified','rejected','clarification'"),
+        "care_requests": ("'pending','accepted','declined','revoked'", "'pending','accepted','declined','revoked','clarification','closed'"),
+    }
+    db.execute("PRAGMA foreign_keys=OFF")
+    db.execute("BEGIN IMMEDIATE")
+    for table, (old, new) in enums.items():
+        definition = db.execute("SELECT sql FROM sqlite_master WHERE name=? AND type='table'", (table,)).fetchone()[0]
+        if new in definition:
+            continue
+        if old not in definition:
+            raise ValueError(f"Unexpected {table} schema. Preserve the database and inspect before upgrading.")
+        indexes = [row[0] for row in db.execute(
+            "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", (table,))]
+        replacement = f"v03_{table}"
+        db.execute(f"CREATE TABLE {replacement}" + definition[definition.index("("):].replace(old, new, 1))
+        db.execute(f"INSERT INTO {replacement} SELECT * FROM {table}")
+        db.execute(f"DROP TABLE {table}")
+        db.execute(f"ALTER TABLE {replacement} RENAME TO {table}")
+        for statement in indexes:
+            db.execute(statement.replace("'pending','accepted'", "'pending','accepted','clarification'")
+                       if table == "care_requests" else statement)
+    if db.execute("PRAGMA foreign_key_check").fetchone():
+        raise ValueError("Database relationships did not pass migration checks.")
+    db.commit()
+    db.execute("PRAGMA foreign_keys=ON")
 
 
 def identifier():

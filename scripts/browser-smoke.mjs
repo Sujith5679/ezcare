@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { resolve, join } from 'node:path'
+import { basename, resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 
 const EDGE = process.env.EZCARE_EDGE ?? join(process.env['ProgramFiles(x86)'] ?? process.env.ProgramFiles ?? '',
   'Microsoft', 'Edge', 'Application', 'msedge.exe')
@@ -90,11 +91,11 @@ try {
       return true
     })()`), label + ' to be enabled')
   }
-  async function signIn(email, heading) {
+  async function signIn(email, heading, password = (localAccounts || credentials)[email]) {
     await navigate('login', 'Sign in')
     await until(() => evaluate("Boolean(document.querySelector('input[name=email]'))"), 'login form')
     await formValue('input[name=email]', email)
-    await formValue('input[name=password]', (localAccounts || credentials)[email])
+    await formValue('input[name=password]', password)
     await submit('Sign in')
     await waitText(heading)
   }
@@ -153,6 +154,181 @@ try {
     await screen(temporary ? 'temporary-report' : 'report')
   }
 
+  if (process.env.EZCARE_V03_BROWSER === '1') {
+    assert(fixture, 'Set EZCARE_SMOKE_OCR to a fictional PNG fixture.')
+    const operator = JSON.parse(process.env.EZCARE_V03_ADMIN)
+    const run = randomBytes(4).toString('hex')
+    const password = randomBytes(18).toString('base64url')
+    const patientName = 'Fictional patient ' + run
+    const doctorName = 'Fictional doctor ' + run
+    const patientEmail = 'patient-' + run + '@example.test'
+    const doctorEmail = 'doctor-' + run + '@example.test'
+    const revise = 'Fictional reviewed follow-up ' + run
+    async function click(selector) {
+      await until(() => evaluate(`(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        if (!element || element.disabled) return false;
+        element.click();
+        return true;
+      })()`), selector)
+    }
+    async function fill(values) {
+      for (const [selector, value] of Object.entries(values)) await formValue(selector, value)
+    }
+    async function register(name, email, role) {
+      await navigate('register', 'Create an account')
+      await fill({'input[name=name]': name, 'input[name=email]': email, 'input[name=password]': password, 'select[name=role]': role})
+      if (role === 'patient') await click('input[name=transfer_guest]')
+      await submit('Create account')
+      await until(() => evaluate(`location.hash === ${JSON.stringify(role === 'doctor' ? '#professional' : '#settings')}`), 'registration destination')
+    }
+    async function credentialReview(decision, note) {
+      await navigate('admin-credentials', 'Professional verification')
+      await until(() => evaluate(`(() => {
+        const button = Array.from(document.querySelectorAll('.list-button')).find(item => item.textContent.includes(${JSON.stringify(doctorName)}));
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`), 'new doctor submission')
+      await until(() => evaluate("Boolean(document.querySelector('select[name=decision]'))"), 'credential review')
+      await fill({'select[name=decision]': decision, 'textarea[name=note]': note})
+      await submit('Record decision')
+      await waitText('Credential decision recorded.')
+    }
+    async function submitCredential() {
+      await navigate('professional', 'Medical registration number')
+      await fill({
+        'input[name=qualification]': 'Fictional MBBS', 'input[name=specialty]': 'General medicine',
+        'input[name=registration]': 'NOT-A-REGISTRATION-' + run, 'input[name=authority]': 'Fictional',
+        'input[name=affiliation]': 'Fictional practice', 'input[name=location]': 'Pune',
+        'input[name=languages]': 'Hindi, English', 'input[name=preferences]': 'Phone',
+      })
+      if (!await evaluate("document.querySelector('input[name=listed]').checked")) await click('input[name=listed]')
+      await submit('Save professional profile')
+      await until(() => evaluate("Boolean(document.querySelector('input[name=file]'))"), 'credential attachment form')
+      const { root } = await cdp('DOM.getDocument')
+      const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[name=file]' })
+      await cdp('DOM.setFileInputFiles', { nodeId, files: [resolve(fixture)] })
+      await submit('Attach evidence')
+      await waitText('Credential file attached.')
+    }
+    function future(hours) {
+      const time = new Date(Date.now() + hours * 3600_000)
+      return new Date(time.getTime() - time.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    }
+    await waitText('Health information, with sources.')
+    await evaluate('window.confirm = () => true')
+    await screen('v03-guest-desktop')
+    await navigate('assistant', 'What would you like to know?')
+    await submit('Find local evidence')
+    await submit('Send')
+    await until(() => evaluate("Boolean(document.querySelector('.cited details'))"), 'cited answer')
+    await cdp('Emulation.setDeviceMetricsOverride', mobile)
+    await formValue('.language-picker select, select.language-picker', 'hi')
+    await waitText('स्वास्थ्य सहायक')
+    await formValue('textarea[aria-label="संदेश"]', 'सांस नहीं आ रही')
+    await submit('भेजें')
+    await until(() => evaluate("Boolean(document.querySelector('.urgent p')?.textContent.includes('112'))"), 'Hindi emergency reply')
+    await screen('v03-guest-hindi-mobile')
+    await formValue('.language-picker select, select.language-picker', 'en')
+    await cdp('Emulation.setDeviceMetricsOverride', desktop)
+    await reviewReport(true)
+    await logMeasurement('73.21')
+    await register(patientName, patientEmail, 'patient')
+    await navigate('tracking', 'Health tracking')
+    await waitText('73.21 kg')
+    await navigate('reports', 'Medical records')
+    await waitText(basename(fixture))
+    await navigate('health-profile', 'Health profile')
+    await until(() => evaluate("Boolean(document.querySelector('textarea[name=family_history]'))"), 'patient profile')
+    await formValue('textarea[name=family_history]', 'Fictional family history for this browser check.')
+    await submit('Save health profile')
+    await screen('v03-patient-transferred')
+    await signOut()
+    await register(doctorName, doctorEmail, 'doctor')
+    await submitCredential()
+    await signOut()
+    await signIn(operator.email, 'Administration', operator.password)
+    await credentialReview('clarification', 'Please attach evidence to the next revision.')
+    await signOut()
+    await signIn(doctorEmail, doctorName, password)
+    await submitCredential()
+    await signOut()
+    await signIn(operator.email, 'Administration', operator.password)
+    await credentialReview('verified', 'Fictional evidence reviewed in this local test.')
+    await cdp('Emulation.setDeviceMetricsOverride', mobile)
+    await screen('v03-admin-mobile')
+    await cdp('Emulation.setDeviceMetricsOverride', desktop)
+    await navigate('admin-users', 'Account management')
+    await waitText(patientEmail)
+    await formValue('main input', patientEmail)
+    await until(() => evaluate("document.querySelectorAll('main article').length === 1"), 'matching account')
+    await submit('Suspend')
+    await waitText('Suspended')
+    await submit('Activate')
+    await waitText('patient · Active')
+    await navigate('admin-activity', 'Activity and oversight')
+    await waitText('Application activity')
+    await waitText('account suspended')
+    await screen('v03-admin-audit')
+    await signOut()
+    await signIn(doctorEmail, doctorName, password)
+    await navigate('availability', 'Publish availability')
+    await fill({'input[name=starts]': future(48), 'input[name=ends]': future(48.5), 'select[name=mode]': 'phone'})
+    await submit('Add availability')
+    await waitText('Availability published.')
+    await signOut()
+    await signIn(patientEmail, patientName, password)
+    await navigate('discovery?view=registered', 'Registered EzCare doctors')
+    await fill({'input[name=location]': 'Pune', 'input[name=language]': 'Hindi', 'select[name=mode]': 'phone'})
+    await submit('Search doctors')
+    await waitText(doctorName)
+    const link = await evaluate(`Array.from(document.querySelectorAll('article')).find(row => row.querySelector('h2')?.textContent === ${JSON.stringify(doctorName)})?.querySelector('a.button')?.hash`)
+    assert(link)
+    await navigate(link.substring(1), 'Request a consultation')
+    await formValue('textarea[name=reason]', 'Fictional review of a recorded observation.')
+    await click('input[name=scopes][value=tracking]')
+    await click('input[name=scopes][value=reports]')
+    await submit('Send consultation request')
+    await waitText('Consultation request sent.')
+    await signOut()
+    await signIn(doctorEmail, doctorName, password)
+    await navigate('consultations', 'Consultation requests')
+    await waitText(patientName)
+    await submit('Accept')
+    await waitText('Close consultation')
+    await navigate('patients', 'Assigned patients')
+    await waitText(patientName)
+    await waitText('73.21 kg')
+    await navigate('clinical-drafts', 'Clinical draft review')
+    await submit('Draft a chart summary')
+    await waitText('A private chart summary draft is ready for review.')
+    await click('article details:has(textarea[name=body]) > summary')
+    await fill({'article select[name=kind]': 'followup', 'article textarea[name=body]': revise,
+      'article input[name=due]': future(72)})
+    await submit('Save new version')
+    await waitText('Version 2')
+    await formValue('select[name=state]', 'approved')
+    await submit('Confirm decision')
+    await waitText('Review decision recorded.')
+    await screen('v03-doctor-approved')
+    await signOut()
+    await signIn(patientEmail, patientName, password)
+    await navigate('appointments', 'Book an EzCare appointment')
+    await submit('Book appointment')
+    await waitText('Appointment booked in EzCare.')
+    await navigate('care-plans', 'Reviewed care plans and follow-ups')
+    await waitText(revise)
+    await submit('Acknowledge reviewed item')
+    await waitText('Acknowledgement recorded.')
+    await waitText('Clinician-reviewed follow-up')
+    await submit('Mark done')
+    await waitText('Outcome recorded.')
+    await cdp('Emulation.setDeviceMetricsOverride', mobile)
+    await screen('v03-patient-care-mobile')
+    await signOut()
+    console.log('V0.3 Edge workflow passed for guest, patient, doctor and admin. Local screenshots:', home)
+  } else {
   await waitText('Health information, with sources.')
   await screen('landing')
   await logMeasurement('71.15')
@@ -252,6 +428,7 @@ try {
     + (fixture ? ' Browser upload and OCR review passed.' : '')
     + (process.env.EZCARE_WORKSPACE_SMOKE === '1' ? ' Tracking, shared chart, draft review, acknowledgement and booking passed.' : ''))
   console.log('Local screenshots:', home)
+  }
 } finally {
   ws?.close()
   browser.kill()

@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import { PatientTimeline, Trends } from './Longitudinal'
+import { useLanguage } from '../services/Language'
 import { api, type Account, type RecordItem } from '../services/api'
 import { ConnectedCare } from './ConnectedCare'
 import { AccountSettings } from './AccountSettings'
@@ -56,11 +58,17 @@ function HealthProfile({ view, base, reload, family }: { view: HealthView; base:
           name: values.get('name'), relationship: view.profile.relationship, allergies: values.get('allergies'),
           year_of_birth: values.get('year') ? Number(values.get('year')) : null,
           preferred_doctor: view.owned && doctors.value ? values.get('doctor') || null : view.profile.preferred_doctor,
+          surgical_history: values.get('surgery'), family_history: values.get('family_history'),
+          emergency_contact: view.owned ? values.get('emergency_contact') : undefined,
         })))
       }}>
         <label>Display name<input name="name" defaultValue={view.profile.name} maxLength={100} required /></label>
         <label>Year of birth<input name="year" type="number" min="1900" max="2100" defaultValue={view.profile.year_of_birth ?? ''} /></label>
         <label>Reported allergies<textarea name="allergies" maxLength={1200} defaultValue={view.profile.allergies} /></label>
+        <label>Surgical history<textarea name="surgery" maxLength={1500} defaultValue={view.profile.surgical_history} /></label>
+        <label>Family medical history<textarea name="family_history" maxLength={1500} defaultValue={view.profile.family_history} /></label>
+        {view.owned && <label>Emergency contact, optional<textarea name="emergency_contact" maxLength={200}
+          defaultValue={view.profile.emergency_contact} /><small>Stored on this profile. EzCare does not contact them automatically.</small></label>}
         {view.owned && <label>Preferred EzCare doctor<select name="doctor" defaultValue={view.profile.preferred_doctor || ''}>
           <option value="">None selected</option>{doctors.value?.map(doctor => <option key={doctor.id} value={doctor.id}>{doctor.name} · {doctor.specialty}</option>)}
         </select></label>}
@@ -89,26 +97,37 @@ function HealthProfile({ view, base, reload, family }: { view: HealthView; base:
 }
 
 function Tracking({ view, base, reload, intake }: { view: HealthView; base: string; reload: () => void; intake: boolean }) {
+  const {t} = useLanguage()
   const state = useAction(reload)
   const [result, setResult] = useState<{ urgent: boolean; message: string }>()
-  const [support, setSupport] = useState<{ urgent: boolean; message?: string; questions: string[]; origin: string }>()
+  const [support, setSupport] = useState<{ urgent: boolean; message?: string; questions: string[]; origin: string;
+    prompts?:{id:string;label:string}[]; summary?:{description:string;duration:string;severity:number;answers:Record<string,string>} }>()
+  const [intakeId,setIntakeId] = useState('')
+  const [editing,setEditing] = useState('')
+  const selected = view.chart.tracking?.find(item=>item.id===editing)
+  const consultations = useLoad<{id:string;profile:string;state:string;doctor_name:string;scopes:string[]}[]>(intake ? '/care' : undefined)
+  const eligible = consultations.value?.filter(item=>item.profile===view.profile.id && item.state==='accepted' && item.scopes.includes('intake'))
   const assistance = useAction(() => {})
   const canEdit = view.owned || view.permission === 'manage'
   return <div className="workspace-grid">
     {canEdit && <section className="card stack">
-      <h2>{intake ? 'Add a symptom intake' : 'Log a measurement'}</h2>
+      <h2>{intake ? 'Add a symptom intake' : t(editing ? 'Correct a measurement' : 'Log a measurement')}</h2>
       <ActionStatus state={state} />
       {result && <p className={result.urgent ? 'error' : 'notice'} role={result.urgent ? 'alert' : 'status'}>{result.message}{result.urgent && ' '} {result.urgent && <a href="tel:112">Call 112</a>}</p>}
-      <form className="form" onSubmit={event => {
+      <form className="form" key={editing} onSubmit={event => {
         event.preventDefault()
         const form = event.currentTarget
         const data = new FormData(form)
         if (intake) {
-          void state.act(async () => setResult(await api(base + '/intake', jsonRequest('POST', {
-            description: data.get('description'), duration: data.get('duration'), severity: Number(data.get('severity')), red_flag: data.has('urgent'),
-          }))), 'Symptom intake saved.')
+          void state.act(async () => {
+            const entry = await api<{id:string;urgent:boolean;message:string}>(base + '/intake', jsonRequest('POST', {
+              description: data.get('description'), duration: data.get('duration'), severity: Number(data.get('severity')), red_flag: data.has('urgent'),
+            }))
+            setResult(entry); setIntakeId(entry.id); setSupport(undefined)
+          }, 'Symptom intake saved.')
         } else {
-          void state.act(() => api(base + '/tracking', jsonRequest('POST', measurementData(data))), 'Measurement saved.')
+          void state.act(() => api(base + '/tracking' + (editing ? '/'+editing : ''),
+            jsonRequest(editing ? 'PUT' : 'POST', measurementData(data))), 'Measurement saved.').then(ok=>{if(ok)setEditing('')})
         }
       }}>
         {intake ? <>
@@ -116,22 +135,52 @@ function Tracking({ view, base, reload, intake }: { view: HealthView; base: stri
           <label>Duration<input name="duration" required maxLength={100} /></label>
           <label>Severity (0 to 10)<input name="severity" type="number" min="0" max="10" required /></label>
           <label className="check"><input name="urgent" type="checkbox" /> Emergency signs are present, such as difficulty breathing or severe bleeding</label>
-        </> : <MeasurementFields />}
-        <button className="button" disabled={state.busy}>Save {intake ? 'intake' : 'measurement'}</button>
+        </> : <MeasurementFields initial={selected} />}
+        <button className="button" disabled={state.busy}>{intake ? 'Save intake' : t('Save measurement')}</button>
+        {editing && <button type="button" className="button secondary" onClick={()=>setEditing('')}>Cancel edit</button>}
       </form>
     </section>}
-    <section className="card"><ChartView chart={intake ? { intake: view.chart.intake } : { tracking: view.chart.tracking }} />
+    <section className="card stack"><ChartView chart={intake ? { intake: view.chart.intake } : { tracking: view.chart.tracking }} />
+      {!intake && <><Trends entries={view.chart.tracking || []} />
+        {canEdit && Boolean(view.chart.tracking?.length) && <details><summary>Correct or remove a measurement</summary>
+          {view.chart.tracking?.map(entry=><article key={entry.id} className="care-row"><p>{entry.kind}: {entry.value} {entry.unit}</p>
+            <button className="button secondary compact" onClick={()=>setEditing(entry.id)}>Edit measurement</button>{' '}
+            <button className="button danger compact" onClick={()=>{
+              if(window.confirm('Delete this measurement?'))void state.act(()=>api(base+'/tracking/'+entry.id,{method:'DELETE'}),'Measurement deleted.')
+            }}>Delete measurement</button></article>)}</details>}</>}
       {intake && view.chart.intake?.length ? <div className="stack">
         <button className="button secondary" disabled={assistance.busy} onClick={() => {
           const latest = view.chart.intake?.[0]
-          if (latest) void assistance.act(async () => setSupport(await api(base + '/intake/' + latest.id + '/support', { method: 'POST' })),
+          if (latest) void assistance.act(async () => {
+            const selectedId = intakeId || latest.id
+            setIntakeId(selectedId)
+            setSupport(await api(base + '/intake/' + selectedId + '/support', { method:'POST' }))
+          },
             'Intake preparation ready.')
         }}>Prepare the latest intake for review</button>
         <ActionStatus state={assistance} />
         {support?.urgent && <p className="error" role="alert">{support.message} <a href="tel:112">Call 112</a></p>}
         {support && !support.urgent && <section><h3>Questions to prepare for your visit</h3>
-          <ul>{support.questions.map(question => <li key={question}>{question}</li>)}</ul>
-          <small>{support.origin === 'local_ai_selection' ? 'Selected by the local AI from a fixed question list' : 'Standard preparation questions'}</small>
+          {support.summary && <p>{support.summary.description} · {support.summary.duration} · {support.summary.severity}/10</p>}
+          {support.prompts?.map(prompt=><form className="form care-row" key={prompt.id} onSubmit={event=>{
+            event.preventDefault()
+            const answer=new FormData(event.currentTarget)
+            void assistance.act(async()=>{
+              const response=await api<{urgent:boolean;message:string}>(base+'/intake/'+intakeId+'/answers/'+prompt.id,
+                jsonRequest('PUT',{answer:answer.get('answer'),red_flag:answer.has('urgent')}))
+              setResult(response)
+              if(response.urgent) setSupport({urgent:true,message:response.message,origin:'emergency_rule',questions:[]})
+              else setSupport(await api(base+'/intake/'+intakeId+'/support',{method:'POST'}))
+            },'Answer recorded.')
+          }}><label>{prompt.label}<textarea name="answer" required maxLength={600} /></label>
+            <label className="check"><input type="checkbox" name="urgent" /> Emergency signs are present</label>
+            <button className="button secondary" disabled={assistance.busy || !canEdit}>Save intake answer</button></form>)}
+          {!!eligible?.length && view.owned && <form className="form" onSubmit={event=>{
+            event.preventDefault();const care=new FormData(event.currentTarget).get('care')
+            if(window.confirm('Share this intake with the selected consultation?')) void assistance.act(
+              ()=>api(base+'/intake/'+intakeId+'/handoff',jsonRequest('POST',{...confirmation,care})),'Intake sent for review.')
+          }}><label>Consultation for intake review<select name="care">{eligible.map(row=><option key={row.id} value={row.id}>{row.doctor_name}</option>)}</select></label>
+            <button className="button" disabled={assistance.busy}>Send intake for review</button></form>}
         </section>}
       </div> : null}
     </section>
@@ -149,34 +198,53 @@ function Notifications() {
 }
 
 function ProfessionalForm({ profile, reload }: { profile: Professional; reload: () => void }) {
-  const state = useAction(reload)
+  const submission = useLoad<{documents:{id:string;label:string;revision:number}[];reviews:{revision:number;decision:string;reference:string}[]}>('/workspace/professional/submission')
+  const state = useAction(() => { reload(); submission.refresh() })
   const fields: [keyof Professional, string][] = [
     ['qualification', 'Qualifications'], ['specialty', 'Specialty'], ['registration', 'Medical registration number'],
     ['authority', 'Issuing authority'], ['affiliation', 'Hospital or clinic affiliation'], ['preferences', 'Consultation preferences'],
+    ['location','City or locality'],['languages','Languages, separated by commas'],
   ]
   return <section className="card stack"><h2>{profile.name}</h2>
     <p role="status">{profile.status === 'demo' ? 'Sample practitioner · credentials are unverified' :
-      profile.status === 'verified' ? 'Credentials reviewed for this workspace' : profile.status === 'rejected' ? 'Changes requested' : 'Credentials pending review'}</p>
+      profile.status === 'verified' ? 'Professional profile reviewed locally' : ['clarification','rejected'].includes(profile.status) ? 'Changes requested' : 'Credentials pending review'}</p>
     {profile.status !== 'demo' && <small>Profile version {profile.revision}</small>}
     {profile.review_note && <p>{profile.review_note}</p>}
     <ActionStatus state={state} />
     <form className="form" onSubmit={event => {
       event.preventDefault()
-      const data = Object.fromEntries(new FormData(event.currentTarget))
-      void state.act(() => api('/workspace/professional', jsonRequest('PUT', data)), 'Professional profile saved.')
-    }}>{fields.map(([name, label]) => <label key={name}>{label}<input name={name} required={name !== 'preferences'}
+      const data = new FormData(event.currentTarget)
+      void state.act(() => api('/workspace/professional', jsonRequest('PUT', {...Object.fromEntries(data),
+        experience:data.get('experience') ? Number(data.get('experience')) : null,
+        fee:data.get('fee') ? Number(data.get('fee')) : null,listed:data.has('listed')})), 'Professional profile saved.')
+    }}>{fields.map(([name, label]) => <label key={name}>{label}<input name={name} required={!['preferences','location','languages'].includes(name)}
       maxLength={name === 'preferences' ? 300 : 100} defaultValue={String(profile[name] || '')} /></label>)}
+      <label>Professional biography<textarea name="bio" maxLength={1000} defaultValue={profile.bio} /></label>
+      <label>Years of experience<input name="experience" type="number" min="0" max="80" defaultValue={profile.experience ?? ''} /></label>
+      <label>Consultation fee in INR<input name="fee" type="number" min="0" max="100000" defaultValue={profile.fee ?? ''} /></label>
+      <label className="check"><input name="listed" type="checkbox" defaultChecked={Boolean(profile.listed)} /> List my approved profile in the EzCare doctor directory</label>
       <button className="button" disabled={state.busy}>Save professional profile</button></form>
+    {profile.status === 'pending' && profile.registration && <form className="form" onSubmit={event=>{
+      event.preventDefault();const form=event.currentTarget
+      void state.act(()=>api('/workspace/professional/'+profile.revision+'/documents', {method:'POST',body:new FormData(form)}),
+        'Credential file attached.').then(ok=>{if(ok)form.reset()})
+    }}><label>Credential evidence for this revision<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
+      <button className="button secondary" disabled={state.busy}>Attach evidence</button></form>}
+    <LoadError message={submission.error} />
+    {submission.value?.documents.map(doc=><a key={doc.id} href={'/api/workspace/professional/documents/'+doc.id}>{doc.label} · revision {doc.revision}</a>)}
+    {!!submission.value?.reviews.length && <details><summary>Credential review history</summary>
+      {submission.value.reviews.map(item=><p key={item.revision}>Revision {item.revision} · {item.decision==='verified' ? 'Locally reviewed' : item.decision}: {item.reference}</p>)}</details>}
   </section>
 }
 
-export function Workspace({ route, account, refreshAccount, selection }: {
-  route: string; account: Account; refreshAccount: () => Promise<void>; selection?: string
+export function Workspace({ route, account, refreshAccount, selection, targetDoctor, targetProfile }: {
+  route: string; account: Account; refreshAccount: () => Promise<void>; selection?: string; targetDoctor?:string; targetProfile?:string
 }) {
+  const {t} = useLanguage()
   const source = useLoad<Overview>('/workspace')
   const [selected, setSelected] = useState('')
   const family = route === 'family'
-  const showProfile = ['family', 'health-profile', 'medications', 'tracking', 'symptoms'].includes(route)
+  const showProfile = ['family', 'health-profile', 'medications', 'tracking', 'symptoms','timeline'].includes(route)
   const profiles = (source.value?.profiles || []).filter(profile => !family || profile.relationship !== 'self')
   const active = selected || profiles[0]?.id
   const base = active ? '/workspace/profiles/' + active : ''
@@ -205,7 +273,7 @@ export function Workspace({ route, account, refreshAccount, selection }: {
         {profiles.map(profile => <option value={profile.id} key={profile.id}>{profile.name} · {profile.relationship}{profile.owned ? '' : ' · shared'}</option>)}
       </select></label> : family ? <p className="card muted">No family profiles. Add a family member to manage their information separately.</p> : null}
       {showProfile && !source.value?.consent && !details.value && <p><a href="#settings">Open record consent settings</a></p>}
-      {details.value && (route === 'health-profile' || family
+      {details.value && (route === 'timeline' ? <PatientTimeline key={active} base={base} owned={details.value.owned} /> : route === 'health-profile' || family
         ? <HealthProfile key={active} view={details.value} base={base} reload={details.refresh} family={family} />
         : route === 'medications'
           ? <RecordEditor key={active} base={base} kind="medication" canEdit={details.value.owned || details.value.permission === 'manage'}
@@ -224,10 +292,11 @@ export function Workspace({ route, account, refreshAccount, selection }: {
       </details>}
     </div>
   } else if (source.value) {
-    page = <ConnectedCare route={route} account={account} overview={source.value} refresh={source.refresh} selection={selection} />
+    page = <ConnectedCare route={route} account={account} overview={source.value} refresh={source.refresh} selection={selection}
+      targetDoctor={targetDoctor} targetProfile={targetProfile} />
   }
   return <section>
-    <header className="page-heading"><h1>{label}</h1></header>
+    <header className="page-heading"><h1>{t(label)}</h1></header>
     <LoadError message={source.error} />
     {!source.error && !source.value ? <p role="status">Loading workspace…</p> : page}
   </section>
