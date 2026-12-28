@@ -41,13 +41,20 @@ def seed():
                    (patient, "records", "self"))
         db.execute("INSERT OR IGNORE INTO consents(patient,scope,grantee,granted) VALUES(?,?,?,1)",
                    (patient, "doctor", doctor))
+        db.execute("INSERT OR IGNORE INTO health_profiles(id,owner,name,relationship) VALUES(?,?,?,'self')",
+                   (patient, patient, "Aarav Demo"))
+        db.execute("INSERT OR IGNORE INTO professional_profiles(doctor,status,specialty) VALUES(?,'demo','General medicine')",
+                   (doctor,))
+        db.execute("""INSERT OR IGNORE INTO care_requests(id,profile,doctor,reason,state,scopes)
+                      VALUES(?,?,?,'Fictional demonstration','accepted','["history","medication","reports","tracking","intake"]')""",
+                   (f"demo-link:{patient}:{doctor}", patient, doctor))
         for kind, title, note in (
             ("history", "Fictional medical history", "Sample annual health review."),
             ("medication", "Fictional medication record", "Sample entry for interface demonstration."),
             ("appointment", "Sample appointment", "Simulated · no appointment was booked."),
             ("followup", "Sample follow-up", "Simulated reminder to review the sample report."),
         ):
-            db.execute("INSERT OR IGNORE INTO records VALUES(?,?,?,?)",
+            db.execute("INSERT OR IGNORE INTO records(id,patient,kind,payload) VALUES(?,?,?,?)",
                        (f"demo:{patient}:{kind}", patient, kind, json.dumps({"title": title, "note": note})))
         temp = CREDENTIALS.with_suffix(".tmp")
         temp.write_text(json.dumps(details, indent=2), encoding="utf-8")

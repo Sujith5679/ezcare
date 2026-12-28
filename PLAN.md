@@ -1,5 +1,16 @@
 # EzCare Simple plan
 
+## Independent workspace integration
+
+1. Capture the existing OCR and retrieval baseline and migrate only activated, rights-reviewed assets into the private local bundle.
+2. Extend the existing database and account routes with isolated guest reports, patient and family profiles, and revision-bound professional credential review.
+3. Exercise connected consultations, revocable categorical sharing, appointment transactions, reviewed drafts, reminders and patient acknowledgement with fictional data.
+4. Compare the portable cached retrieval and optional PaddleOCR pathways against the baseline. Confirm through browser, provider and restart checks.
+
+The release boundary is an independent local PoC. Current verification and remaining acceptance work are in [Status](STATUS.md) and [Roadmap](ROADMAP.md).
+
+## Original Simple scope
+
 Build an independent local FastAPI, SQLite and React application. Retain activated educational evidence and public directory sources via read-only paths. Keep OCR inference local, keep patient records out of Groq payloads, and use a single LangGraph loop for general conversation with native model tools.
 
 Acceptance checks cover one-command startup and shutdown, both demo roles, registration, record consent, account isolation, actual Tesseract and PDF extraction, live public discovery with cached fallback, provider errors, native Groq tools, current citations, and context after reload or restart. The reference scope is fictional data, education and read-only public information. The deferred work is PaddleOCR, broader medication identity coverage, source ingestion beyond individually reviewed batches, automated credential verification, and clinically validated treatment workflows.

@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from contextlib import contextmanager
+from pathlib import Path
 from uuid import uuid4
 
 from . import config
@@ -66,10 +67,31 @@ def initialize():
     with connect() as db:
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
+        db.executescript((Path(__file__).parent / "services/workspace_schema.sql").read_text(encoding="utf-8"))
+        db.execute("BEGIN IMMEDIATE")
+        if not any(row["name"] == "profile" for row in db.execute("PRAGMA table_info(reports)")):
+            db.execute("ALTER TABLE reports ADD COLUMN profile TEXT REFERENCES health_profiles(id)")
+        if not any(row["name"] == "profile" for row in db.execute("PRAGMA table_info(records)")):
+            db.execute("ALTER TABLE records ADD COLUMN profile TEXT REFERENCES health_profiles(id)")
+        if not any(row["name"] == "doctor_visible" for row in db.execute("PRAGMA table_info(clinical_drafts)")):
+            db.execute("ALTER TABLE clinical_drafts ADD COLUMN doctor_visible INTEGER NOT NULL DEFAULT 1")
+        db.execute("CREATE INDEX IF NOT EXISTS reports_by_profile ON reports(profile, patient, saved)")
         db.execute("DELETE FROM conversations WHERE owner LIKE 'guest:%' AND owner NOT IN "
                    "(SELECT 'guest:' || id FROM sessions WHERE expires > unixepoch())")
         db.execute("DELETE FROM sessions WHERE expires <= unixepoch()")
         db.execute("DELETE FROM reports WHERE saved=0 AND created <= unixepoch()-86400")
+        db.execute("DELETE FROM guest_reports WHERE expires<=unixepoch()")
+        db.execute("""INSERT OR IGNORE INTO health_profiles(id,owner,name,relationship)
+                       SELECT id,id,name,'self' FROM users WHERE role='patient'""")
+        db.execute("""INSERT OR IGNORE INTO professional_profiles(doctor,status)
+                       SELECT id,CASE WHEN demo=1 THEN 'demo' ELSE 'pending' END FROM users WHERE role='doctor'""")
+        # Preserve grandfathered fictional relationships. Real grants use the consent UI.
+        db.execute("""INSERT OR IGNORE INTO care_requests(id,profile,doctor,reason,state,scopes)
+            SELECT 'demo-link:' || c.patient || ':' || c.grantee,c.patient,c.grantee,'Fictional demonstration', 'accepted',
+                   '["history","medication","reports","tracking","intake"]'
+            FROM consents c JOIN users p ON p.id=c.patient AND p.demo=1
+             JOIN users d ON d.id=c.grantee AND d.demo=1
+            WHERE c.scope='doctor' AND c.granted=1""")
 
 
 def identifier():
@@ -78,7 +100,8 @@ def identifier():
 
 def record_summary(db, patient, kinds=None):
     records = {kind: [] for kind in (kinds or ("history", "medication", "followup", "appointment"))}
-    for row in db.execute("SELECT kind,payload FROM records WHERE patient=? ORDER BY id", (patient,)):
+    for row in db.execute("SELECT kind,payload FROM records WHERE patient=? AND coalesce(profile,patient)=? ORDER BY id",
+                          (patient, patient)):
         if row["kind"] in records:
             records[row["kind"]].append(json.loads(row["payload"]))
     return records

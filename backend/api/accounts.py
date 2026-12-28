@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..auth.demo import DOCTOR, PATIENT
 from ..auth.session import COOKIE, DUMMY, EMAIL, get_actor, new_session, password_hash, remove, require, verify_password
 from ..database import connect, consent, identifier, record_summary
+from ..services.workspace import summary
+import json
 
 router = APIRouter()
 attempts = defaultdict(list)
@@ -84,6 +86,11 @@ def register(payload: Signup, request: Request, response: Response):
         with connect() as db:
             db.execute("INSERT INTO users(id,email,password,role,name) VALUES(?,?,?,?,?)",
                        (user, email, hashed, payload.role, payload.name.strip()))
+            if payload.role == "patient":
+                db.execute("INSERT INTO health_profiles(id,owner,name,relationship) VALUES(?,?,?,'self')",
+                           (user, user, payload.name.strip()))
+            else:
+                db.execute("INSERT INTO professional_profiles(doctor) VALUES(?)", (user,))
     except sqlite3.IntegrityError:
         raise HTTPException(409, "That account could not be registered.") from None
     new_session(request, response, user)
@@ -114,6 +121,9 @@ def profile(payload: Profile, request: Request):
     actor = require(request)
     with connect() as db:
         db.execute("UPDATE users SET name=? WHERE id=?", (payload.name.strip(), actor.id))
+        if actor.role == "patient":
+            db.execute("UPDATE health_profiles SET name=? WHERE id=? AND owner=?",
+                       (payload.name.strip(), actor.id, actor.id))
 
 
 @router.get("/dashboard")
@@ -123,16 +133,20 @@ def dashboard(request: Request):
         if actor.role == "patient":
             allowed = consent(db, actor.id, "records")
             reports = db.execute(
-                "SELECT id,label FROM reports WHERE patient=? AND saved=1 ORDER BY created DESC,id", (actor.id,)
+                "SELECT id,label FROM reports WHERE coalesce(profile,patient)=? AND saved=1 ORDER BY created DESC,id", (actor.id,)
             ).fetchall() if allowed else []
             return {"consent": allowed, "records": record_summary(db, actor.id) if allowed else {},
                     "report_count": len(reports), "reports": [dict(row) for row in reports[:3]]}
         patients = db.execute("""
-            SELECT u.id,u.name,u.demo FROM users u JOIN consents c ON c.patient=u.id
-            JOIN consents p ON p.patient=u.id AND p.scope='records' AND p.grantee='self' AND p.granted=1
-            WHERE c.scope='doctor' AND c.grantee=? AND c.granted=1 AND u.role='patient' ORDER BY u.name
+            SELECT p.*,u.demo,c.scopes,c.id AS care FROM care_requests c
+            JOIN health_profiles p ON p.id=c.profile JOIN users u ON u.id=p.owner
+            JOIN professional_profiles d ON d.doctor=c.doctor
+            JOIN consents g ON g.patient=p.owner AND g.scope='records' AND g.grantee='self' AND g.granted=1
+            WHERE c.doctor=? AND c.state='accepted' AND d.status IN ('verified','demo') ORDER BY p.name
         """, (actor.id,))
-        return {"patients": [{**dict(row), "records": record_summary(db, row["id"])} for row in patients]}
+        return {"patients": [{"id": row["id"], "name": row["name"], "demo": row["demo"], "care": row["care"],
+                              "records": summary(db, row, set(json.loads(row["scopes"])) & {"history", "medication"})}
+                             for row in patients]}
 
 
 @router.put("/consent/records", status_code=204)
@@ -146,3 +160,11 @@ def records_consent(payload: Consent, request: Request):
         )
         if not payload.granted:
             db.execute("DELETE FROM reports WHERE patient=? AND saved=0", (actor.id,))
+            db.execute("UPDATE consents SET granted=0 WHERE patient=? AND scope='doctor'", (actor.id,))
+            db.execute("""UPDATE booked_visits SET status='cancelled',updated=unixepoch() WHERE status='booked'
+                AND care IN (SELECT c.id FROM care_requests c JOIN health_profiles p ON p.id=c.profile WHERE p.owner=?)
+                AND slot IN (SELECT id FROM consultation_slots WHERE starts>unixepoch())""", (actor.id,))
+            db.execute("""UPDATE care_requests SET state='revoked',scopes='[]' WHERE state IN ('pending','accepted')
+                        AND profile IN (SELECT id FROM health_profiles WHERE owner=?)""", (actor.id,))
+            db.execute("""UPDATE caregiver_grants SET active=0,updated=unixepoch()
+                        WHERE profile IN (SELECT id FROM health_profiles WHERE owner=?)""", (actor.id,))

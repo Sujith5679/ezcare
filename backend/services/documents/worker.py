@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -10,15 +11,57 @@ from pathlib import Path
 from pypdf import PdfReader
 
 
-def native(path, kind):
+def structured_rows(page):
+    from .analysis import NUMBER, fields
+    from .contracts import Extraction
+
+    parsed = Extraction.model_validate({"sha256": "", "pages": [page]})
+    return sum(bool(row.value and row.unit and re.fullmatch(NUMBER, row.value.text))
+               for row in fields(parsed)[0])
+
+
+def looks_tabular(page):
+    text = " ".join(line["text"] for line in page["lines"])
+    return bool(re.search(r"\b(?:test|analyte|parameter)\b", text, re.I)
+                and re.search(r"\b(?:result|value)\b", text, re.I)
+                and re.search(r"\b(?:unit|reference)\b", text, re.I))
+
+
+def native(path, kind, numbers=None):
     # Select the replaceable open-source adapter when installed. An unavailable
     # dependency falls back to Windows; invalid/failed OCR remains an explicit error.
     from .ocr import executable, image_pages
 
     engine = os.environ.get("EZCARE_OCR_ENGINE", "auto")
+    if engine == "paddle":
+        from .paddle_ocr import PaddleOCR
+
+        return image_pages(path, kind, PaddleOCR(), numbers)
     if engine != "windows" and executable() is not None:
         try:
-            return image_pages(path, kind)
+            pages = image_pages(path, kind, numbers=numbers)
+            if engine == "auto":
+                uncertain = next((page for page in pages if len(page["lines"]) < 2
+                                  or (page.get("confidence") is not None and page["confidence"] < .78)
+                                  or (looks_tabular(page) and not structured_rows(page))), None)
+                if uncertain:
+                    try:
+                        from .paddle_ocr import PaddleOCR
+
+                        alternate = image_pages(path, kind, PaddleOCR(), {uncertain["number"]})[0]
+                        original_text = [line["text"] for line in uncertain["lines"]]
+                        alternative_text = [line["text"] for line in alternate["lines"]]
+                        if (not original_text and alternative_text) or (not structured_rows(uncertain)
+                                and structured_rows(alternate) >= 2 and (alternate.get("confidence") or 0) >= .86):
+                            replacement = {**alternate, "alternate_lines": tuple(original_text[:24]),
+                                           "review_notes": ("PaddleOCR supplied additional text. Verify every value against the original.",)}
+                            pages = [replacement if page is uncertain else page for page in pages]
+                        elif original_text and alternative_text and original_text != alternative_text:
+                            uncertain["review_notes"] = ("OCR engines produced different text. Check both against the original.",)
+                            uncertain["alternate_lines"] = tuple(alternative_text[:24])
+                    except (ValueError, IndexError, OSError, subprocess.TimeoutExpired, ImportError, RuntimeError):
+                        uncertain["review_notes"] = ("Review this low-confidence page against the original.",)
+            return pages
         except ImportError:
             # Missing optional local decoding/rendering dependencies may use the
             # installed Windows adapter. Invalid documents and timeouts fail closed.
@@ -67,7 +110,7 @@ def extract(path, mime):
         if not raw.startswith(b"%PDF-"):
             raise ValueError("Invalid PDF")
         reader = PdfReader(path, strict=True)
-        if reader.is_encrypted or not 1 <= len(reader.pages) <= 3:
+        if reader.is_encrypted or not 1 <= len(reader.pages) <= 6:
             raise ValueError("Encrypted PDF or page limit")
         root = reader.trailer["/Root"]
         if any(name in root for name in ("/OpenAction", "/AA", "/AcroForm", "/Names")):
@@ -84,10 +127,10 @@ def extract(path, mime):
                     "lines": [{"text": line} for line in text.splitlines()],
                 }
             )
-            if not text.strip():
+            if not text.strip() or (len("".join(text.split())) < 35 and page.images):
                 needs_ocr.append(number)
         if needs_ocr:
-            scanned = {p["number"]: p for p in native(path, "pdf")}
+            scanned = {p["number"]: p for p in native(path, "pdf", set(needs_ocr))}
             pages = [scanned[p["number"]] if p["number"] in needs_ocr else p for p in pages]
     elif mime in {"image/png", "image/jpeg"}:
         if not (
@@ -113,8 +156,8 @@ def main():
     if os.name == "posix":
         import resource
 
-        resource.setrlimit(resource.RLIMIT_AS, (1024**3, 1024**3))
-        resource.setrlimit(resource.RLIMIT_CPU, (25, 25))
+        resource.setrlimit(resource.RLIMIT_AS, (2 * 1024**3, 2 * 1024**3))
+        resource.setrlimit(resource.RLIMIT_CPU, (40, 40))
         resource.setrlimit(resource.RLIMIT_FSIZE, (16 * 1024**2, 16 * 1024**2))
     # Parent attaches the process-tree memory/kill boundary before permitting parsing.
     if sys.stdin.buffer.readline(16) != b"run\n":

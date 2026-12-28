@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import config
-from .api import accounts, chat, reports
+from .api import accounts, care, chat, reports, workspace
 from .auth.demo import seed
 from .providers.chat import NATIVE_TOOLS, configured
 from .services.discovery.contracts import PLACES, SPECIALTIES, Preferences
@@ -64,5 +64,5 @@ async def discover(preferences: Preferences):
     return await search(preferences)
 
 
-for router in (accounts.router, reports.router, chat.router):
+for router in (accounts.router, reports.router, chat.router, workspace.router, care.router):
     app.include_router(router, prefix="/api")

@@ -1,41 +1,43 @@
-# EzCare Simple migration notes
+﻿# EzCare Simple migration notes
 
-The isolated build was based on Core `97db1fe`, Gateway `2b909dd` plus the existing local Ollama adapter, and inspection of Model’s dataset and serving boundaries. Model’s workspace had no committed HEAD, and its serving scaffold supplies no runnable endpoint. The existing project trees were treated as read-only sources.
+## Independent installation
 
-## Selectively retained source
+Simple is its own checkout at `https://github.com/Sujith5679/ezcare`. This iteration leaves the original Core, Gateway and Model working trees in place. The reference source revisions for the original Simple extraction were Core `97db1fe` and Gateway `2b909dd`. The inspected Model scaffold contains dataset and evaluation tooling and has no runnable serving endpoint.
 
-| Original source | Simple location and change |
+The default asset root is `data/assets`, separate from SQLite and temporary uploads. Setup can produce a private portable bundle from approved source snapshots or import an existing verified bundle. The runtime requires neither the original repositories nor their virtual environments. Optional CPU PaddleOCR has its own local, reproducible installation at `data/paddle-runtime`.
+
+The migration hashes the activated index and checks each candidate against its original normalized file, license, and exact text range. Simple preserves an exact, read-only citation proof bound to the original index packet fingerprint. The migration retains accepted snippets and source metadata rather than copying the full underlying corpora. Item-level licenses, local display conditions, and the original source hash remain relevant. Asset transfer is for authorized owners and destinations. Independent public redistribution approval is a separate decision.
+
+## Components
+
+| Capability | Source and local implementation |
 | --- | --- |
-| Core `documents/ocr.py`, `windows_extract.ps1`, `worker.py`, `pipeline.py`, `contracts.py`, `analysis.py` | `backend/services/documents/`. Kept local OCR, PDF extraction, field parsing and contracts. Adapted worker launch paths and removed unused clinical dependencies. |
-| Core `knowledge/selection/execution_resources.py` | Only the Windows OCR worker containment and filtered environment in `backend/services/documents/resources.py`. |
-| Core `discovery/{local_map,contracts,ranking,official_html}.py` and OSM parsing in `discovery/adapters.py` | `backend/services/discovery/`, with a new bounded live client and read-only snapshot path. |
-| Core `knowledge/retrieval/ranking.py`, archive and pharmacology reader paths, integrated terminology search | Retained rank fusion and reranking in `backend/rag/ranking.py`. Adapted the index, passage and terminology readers for local Simple configuration. |
-| Core `orchestration/policy.py`, `knowledge/agentic/planning.py`, LangGraph answer workflow | Reused the finite-graph and emergency-pattern approach in the Simple assistant. |
-| Core `frontend/src/features/workspace/WorkspaceIcon.tsx` and `frontend/src/sandbox-hero.jpg` | `frontend/src/components/Icon.tsx` and `frontend/src/styles/hero.jpg`. Retained the local Core landing photo and icon set. The interface and API integrations were rebuilt. |
-| Gateway Groq model/endpoint, Ollama local endpoint, timeouts and failure handling | New native function-call adapter in `backend/providers/chat.py`. Gateway’s existing JSON-only adapter treats tool calls as invalid output, so the native tool wire format needed a new adapter. |
+| Application shell and chat | Continued Simple's FastAPI, React, SQLite, authenticated accounts, sessions, native Groq and Ollama adapters and single LangGraph loop. Added patient and doctor pages using the existing interface components. |
+| Connected care | Used Core's deterministic role, consent, scheduling and exact-revision approval patterns. Added Simple SQLite records for consultations, availability, sessions, cases, family scopes, clinical drafts, notifications and reminders. Core's PostgreSQL and Supabase mechanisms do not run in Simple. |
+| Evidence | Retained Simple's validated education and pharmacology indexes, then adopted the working E4/E5 patterns for filtered retrieval, bounded corrective forms, rank fusion, static generation caching and reranking. Core's private benchmark indexes were not promoted. Original E4/E5 measured results and rights notes are preserved under the installed bundle's `provenance` directory. |
+| OCR | Continued Simple's pypdf, PDFium, Tesseract, Windows fallback and exact field parsing. Adapted Core's optional PaddleOCR worker and English local PP-OCRv5 weights, added page bounds, fallback and provenance, and preserved the comparison from Core. |
+| Discovery | Copied the India OpenStreetMap SQLite directory and reviewed institutional snapshots. Kept the existing read-only public map client. |
+| Medical terminology | Copied the exact permitted LOINC 2.83 and RxNorm name projection and its receipt. That subset supports lookup and is not used for dosing decisions. |
 
-The SQLite schema, password and session handling, API routes, LangGraph tool dispatch, React flows, launcher and focused integration tests are Simple code. Supabase, PostgreSQL, pgvector, Docker, JWT management, MFA/TOTP, the previous research execution framework, test fixtures, old environments, build outputs, secrets and private data were not migrated. The original repositories’ licensing terms still cover their source. A combined redistribution licence for this local rebuild has not been established.
+## Installed assets
 
-## Read-only datasets and runtime paths
+Paths below are relative to `data/assets`. The bundle is ignored by Git.
 
-Paths below are relative to `KNOWLEDGE_DATA_PATH`. The startup script performs no ingestion or model downloads.
-
-| Path | Use and scope |
+| Path or component | Contents |
 | --- | --- |
-| `local-data/pretraining-education/reference-active.json` → `<generation>/education.sqlite3` | Activated acquired archive with 2,550 vectors across 2,235 documents in the source activation receipt. Local educational display under item-specific provenance and terms. |
-| `local-data/product-integration-001/active.json` → `indexes/<generation>/vectors.sqlite3` | Activated pharmacology index with 924 vectors from the permitted BCcampus/Open RN book projection. Local educational display. |
-| `data/datasets/` and retained normalized records under `data/corpus/` | Exact indexed text verification. Only individually bound normalized records are read. |
-| `data/models/embeddings/bge_small/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` | MIT-licensed BGE-small-en-v1.5 weights and tokenizer, used for query embeddings. |
-| `data/models/embeddings/minilm_reranker/233902d25c440f23af6f7d6e94d2946bac0bee0a` | Apache-2.0 MiniLM-L6-v2 cross-encoder, used on a bounded prefix. |
-| `local-data/integrated-execution-001/terminology.{json,sqlite3}` | LOINC 2.83 and small RxNorm subset. Exact candidate lookup only. |
-| `local-data/pretraining-runtime/geofabrik-india/directory.json` → `<snapshot>.sqlite3` | India map snapshot with 81,293 ODbL healthcare features. The raw map archive remains external to Simple. |
-| `local-data/integrated-execution-001/regional-directory.json` | Reviewed institutional listings for Bengaluru, Chennai and Vellore. |
-| `local-data/workspace-redesign/delhi-directory.json` | Reviewed Delhi government hospital snapshot for offline use and live fallback. |
-| `local-data/ocr/tesseract/tesseract.exe`, plus its installed language files | Tesseract runtime for scanned and printed documents. The compatible Microsoft DLLs for the embedding runtime are read from `local-data/b1-native-runtime` when their hashes match. |
-| `local-data/pretraining-runtime/ollama/models` | Optional existing model store under the local Ollama installation. MedGemma weights are private and remain subject to their model terms. |
+| `bundle.json` | File sizes, SHA-256 fingerprints, source activation paths and the optional MedGemma capability. |
+| `proofs.sqlite3` | Filtered exact citation proofs bound to activated index generations and packet hashes. |
+| `local-data/pretraining-education/` | Activated educational archive and receipt. Core counted 2,550 vectors across 2,235 documents before Simple's stricter excerpt validation. |
+| `local-data/product-integration-001/` | Activated pharmacology vectors for the permitted BCcampus/Open RN projection. |
+| `local-data/integrated-execution-001/` | Pinned LOINC and RxNorm terminology and regional institutional receipts. |
+| `local-data/workspace-redesign/delhi-directory.json` | Four approved institutional fallback entries. |
+| `local-data/pretraining-runtime/geofabrik-india/` | Offline SQLite snapshot receipt and directory for 81,293 mapped features. The source PBF and downloads are excluded. |
+| `data/models/embeddings/` | BGE-small-en-v1.5 encoder and MiniLM-L6-v2 reranker, pinned and verified. |
+| `local-data/ocr/`, `local-data/b1-native-runtime/` | Licensed Tesseract runtime and language data, and checksum-pinned app-local Microsoft runtime files. |
+| `local-data/pretraining-runtime/paddle-models/` | Optional English PaddleOCR PP-OCRv5 CPU model files and local OpenMP dependency. |
+| `local-data/pretraining-runtime/ollama/` | Optional CPU executable, local libraries and checked MedGemma 2 e4b manifest layers. These private weights stay subject to the model terms. |
+| `provenance/` | Source rights, measured engineering reports, model provenance, and archived OCR evaluation evidence. |
 
-Source excerpts carry a title, publisher, licence, attribution, source URL, original locator, version, generation and content hash. Core’s stage-only collections, older experimental indexes and training candidates stay outside the query surface. Licence terms and activation scope govern provider sharing, training and redistribution independently. [Core source rights matrix](../ezcare%20core/docs/knowledge/DATASET_RIGHTS_MATRIX.md) · [Core activation receipts and source coverage](../ezcare%20core/docs/PRETRAINING_ENGINEERING.md)
+Incremental ingestion uses `python -m scripts.ingest <manifest.json>`. Put individually reviewed normalized documents in `data/knowledge/sources/` and include local-display permission, relative paths and hashes in the manifest. New vectors go into `data/knowledge/approved-local.sqlite3`. The immutable copied indexes stay separate from the new SQLite projection. Only the explicit one-time migration command reads sibling assets.
 
-## Incremental ingestion
-
-Use `.venv\Scripts\python.exe -m scripts.ingest <manifest.json>` for a reviewed local batch. Each manifest entry names a path relative to Simple’s `data/knowledge/sources/`, its SHA-256 and `local_display_approved: true`. Add `"storage": "core"` to reference an existing normalized file relative to Core’s `data/`. The script reads normalized English CC BY 4.0 or CC0 material with completed source review and checks flags and exact bytes. It reuses identical verified vectors, skips duplicate passages, and encodes new passages into Simple’s `data/knowledge/approved-local.sqlite3`. The original databases are read-only. Source, rights and privacy review are the owner’s responsibility before preparing a manifest.
+[OpenStreetMap attribution and ODbL](https://www.openstreetmap.org/copyright) · [LOINC license](https://loinc.org/kb/license/) · [PaddleOCR upstream license](https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE) · [Ollama local configuration](https://docs.ollama.com/faq) · [MedGemma terms](https://developers.google.com/health-ai-developer-foundations/terms)

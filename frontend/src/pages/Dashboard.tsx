@@ -41,6 +41,7 @@ export function Dashboard({ account, refresh }: { account: Account; refresh: () 
     } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
   }
   async function toggleConsent() {
+    if (data?.consent && !window.confirm('Revoke record consent, end sharing and cancel upcoming shared appointments?')) return
     setBusy(true); setError('')
     try {
       await api('/consent/records', { method: 'PUT', body: JSON.stringify({ granted: !data?.consent }) })

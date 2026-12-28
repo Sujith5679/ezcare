@@ -25,7 +25,7 @@ export type FieldName = 'test_name' | 'value' | 'unit' | 'reference_range' | 're
 export type Finding = Record<FieldName, Located | null> & { uncertainty: string[] }
 export type RecordItem = { title: string; note: string }
 export type LocalCard = {
-  label: string; notice?: string
+  label: string; notice?: string; action?: string
   items?: { id?: string; title?: string; note?: string; name?: string; email?: string; demo?: boolean
     findings?: Finding[]; corrections?: Record<string, string>; pages?: { number: number; method: string; text: string }[] }[]
 }
@@ -38,10 +38,11 @@ export type Message = {
 export type Conversation = { id: string; title: string; updated: number }
 export type ReportSummary = { id: string; label: string; saved: boolean; created: number }
 export type Report = ReportSummary & {
-  findings: Finding[]; corrections: Record<string, string>
+  findings: Finding[]; corrections: Record<string, string>; dates?: Located[]
+  prescription_entries?: { medicine: Located | null; strength: Located | null; requires_confirmation: boolean; engine_score: number | null }[]
   pages: {
     number: number; method: string; confidence: number | null; confidence_source: string
-    lines: { text: string }[]
+    lines: { text: string }[]; review_notes?: string[]; alternate_lines?: string[]
   }[]
 }
 

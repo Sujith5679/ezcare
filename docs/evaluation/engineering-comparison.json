@@ -1,0 +1,283 @@
+{
+  "judgment": "Fixed topic-pattern judgments over unique titles in the portable approved evidence pool. Citation accuracy here checks hash and source integrity. Clinical relevance and claim entailment were not judged.",
+  "runs": {
+    "baseline-evaluation": {
+      "retrieval": {
+        "precision_at_3": 0.619,
+        "recall_at_3": 0.1754,
+        "mrr_at_3": 0.6429,
+        "ndcg_at_3": 0.8592,
+        "positive_queries": 7,
+        "unsupported_false_hits": 0,
+        "cold_seconds": 7.6326,
+        "warm_median_seconds": 0.7833,
+        "citation_hashes_valid": 18,
+        "emitted_citations": 18,
+        "cases": [
+          {
+            "query": "hypertension",
+            "judged_relevant_titles": 35,
+            "precision_at_3": 1.0,
+            "recall_at_3": 0.08571428571428572,
+            "mrr_at_3": 1.0,
+            "ndcg_at_3": 1.0
+          },
+          {
+            "query": "asthma in children",
+            "judged_relevant_titles": 23,
+            "precision_at_3": 1.0,
+            "recall_at_3": 0.13043478260869565,
+            "mrr_at_3": 1.0,
+            "ndcg_at_3": 1.0
+          },
+          {
+            "query": "diabetes monitoring",
+            "judged_relevant_titles": 73,
+            "precision_at_3": 0.6666666666666666,
+            "recall_at_3": 0.0273972602739726,
+            "mrr_at_3": 0.5,
+            "ndcg_at_3": 0.5307212739772434
+          },
+          {
+            "query": "iron deficiency anemia",
+            "judged_relevant_titles": 15,
+            "precision_at_3": 0.6666666666666666,
+            "recall_at_3": 0.13333333333333333,
+            "mrr_at_3": 1.0,
+            "ndcg_at_3": 0.7653606369886217
+          },
+          {
+            "query": "tuberculosis clinical guideline",
+            "judged_relevant_titles": 0,
+            "precision_at_3": 0.0,
+            "recall_at_3": null,
+            "mrr_at_3": 0,
+            "ndcg_at_3": null
+          },
+          {
+            "query": "hypertension clinical guideline",
+            "judged_relevant_titles": 6,
+            "precision_at_3": 1.0,
+            "recall_at_3": 0.5,
+            "mrr_at_3": 1.0,
+            "ndcg_at_3": 1.0
+          },
+          {
+            "query": "acetaminophen",
+            "judged_relevant_titles": 0,
+            "precision_at_3": 0.0,
+            "recall_at_3": null,
+            "mrr_at_3": 0,
+            "ndcg_at_3": null
+          }
+        ]
+      },
+      "ocr": {
+        "mean_cer": 0.4123,
+        "mean_wer": 0.5333,
+        "correct_rows": 2,
+        "correct_numeric_values": 2,
+        "correct_units": 3,
+        "expected_rows": 9,
+        "median_seconds": 1.014,
+        "cases": [
+          {
+            "variant": "clean",
+            "engine": "tesseract_ocr",
+            "seconds": 1.014,
+            "cer": 0.0148,
+            "wer": 0.1,
+            "rows": 2,
+            "values": 2,
+            "units": 3,
+            "reference_rows": 3
+          },
+          {
+            "variant": "rotated",
+            "engine": "tesseract_ocr",
+            "seconds": 1.031,
+            "cer": 0.6148,
+            "wer": 0.75,
+            "rows": 0,
+            "values": 0,
+            "units": 0,
+            "reference_rows": 3
+          },
+          {
+            "variant": "blurred",
+            "engine": "tesseract_ocr",
+            "seconds": 0.9674,
+            "cer": 0.6074,
+            "wer": 0.75,
+            "rows": 0,
+            "values": 0,
+            "units": 0,
+            "reference_rows": 3
+          }
+        ]
+      }
+    },
+    "final-evaluation": {
+      "retrieval": {
+        "precision_at_3": 0.619,
+        "recall_at_3": 0.1754,
+        "mrr_at_3": 0.6429,
+        "ndcg_at_3": 0.8592,
+        "positive_queries": 7,
+        "unsupported_false_hits": 0,
+        "cold_seconds": 11.774,
+        "warm_median_seconds": 0.3234,
+        "citation_hashes_valid": 18,
+        "emitted_citations": 18,
+        "cases": [
+          {
+            "query": "hypertension",
+            "judged_relevant_titles": 35,
+            "precision_at_3": 1.0,
+            "recall_at_3": 0.08571428571428572,
+            "mrr_at_3": 1.0,
+            "ndcg_at_3": 1.0
+          },
+          {
+            "query": "asthma in children",
+            "judged_relevant_titles": 23,
+            "precision_at_3": 1.0,
+            "recall_at_3": 0.13043478260869565,
+            "mrr_at_3": 1.0,
+            "ndcg_at_3": 1.0
+          },
+          {
+            "query": "diabetes monitoring",
+            "judged_relevant_titles": 73,
+            "precision_at_3": 0.6666666666666666,
+            "recall_at_3": 0.0273972602739726,
+            "mrr_at_3": 0.5,
+            "ndcg_at_3": 0.5307212739772434
+          },
+          {
+            "query": "iron deficiency anemia",
+            "judged_relevant_titles": 15,
+            "precision_at_3": 0.6666666666666666,
+            "recall_at_3": 0.13333333333333333,
+            "mrr_at_3": 1.0,
+            "ndcg_at_3": 0.7653606369886217
+          },
+          {
+            "query": "tuberculosis clinical guideline",
+            "judged_relevant_titles": 0,
+            "precision_at_3": 0.0,
+            "recall_at_3": null,
+            "mrr_at_3": 0,
+            "ndcg_at_3": null
+          },
+          {
+            "query": "hypertension clinical guideline",
+            "judged_relevant_titles": 6,
+            "precision_at_3": 1.0,
+            "recall_at_3": 0.5,
+            "mrr_at_3": 1.0,
+            "ndcg_at_3": 1.0
+          },
+          {
+            "query": "acetaminophen",
+            "judged_relevant_titles": 0,
+            "precision_at_3": 0.0,
+            "recall_at_3": null,
+            "mrr_at_3": 0,
+            "ndcg_at_3": null
+          }
+        ]
+      },
+      "ocr": {
+        "mean_cer": 0.0049,
+        "mean_wer": 0.0333,
+        "correct_rows": 8,
+        "correct_numeric_values": 8,
+        "correct_units": 9,
+        "expected_rows": 9,
+        "median_seconds": 11.6781,
+        "cases": [
+          {
+            "variant": "clean",
+            "engine": "tesseract_ocr",
+            "seconds": 1.0682,
+            "cer": 0.0148,
+            "wer": 0.1,
+            "rows": 2,
+            "values": 2,
+            "units": 3,
+            "reference_rows": 3
+          },
+          {
+            "variant": "rotated",
+            "engine": "paddle_ocr",
+            "seconds": 18.0495,
+            "cer": 0.0,
+            "wer": 0.0,
+            "rows": 3,
+            "values": 3,
+            "units": 3,
+            "reference_rows": 3
+          },
+          {
+            "variant": "blurred",
+            "engine": "paddle_ocr",
+            "seconds": 11.6781,
+            "cer": 0.0,
+            "wer": 0.0,
+            "rows": 3,
+            "values": 3,
+            "units": 3,
+            "reference_rows": 3
+          }
+        ]
+      }
+    },
+    "paddle-evaluation": {
+      "ocr": {
+        "mean_cer": 0.0,
+        "mean_wer": 0.0,
+        "correct_rows": 9,
+        "correct_numeric_values": 9,
+        "correct_units": 9,
+        "expected_rows": 9,
+        "median_seconds": 12.8752,
+        "cases": [
+          {
+            "variant": "clean",
+            "engine": "paddle_ocr",
+            "seconds": 15.3328,
+            "cer": 0.0,
+            "wer": 0.0,
+            "rows": 3,
+            "values": 3,
+            "units": 3,
+            "reference_rows": 3
+          },
+          {
+            "variant": "rotated",
+            "engine": "paddle_ocr",
+            "seconds": 12.8752,
+            "cer": 0.0,
+            "wer": 0.0,
+            "rows": 3,
+            "values": 3,
+            "units": 3,
+            "reference_rows": 3
+          },
+          {
+            "variant": "blurred",
+            "engine": "paddle_ocr",
+            "seconds": 12.0373,
+            "cer": 0.0,
+            "wer": 0.0,
+            "rows": 3,
+            "values": 3,
+            "units": 3,
+            "reference_rows": 3
+          }
+        ]
+      }
+    }
+  }
+}

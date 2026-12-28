@@ -11,6 +11,7 @@ from ..database import connect, identifier
 
 COOKIE = "ezcare_simple"
 SESSION_SECONDS = 60 * 60 * 24 * 7
+GUEST_SECONDS = 60 * 60 * 12
 EMAIL = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.I)
 
 
@@ -74,14 +75,15 @@ def require(request, role=None):
 def new_session(request: Request, response: Response, user_id=None):
     previous = get_actor(request)
     token = secrets.token_urlsafe(32)
+    duration = SESSION_SECONDS if user_id else GUEST_SECONDS
     with connect() as db:
         if previous:
             remove(db, previous)
         db.execute(
             "INSERT INTO sessions VALUES (?,?,?,?)",
-            (identifier(), token_hash(token), user_id, int(time.time()) + SESSION_SECONDS),
+            (identifier(), token_hash(token), user_id, int(time.time()) + duration),
         )
-    response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,
+    response.set_cookie(COOKIE, token, max_age=duration, httponly=True,
                         samesite="strict", path="/")
 
 

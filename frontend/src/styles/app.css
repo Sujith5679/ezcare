@@ -118,6 +118,16 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 330px; overflo
 .listing h3 { margin-top: .55rem; }
 .listing small { margin-top: .6rem; }
 .text-links { font-size: .83rem; }
+.workspace-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 1rem; }
+.workspace-nav a { padding: .42rem .68rem; border: 1px solid var(--line); border-radius: .6rem; text-decoration: none; font-size: .89rem; }
+.workspace-nav a[aria-current], .workspace-nav a:hover { background: var(--wash); border-color: #b2cfbd; }
+.workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1rem; }
+.care-row { border-top: 1px solid var(--line); padding-top: .72rem; }
+.care-row:first-child { border-top: 0; }
+.care-row .actions, .care-row form { margin-top: .55rem; }
+.clinical-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chart-content > h3 { margin: .25rem 0 0; }
+@media (max-width: 680px) { .workspace-grid { grid-template-columns: 1fr; } }
 @media (max-width: 910px) {
   .dashboard-grid, .listing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

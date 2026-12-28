@@ -24,6 +24,7 @@ function AssistantMessage({ message }: { message: Message }) {
     </section>)}
     {message.local?.map(panel => <section className="local-result" key={panel.label}><h3>{panel.label}</h3>
       {panel.notice && <p>{panel.notice}</p>}
+      {panel.action && <p><a href={`#${panel.action}`}>Open workspace page</a></p>}
       {!panel.notice && !panel.items?.length && <p>No saved records are available.</p>}
       {panel.items?.map((item, i) => <div key={item.id ?? i}>
         <strong>{item.title ?? item.name}</strong>
@@ -87,7 +88,7 @@ export function Assistant({ account, status }: { account: Account; status?: Stat
       if (!account.authenticated) await api('/guest', { method: 'POST', signal: controller.signal })
       const result = await api<{ conversation: string; assistant: Message }>('/conversations/message', {
         method: 'POST', signal: controller.signal,
-        body: JSON.stringify({ conversation: id, text: question, mode, cloud, records: account.role === 'patient' }),
+        body: JSON.stringify({ conversation: id, text: question, mode, cloud, records: account.authenticated }),
       })
       setId(result.conversation)
       setMessages(current => [...current.map(message => ({ ...message, local: undefined })), { role: 'user', text: question }, result.assistant])
@@ -124,7 +125,7 @@ export function Assistant({ account, status }: { account: Account; status?: Stat
           <label>Sources and access<select value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
             <option value="ask">Ask assistant</option><option value="evidence">Local evidence</option>
             <option value="medication">Medication name or RxCUI</option><option value="laboratory">Laboratory name or LOINC code</option>
-            {account.role === 'patient' && <option value="records">My records · local only</option>}
+            <option value="records">{account.authenticated ? 'Workspace records · local only' : 'Temporary reports · local only'}</option>
           </select></label>
           {mode === 'ask' && status?.provider === 'groq' && <label className="check"><input type="checkbox" checked={cloud} onChange={event => setCloud(event.target.checked)} /> Share general chat text with Groq for this conversation</label>}
           <p className="muted">Use fictional information. Reports and saved records stay on this device.</p>

@@ -55,7 +55,7 @@ try {
     $pages = @()
     if ($Kind -eq 'pdf') {
         $pdf = Await ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($file)) ([Windows.Data.Pdf.PdfDocument])
-        if ($pdf.IsPasswordProtected -or $pdf.PageCount -gt 3) { throw 'pdf_limit' }
+        if ($pdf.IsPasswordProtected -or $pdf.PageCount -gt 6) { throw 'pdf_limit' }
         for ($i=0; $i -lt $pdf.PageCount; $i++) {
             $page = $pdf.GetPage($i)
             $stream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream

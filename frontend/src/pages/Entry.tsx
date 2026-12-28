@@ -31,9 +31,11 @@ export function Authentication({ register, signedIn }: { register: boolean; sign
     setError('')
     const data = Object.fromEntries(new FormData(event.currentTarget))
     try {
-      await api(register ? '/register' : '/login', { method: 'POST', body: JSON.stringify(data) })
+      const created = await api<{ role: 'patient' | 'doctor' } | undefined>(
+        register ? '/register' : '/login', { method: 'POST', body: JSON.stringify(data) },
+      )
       await signedIn()
-      location.hash = 'dashboard'
+      location.hash = register && created ? (created.role === 'doctor' ? 'professional' : 'settings') : 'dashboard'
     } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
   }
   return <section className="auth card">

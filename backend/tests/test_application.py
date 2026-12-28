@@ -1,4 +1,5 @@
 from pathlib import Path
+from os import environ
 from uuid import uuid4
 
 import pytest
@@ -38,7 +39,7 @@ def turn(client, text, **options):
 
 def make_report(path):
     target = Image.new("RGB", (1380, 450), "white")
-    face = Path("C:/Windows/Fonts/consola.ttf")
+    face = Path(environ.get("WINDIR", "")) / "Fonts/consola.ttf"
     font = ImageFont.truetype(str(face), 33) if face.is_file() else ImageFont.load_default(size=30)
     pen = ImageDraw.Draw(target)
     for row, line in enumerate((

@@ -11,12 +11,13 @@ from .resources import MemoryJob, worker_environment
 from .contracts import Extraction
 from ... import config
 
-PROCESSING_SECONDS = 35
+PROCESSING_SECONDS = 54
 
 
 async def extract(path: Path, mime: str) -> Extraction:
     environment = worker_environment(path.parent)
-    environment.update(OMP_NUM_THREADS="2", TEMP=str(path.parent), TMP=str(path.parent))
+    environment.update(OMP_NUM_THREADS="2", TEMP=str(path.parent), TMP=str(path.parent),
+                       EZCARE_OCR_ASSETS=str(config.KNOWLEDGE))
     if config.OCR.is_file():
         environment["EZCARE_TESSERACT_PATH"] = str(config.OCR)
     process = subprocess.Popen(
@@ -31,10 +32,10 @@ async def extract(path: Path, mime: str) -> Extraction:
     job = None
     try:
         if os.name == "nt":
-            job = MemoryJob(process, 1024**3)
+            job = MemoryJob(process, 2 * 1024**3)
         # POSIX workers apply rlimits before parsing and inherit those limits in
         # OCR children. The new session allows cancellation to retire the group.
-        async with asyncio.timeout(30):
+        async with asyncio.timeout(PROCESSING_SECONDS):
             output, _ = await asyncio.to_thread(process.communicate, b"run\n")
         if process.returncode or len(output) > 1_500_000:
             raise ValueError("Extraction failed, limits exceeded or dependency unavailable")

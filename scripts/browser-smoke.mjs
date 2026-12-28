@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
 
-const EDGE = process.env.EZCARE_EDGE ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+const EDGE = process.env.EZCARE_EDGE ?? join(process.env['ProgramFiles(x86)'] ?? process.env.ProgramFiles ?? '',
+  'Microsoft', 'Edge', 'Application', 'msedge.exe')
 const base = 'http://127.0.0.1:5180'
 await mkdir('data/browser-checks', { recursive: true })
 const home = await mkdtemp(resolve('data/browser-checks/run-'))
@@ -99,6 +100,17 @@ try {
   await signIn('patient2@ezcare.test', 'Aarav Demo')
   await waitText('Fictional medication record')
   await screen('patient')
+  if (process.env.EZCARE_WORKSPACE_SMOKE === '1') {
+    await navigate('tracking', 'Log a measurement')
+    await formValue('input[name=value]', '70.25')
+    await formValue('input[name=unit]', 'kg')
+    await formValue('input[name=observed]', '2026-01-12T08:30')
+    await submit('Save measurement')
+    await waitText('70.25 kg')
+    await navigate('medications', 'Existing medications')
+    await waitText('Fictional medication record')
+    await screen('workspace')
+  }
   await navigate('assistant', 'What would you like to know?')
   await submit('Find local evidence')
   await submit('Send')
@@ -125,6 +137,18 @@ try {
   await signIn('doctor2@ezcare.test', 'Dr. Meera Demo')
   await waitText('Aarav Demo')
   await screen('doctor')
+  if (process.env.EZCARE_WORKSPACE_SMOKE === '1') {
+    await navigate('patients', 'Assigned patients')
+    await waitText('Fictional medication record')
+    await navigate('clinical-drafts', 'Clinical draft review')
+    await until(() => evaluate("Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Draft a chart summary')"), 'summary action')
+    await submit('Draft a chart summary')
+    await waitText('A private chart summary draft is ready for review.')
+    await waitText('local chart')
+    await navigate('professional', 'Medical registration number')
+    await waitText('Fictional demo account')
+    await screen('professional')
+  }
   await navigate('discovery', 'Search directory')
   await evaluate("document.querySelector('input[name=live]').click()")
   await submit('Search directory')
@@ -135,7 +159,8 @@ try {
   assert(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
   await screen('mobile')
   console.log('Edge verified landing, both demo logins, source links, cached discovery and mobile width.'
-    + (fixture ? ' Browser upload and Tesseract review passed.' : ''))
+    + (fixture ? ' Browser upload and Tesseract review passed.' : '')
+    + (process.env.EZCARE_WORKSPACE_SMOKE === '1' ? ' Tracking, shared chart, drafts and professional profile passed.' : ''))
   console.log('Local screenshots:', home)
 } finally {
   ws?.close()

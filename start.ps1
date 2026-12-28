@@ -23,6 +23,10 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Python dependency installation failed." }
         Set-Content -LiteralPath $pythonStamp -Value $requirements
     }
+    if ((Test-Path -LiteralPath 'data\ezcare-assets.zip') -and -not (Test-Path -LiteralPath 'data\assets')) {
+        & $python -m scripts.setup_assets --install 'data\ezcare-assets.zip'
+        if ($LASTEXITCODE -ne 0) { throw "The local asset bundle failed verification or installation." }
+    }
     Push-Location -LiteralPath 'frontend'
     try {
         $lockHash = (Get-FileHash -LiteralPath 'package-lock.json').Hash

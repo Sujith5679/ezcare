@@ -131,7 +131,7 @@ class TesseractOCR:
                 try:
                     data = csv.DictReader(
                         io.StringIO(
-                            self.run(probe, "-l", self.language, "--psm", "11", "tsv", timeout=2)
+                            self.run(probe, "-l", self.language, "--psm", "11", "-c", "tessedit_create_tsv=1", timeout=2)
                         ),
                         delimiter="\t",
                     )
@@ -180,43 +180,34 @@ class TesseractOCR:
             grayscale = ImageOps.autocontrast(ImageOps.grayscale(oriented)).filter(
                 ImageFilter.MedianFilter(3)
             )
-            # Small deterministic deskew uses horizontal projection, with a bounded
-            # angle search. The score is geometry, never fabricated OCR confidence.
-            thumb = grayscale.copy()
-            thumb.thumbnail((650, 650))
-
-            def projection(angle):
-                sample = thumb.rotate(angle, resample=Image.Resampling.BILINEAR, fillcolor=255)
-                # A native box reduction averages each row in one pass. Leave a
-                # margin so the synthetic white rotation corners do not drive skew.
-                margin = round(min(sample.size) * 0.06)
-                sample = sample.crop(
-                    (margin, margin, sample.width - margin, sample.height - margin)
-                )
-                rows = sample.resize((1, sample.height), Image.Resampling.BOX).tobytes()
-                return sum((b - a) ** 2 for a, b in zip(rows, rows[1:], strict=False))
-
-            scored = [(projection(a), a) for a in (-4, -2, 0, 2, 4)]
-            best = max(scored)
-            baseline = next(score for score, angle in scored if angle == 0)
-            if best[1] and best[0] > baseline * 1.15:
-                skew = float(best[1])
+            skew = float(deskew_angle(grayscale))
+            if skew:
                 grayscale = grayscale.rotate(skew, resample=Image.Resampling.BICUBIC, fillcolor=255)
             path = home / "prepared.png"
             grayscale.save(path, dpi=(300, 300))
             timings["preprocessing"] = round((time.monotonic() - before_preprocess) * 1000, 2)
             before_recognition = time.monotonic()
-            rows = csv.DictReader(
-                io.StringIO(self.run(path, "-l", self.language, "--oem", "1", "--psm", "3", "tsv")),
-                delimiter="\t",
-            )
-            groups = defaultdict(list)
-            for row in rows:
-                if row.get("level") != "5" or not row.get("text", "").strip():
-                    continue
-                groups[(int(row["block_num"]), int(row["par_num"]), int(row["line_num"]))].append(
-                    row
+            def recognize(psm):
+                rows = csv.DictReader(
+                    io.StringIO(self.run(path, "-l", self.language, "--oem", "1", "--psm", psm,
+                                         "-c", "tessedit_create_tsv=1")), delimiter="\t",
                 )
+                grouped = defaultdict(list)
+                for row in rows:
+                    if row.get("level") == "5" and row.get("text", "").strip():
+                        grouped[(int(row["block_num"]), int(row["par_num"]), int(row["line_num"]))].append(row)
+                confidence = [float(w["conf"]) for line in grouped.values() for w in line if 0 <= float(w["conf"]) <= 100]
+                mean = sum(confidence) / len(confidence) / 100 if confidence else None
+                return grouped, mean
+
+            groups, page_score = recognize("3")
+            retried = False
+            if len(groups) <= 3 or (page_score is not None and page_score < .76):
+                dense_layout, score = recognize("6")
+                # Select a whole transcription, never stitch competing OCR values.
+                if (len(dense_layout) > len(groups) and score is not None
+                        and score >= max(.65, (page_score or 0) - .12)):
+                    groups, page_score, retried = dense_layout, score, True
             timings["recognition"] = round((time.monotonic() - before_recognition) * 1000, 2)
             groups, split_tables = table_groups(groups)
             lines = []
@@ -288,7 +279,7 @@ class TesseractOCR:
             return {
                 "number": number,
                 "method": "tesseract_ocr",
-                "confidence": None,
+                "confidence": page_score,
                 "confidence_source": "tesseract_word_score",
                 "coordinate_space": "exif_normalized_pixels"
                 if has_exif_rotation
@@ -305,6 +296,7 @@ class TesseractOCR:
                     "median_filter",
                     "bounded_deskew",
                     "bounded_small_text_upscale",
+                    *(["alternate_page_segmentation"] if retried else []),
                     *(["bounded_orientation_word_score_probe"] if orientation_probe else []),
                     *(["repeated_header_gutter_split"] if split_tables else []),
                 ],
@@ -313,7 +305,24 @@ class TesseractOCR:
             }
 
 
-def image_pages(path, kind, adapter=None):
+def deskew_angle(grayscale):
+    from PIL import Image
+
+    thumb = grayscale.copy()
+    thumb.thumbnail((650, 650))
+    scores = []
+    for angle in (-5, -4, -2, 0, 2, 4, 5):
+        sample = thumb.rotate(angle, resample=Image.Resampling.BILINEAR, fillcolor=255)
+        margin = round(min(sample.size) * 0.06)
+        rows = sample.crop((margin, margin, sample.width-margin, sample.height-margin))
+        values = rows.resize((1, rows.height), Image.Resampling.BOX).tobytes()
+        scores.append((sum((b-a) ** 2 for a, b in zip(values, values[1:], strict=False)), angle))
+    best, angle = max(scores)
+    baseline = next(score for score, candidate in scores if candidate == 0)
+    return angle if best > 1.13 * baseline else 0
+
+
+def image_pages(path, kind, adapter=None, numbers=None):
     from PIL import Image
 
     adapter = adapter or TesseractOCR()
@@ -327,9 +336,11 @@ def image_pages(path, kind, adapter=None):
 
     pages = []
     with pdfium.PdfDocument(str(path)) as document:
-        if not 1 <= len(document) <= 3:
+        if not 1 <= len(document) <= 6:
             raise ValueError("Page limit")
         for index in range(len(document)):
+            if numbers is not None and index + 1 not in numbers:
+                continue
             page = document[index]
             scale = min(2.5, 2500 / max(page.get_size()))
             bitmap = page.render(scale=scale)

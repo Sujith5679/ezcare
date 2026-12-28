@@ -8,7 +8,7 @@ from langsmith import tracing_context
 
 from .. import config
 from ..providers import chat
-from ..rag.retrieval import education
+from ..rag.retrieval import aeducation
 from ..services.terminology import lookup
 from ..tools.assistant import schemas, tool_call
 from .safety import CONTROL, EMERGENCY, EMERGENCY_TEXT, GUIDELINE, HIGH_RISK, IDENTIFIERS, INTERACTION, PERSONAL, UNSAFE_OUTPUT, normalized
@@ -26,7 +26,7 @@ SYSTEM = (
 NO_EVIDENCE = "I couldn’t verify enough local evidence to answer that. For a medical decision, consult a qualified clinician or pharmacist."
 PRIVATE_INTENT = re.compile(
     r"\b(?:my|own|saved|uploaded|latest|our)\s+(?:(?:medical|patient|health|lab|laboratory|printed|medication)\s+)?"
-    r"(?:reports?|prescriptions?|records?|medications?|medicines?|profile|history|appointments?|follow[ -]?ups?)\b",
+    r"(?:reports?|prescriptions?|records?|medications?|medicines?|profile|history|appointments?|follow[ -]?ups?|measurements?|symptoms?|drafts?)\b",
     re.I,
 )
 DIRECTORY_INTENT = re.compile(r"\b(?:hospitals?|clinics?|doctors?|nearby|specialists?)\b", re.I)
@@ -82,6 +82,14 @@ def envelope(text, kind, **metadata):
 
 
 def record_tool(text, local_history=""):
+    if re.search(r"\b(?:drafts?|clinical summaries|clinical summary)\b", text, re.I):
+        return "clinical_summaries"
+    if re.search(r"\b(?:appointment|book|reschedule|cancel)\w*\b", text, re.I):
+        return "appointments"
+    if re.search(r"\b(?:measurements?|tracking)\b", text, re.I):
+        return "health_tracking"
+    if re.search(r"\b(?:symptoms?|intake)\b", text, re.I):
+        return "symptom_intake"
     if not re.search(r"\b(?:ocr|transcri\w*|reports?|files?|prescriptions?|medicines?|"
                      r"medications?|profile|history|appointments?|follow[ -]?ups?)\b", text, re.I):
         text = local_history
@@ -97,8 +105,11 @@ def record_tool(text, local_history=""):
 
 
 async def grounded(text, purpose):
-    citations, mode = await asyncio.to_thread(education, text, purpose=purpose)
+    citations, mode = await aeducation(text, purpose=purpose)
     if not citations:
+        if mode == "index_unavailable":
+            return envelope("The local evidence index is unavailable. Install the approved local asset bundle or check its setup.",
+                            "abstention", retrieval=mode)
         return envelope(NO_EVIDENCE, "abstention", retrieval=mode)
     label = ("I found these local excerpts. Review their scope and date before relying on them."
              if purpose != "interaction" else
@@ -112,7 +123,9 @@ async def run(text, history, actor, *, mode, cloud, records):
         return envelope(EMERGENCY_TEXT, "emergency")
     if CONTROL.search(clean):
         return envelope("I can help with health education, local records and care discovery.", "scope")
-    if mode == "records" or PRIVATE_INTENT.search(clean):
+    if mode == "records" or PRIVATE_INTENT.search(clean) or (
+        actor.role != "guest" and re.search(r"\b(?:book|cancel|reschedule)\b.{0,28}\bappointments?\b", clean, re.I)
+    ):
         prior = next((msg["content"] for msg in reversed(history) if msg["role"] == "user"), "")
         tool = record_tool(clean, prior)
         return envelope("See the local record panel for the available information.", "local_records", private_tools=[tool])
@@ -143,7 +156,7 @@ async def run(text, history, actor, *, mode, cloud, records):
     with tracing_context(enabled=False):
         outcome = await graph.ainvoke({
             "messages": messages, "outputs": [], "calls": [], "rounds": 0,
-            "allow_private": records and actor.role == "patient",
+            "allow_private": records,
         }, {"recursion_limit": 10})
     text_out = outcome["messages"][-1]["content"].strip()
     metadata = {"provider": config.PROVIDER, "model": config.MODEL, "tool_calls": outcome["calls"]}

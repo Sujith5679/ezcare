@@ -1,0 +1,54 @@
+{
+  "core_ocr": [
+    {
+      "fixture": "printed",
+      "sha256": "21becfb60e78a797d803288ffd22d9418ec66b229e27057965e996e11e8b53be",
+      "engine": "tesseract_ocr",
+      "seconds": 0.9776,
+      "numeric_matches": 2,
+      "numeric_total": 2,
+      "cer": 0.0,
+      "wer": 0.0
+    },
+    {
+      "fixture": "rotated",
+      "sha256": "4f8e93b32e347267105f3a4b39ff3164dde1437b88588bf441989850a3c3ba83",
+      "engine": "tesseract_ocr",
+      "seconds": 1.5264,
+      "numeric_matches": 2,
+      "numeric_total": 2,
+      "cer": 0.0,
+      "wer": 0.0
+    },
+    {
+      "fixture": "low_contrast",
+      "sha256": "24f108911dd56ba722584758b3aede5a94e01634bb4d5add977c03348451fa98",
+      "engine": "tesseract_ocr",
+      "seconds": 0.7747,
+      "numeric_matches": 2,
+      "numeric_total": 2,
+      "cer": 0.0,
+      "wer": 0.0
+    },
+    {
+      "fixture": "noisy",
+      "sha256": "c32123ec741b3fd07529427aaee6f661bd9ab344fd6d0e7733bb3014e24beeee",
+      "engine": "tesseract_ocr",
+      "seconds": 0.8264,
+      "numeric_matches": 2,
+      "numeric_total": 2,
+      "cer": 0.0,
+      "wer": 0.0
+    },
+    {
+      "fixture": "two_columns",
+      "sha256": "57c1fc92371907ea3f61a53ad5c31cd2327f83ceb7989473578cb39b2efab17f",
+      "engine": "tesseract_ocr",
+      "seconds": 1.2327,
+      "numeric_matches": 4,
+      "numeric_total": 4,
+      "cer": 0.0,
+      "wer": 0.0
+    }
+  ]
+}

@@ -1,8 +1,10 @@
+import asyncio
 import json
 import os
 import re
 import sqlite3
 import threading
+import time
 from functools import lru_cache
 
 from .. import config
@@ -20,7 +22,7 @@ MODELS = {
 }
 STOP = frozenset(
     "about after and any are before between both but can clinical could current define definition does drug effects "
-    "explain for from guidelines have how information interaction interactions is it latest may "
+    "explain for from guideline guidelines guidance protocol have how information interaction interactions is it latest may "
     "meaning medication medical medicine please possible recommendations safe should side signs symptoms take taking "
     "tell than the their there these this those together treatment use what when where which with would you".split()
 )
@@ -156,6 +158,32 @@ def validate_book(item, generation):
                     text=actual, attribution=item["attribution"], generation=generation)
 
 
+@lru_cache(maxsize=4)
+def _proof_path(path, modified, receipt):
+    expected = json.loads(receipt)["files"]["proofs.sqlite3"]["sha256"]
+    if file_hash(path) != expected:
+        raise ValueError("Portable evidence proof checksum changed.")
+    return path
+
+
+def proof_path():
+    path = config.KNOWLEDGE / "proofs.sqlite3"
+    return _proof_path(path, path.stat().st_mtime_ns, (config.KNOWLEDGE / "bundle.json").read_bytes())
+
+
+def projected(proof, generation, key, raw):
+    record = proof.execute(
+        "SELECT evidence FROM proof WHERE generation=? AND id=? AND packet_sha=?",
+        (generation, key, digest(raw.encode())),
+    ).fetchone()
+    if record is None:
+        return None
+    result = json.loads(record[0])
+    if result["generation"] != generation or digest(result["excerpt"].encode()) != result["sha256"]:
+        return None
+    return result
+
+
 def citation(*, title, url, locator, license_id, license_url, document, kind, publisher,
              version, fingerprint, text, attribution, generation, published_on=None, revised_on=None):
     if (LICENSES.get(license_id) != license_url or not url.startswith("https://")
@@ -204,88 +232,180 @@ def cross_score(question, bodies, seconds):
         return encoder(**encoded).logits.flatten().tolist()
 
 
-def education(query, *, purpose="education"):
+ALIASES = {
+    "high blood pressure": "hypertension", "sugar diabetes": "diabetes",
+    "anaemia": "anemia", "paracetamol": "acetaminophen", "tuberculosis": "tuberculosis tb",
+}
+
+
+def query_paths(text, purpose):
+    paths = [text]
+    normalized = text.casefold()
+    alternatives = [value for key, value in ALIASES.items() if re.search(r"\b" + re.escape(key) + r"\b", normalized)]
+    if alternatives and purpose != "interaction":
+        paths.append(" ".join(alternatives))
+    if purpose == "education" and not alternatives:
+        parts = [part.strip(" ?.!,") for part in re.split(r"\band\b|;", text, maxsplit=1, flags=re.I)]
+        if len(parts) == 2 and all(len(terms(part)) >= 2 for part in parts):
+            paths.extend(parts)
+    return list(dict.fromkeys(paths))[:3]
+
+
+@lru_cache(maxsize=8)
+def catalog(path, modified, proof, proof_modified, generation, book):
     import numpy as np
 
-    tokens = terms(query)
-    if not tokens:
+    rows = []
+    with readonly(path) as db, readonly(proof) as evidence_db:
+        sql = "SELECT id,packet,vector FROM vectors" if book else "SELECT id,record,vector FROM passages"
+        for key, raw, vector in db.execute(sql + " ORDER BY id LIMIT 12000"):
+            source = projected(evidence_db, generation, key, raw)
+            if source:
+                rows.append((key, source, vector))
+    matrix = np.frombuffer(b"".join(row[2] for row in rows), dtype="<f4").reshape((-1, 384))
+    return tuple((key, record) for key, record, _ in rows), matrix
+
+
+def acceptable(source, wanted, purpose, published_after, semantic=None):
+    if (purpose == "guideline" and "guideline" not in source["kind"].casefold()
+            or published_after and (source.get("published_on") or "") < published_after):
+        return False
+    body = source["excerpt"]
+    combined = set(re.findall(r"[a-z][a-z0-9-]{2,}", f"{source['title']} {body}".casefold()))
+    overlap = len(wanted & combined)
+    if purpose == "interaction":
+        return len(wanted) >= 2 and overlap == len(wanted) and bool(re.search(r"\binteract\w*\b", body, re.I))
+    return overlap >= min(2, len(wanted)) or (
+        purpose == "education" and len(wanted) > 1 and semantic is not None and semantic >= .69
+    )
+
+
+def education(query, *, purpose="education", published_after=None, cancelled=lambda: False, seconds=20):
+    import numpy as np
+
+    paths = query_paths(query, purpose)
+    token_set = set(terms(query))
+    wanted = set(term for variant in paths for term in terms(variant))
+    if not wanted:
         return [], "no_evidence"
-    lexical, vectors, items = [], [], {}
-    opened = False
-    expression = " OR ".join(f'"{token}"' for token in tokens)
-    local_index = config.DATA / "knowledge/approved-local.sqlite3"
-    for spec, book in ((ARCHIVE, False), (BOOK, True), (None, False)):
-        if book and purpose == "guideline":
+    timeout = time.monotonic() + seconds
+    rankings, bank = {}, {}
+    index_opened = False
+    snapshots = []
+    for spec, book in ((ARCHIVE, False), (BOOK, True)):
+        if purpose == "guideline" and book:
             continue
         try:
-            path, generation = active(spec, book=book) if spec else (local_index, "simple-reviewed-local")
-            with readonly(path, immutable=spec is not None) as db:
-                opened = True
-                if book:
-                    rows = [
-                        (key, packet, vector, 0.0) for key, packet, vector in db.execute(
-                            "SELECT id,packet,vector FROM vectors ORDER BY id LIMIT 4000"
-                        ) if set(tokens).intersection(terms(json.loads(packet)["title"]))
-                    ][:48]
-                else:
-                    rows = db.execute(
-                        "SELECT p.id,p.record,p.vector,bm25(fts,0,3,1) FROM fts JOIN passages p "
-                        "ON p.id=fts.id WHERE fts MATCH ? ORDER BY 4,p.id LIMIT 48", (expression,)
-                    ).fetchall()
+            path, generation = active(spec, book=book)
+            proof = proof_path()
+            rows, matrix = catalog(path, path.stat().st_mtime_ns, proof, proof.stat().st_mtime_ns, generation, book)
+            index_opened = True
+            snapshots.append((generation, rows, matrix))
+            by_key = dict(rows)
+            with readonly(path) as db:
+                for i, variant in enumerate(paths):
+                    tokens = terms(variant)
+                    if not tokens:
+                        continue
+                    if book:
+                        hits = sorted(
+                            ((key, len(set(tokens) & set(terms(source["title"])))) for key, source in rows),
+                            key=lambda hit: -hit[1],
+                        )[:36]
+                        hits = [(key, score) for key, score in hits if score]
+                    else:
+                        expression = " OR ".join(f'"{token}"' for token in tokens)
+                        hits = db.execute("SELECT id,-bm25(fts,0,3,1) FROM fts WHERE fts MATCH ? ORDER BY 2 DESC,id LIMIT 48",
+                                          (expression,)).fetchall()
+                    ranked = []
+                    for key, score in hits:
+                        source = by_key.get(key)
+                        if source and acceptable(source, token_set if purpose == "interaction" else wanted, purpose, published_after):
+                            name = f"{generation}:{key}"
+                            bank[name] = source
+                            title_hits = len(wanted & set(terms(source["title"])))
+                            ranked.append(dict(id=name, body=source["excerpt"], score=score + title_hits * 3))
+                    rankings[f"{generation}:bm25:{i}"] = sorted(ranked, key=lambda row: -row["score"])
         except (OSError, KeyError, ValueError, sqlite3.Error):
             continue
-        for key, raw, vector, score in rows:
+    local_index = config.DATA / "knowledge/approved-local.sqlite3"
+    try:
+        with readonly(local_index, immutable=False) as db:
+            index_opened = True
+            expression = " OR ".join(f'"{token}"' for token in sorted(wanted))
+            hits = db.execute("""SELECT p.id,p.record,p.vector,-bm25(fts,0,3,1) FROM fts JOIN passages p
+                                  ON p.id=fts.id WHERE fts MATCH ? ORDER BY 4 DESC,p.id LIMIT 48""", (expression,)).fetchall()
+        local, vectors = [], []
+        for key, raw, vector, score in hits:
             try:
-                item = json.loads(raw)
-                source = validate_book(item, generation) if book else validate_archive(item, generation)
-            except (OSError, KeyError, TypeError, ValueError, IndexError):
+                source = validate_archive(json.loads(raw), "simple-reviewed-local")
+            except (OSError, KeyError, TypeError, ValueError):
                 continue
-            if not source:
-                continue
-            body = source["excerpt"]
-            title_matches = set(tokens).intersection(terms(source["title"]))
-            combined = set(terms(source["title"]) + tuple(re.findall(r"[a-z][a-z0-9-]{2,}", body.casefold())))
-            overlap = len(set(tokens) & combined)
-            if purpose == "guideline" and "guideline" not in source["kind"].casefold():
-                continue
-            if purpose == "interaction":
-                # Both drug names must be represented and the actual source must discuss an interaction.
-                if len(tokens) < 2 or overlap != len(tokens) or not re.search(r"\binteract\w*\b", body, re.I):
-                    continue
-            elif not title_matches and overlap < min(2, len(tokens)):
-                continue
-            elif overlap < min(2, len(tokens)) and len(tokens) > 2:
-                continue
-            key = f"{generation}:{key}"
-            lexical.append(dict(id=key, body=body, score=len(title_matches)*3 + overlap - score))
-            vectors.append(vector)
-            items[key] = source
-    if not lexical:
-        return [], "no_evidence" if opened else "index_unavailable"
-    vector_rows = []
+            if source and acceptable(source, token_set if purpose == "interaction" else wanted, purpose, published_after):
+                name = f"local:{key}"
+                bank[name] = source
+                local.append(dict(id=name, score=score, body=source["excerpt"]))
+                vectors.append(vector)
+        rankings["local:bm25"] = local
+        if local:
+            snapshots.append(("local", tuple((row["id"].removeprefix("local:"), bank[row["id"]]) for row in local),
+                              np.frombuffer(b"".join(vectors), dtype="<f4").reshape((-1, 384))))
+    except (OSError, ValueError, sqlite3.Error):
+        pass
+    order = fuse(rankings)
     mode = "lexical"
-    if MODEL_LOCK.acquire(timeout=0.25):
+    if cancelled():
+        return [], "cancelled"
+    if snapshots and MODEL_LOCK.acquire(timeout=.25):
         try:
-            matrix = np.frombuffer(b"".join(vectors), dtype="<f4").reshape((-1, 384))
-            scores = matrix @ embed(query)
-            vector_rows = [
-                dict(id=lexical[i]["id"], body=lexical[i]["body"], score=float(scores[i]))
-                for i in np.argsort(-scores, kind="stable")[:20]
-            ]
-            mode = "hybrid"
-            order = fuse({"lexical": sorted(lexical, key=lambda row: -row["score"]), "dense": vector_rows})
-            order = rerank(order, query, cross_score, min(6, len(order)), 8)
-            mode = "hybrid_reranked"
+            for i, variant in enumerate(paths[:2]):
+                if cancelled() or time.monotonic() >= timeout:
+                    break
+                vector = embed(variant)
+                ranked = []
+                for generation, rows, matrix in snapshots:
+                    scores = matrix @ vector
+                    for k in np.argsort(-scores, kind="stable")[:24]:
+                        key, source = rows[k]
+                        score = float(scores[k])
+                        if not acceptable(source, token_set if purpose == "interaction" else wanted,
+                                          purpose, published_after, score):
+                            continue
+                        name = f"{generation}:{key}"
+                        bank[name] = source
+                        ranked.append(dict(id=name, body=source["excerpt"], score=score))
+                rankings[f"dense:{i}"] = sorted(ranked, key=lambda row: -row["score"])[:30]
+            order = fuse(rankings)
+            if any(name.startswith("dense:") for name in rankings):
+                mode = "hybrid"
+            if order and not cancelled() and time.monotonic() < timeout:
+                order = rerank(order, query, cross_score, min(10, len(order)), min(8, timeout - time.monotonic()))
+                mode = "hybrid_reranked"
         except (OSError, ImportError, RuntimeError, ValueError, AttributeError):
-            order = fuse({"lexical": sorted(lexical, key=lambda row: -row["score"]), "dense": vector_rows})
+            pass
         finally:
             MODEL_LOCK.release()
-    else:
-        order = fuse({"lexical": sorted(lexical, key=lambda row: -row["score"])})
-    results = {}
+    if cancelled():
+        return [], "cancelled"
+    results, spans, context_chars = {}, set(), 0
     for row in order:
-        item = items[row.id]
-        results.setdefault(item["document"], item)
+        item = bank[row.id]
+        if item["document"] in results or item["sha256"] in spans or context_chars + len(item["excerpt"]) > 4100:
+            continue
+        results[item["document"]] = item
+        spans.add(item["sha256"])
+        context_chars += len(item["excerpt"])
         if len(results) == 3:
             break
-    return list(results.values()), mode
+    return list(results.values()), mode if results else "no_evidence" if index_opened else "index_unavailable"
+
+
+async def aeducation(query, **options):
+    flag = threading.Event()
+    try:
+        async with asyncio.timeout(25):
+            return await asyncio.to_thread(education, query, cancelled=flag.is_set, **options)
+    except TimeoutError:
+        return [], "timeout"
+    finally:
+        flag.set()

@@ -28,7 +28,7 @@ class Line(Contract):
 
 
 class Page(Contract):
-    number: int = Field(ge=1, le=3)
+    number: int = Field(ge=1, le=6)
     method: Literal["embedded_pdf_text", "plain_text", "windows_ocr", "tesseract_ocr", "paddle_ocr"]
     confidence: float | None = Field(default=None, ge=0, le=1)
     width: int | None = None
@@ -39,6 +39,8 @@ class Page(Contract):
     language: str | None = None
     preprocessing: tuple[str, ...] = ()
     timings_ms: dict[str, float] = {}
+    review_notes: tuple[str, ...] = ()
+    alternate_lines: tuple[str, ...] = Field(default=(), max_length=24)
     confidence_source: Literal[
         "tesseract_word_score", "paddle_recognition_span_score", "unavailable"
     ] = "unavailable"
@@ -49,7 +51,7 @@ class Page(Contract):
 
 class Extraction(Contract):
     sha256: str
-    pages: tuple[Page, ...] = Field(min_length=1, max_length=3)
+    pages: tuple[Page, ...] = Field(min_length=1, max_length=6)
 
     @model_validator(mode="after")
     def bounds(self):

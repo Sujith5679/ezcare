@@ -24,8 +24,10 @@ MODEL = os.environ.get("CHAT_MODEL", "").strip() or (
     "openai/gpt-oss-20b" if PROVIDER == "groq" else "medgemma2:e4b"
 )
 GROQ_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+if GROQ_KEY == "your_groq_api_key_here":
+    GROQ_KEY = ""
 OLLAMA = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
-KNOWLEDGE = path("KNOWLEDGE_DATA_PATH", "../ezcare core")
+KNOWLEDGE = path("KNOWLEDGE_DATA_PATH", "data/assets")
 DATA = ROOT / "data"
 DB = path("DATABASE_PATH", "data/ezcare.sqlite3")
 UPLOADS = DATA / "uploads"
