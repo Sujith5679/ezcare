@@ -1,0 +1,15 @@
+.env*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+data/**
+!data/knowledge/
+!data/uploads/
+!data/knowledge/.gitkeep
+!data/uploads/.gitkeep
+.env
+.env.*
+!.env.example

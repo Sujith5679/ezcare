@@ -1,0 +1,43 @@
+param([switch]$NoBrowser)
+
+$ErrorActionPreference = 'Stop'
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    $bootstrap = (Get-Command python.exe -ErrorAction Stop).Source
+    $node = (Get-Command node.exe -ErrorAction Stop).Source
+    $npm = (Get-Command npm.cmd -ErrorAction Stop).Source
+    & $bootstrap -c "import platform,sys; sys.exit(0 if sys.version_info[:2] == (3, 13) and platform.machine() == 'AMD64' else 1)"
+    if ($LASTEXITCODE -ne 0) { throw "Install 64-bit Python 3.13 for Windows." }
+    & $node -e "const [major,minor]=process.versions.node.split('.').map(Number);process.exit(major>=26 || (major===24 && minor>=15) ? 0 : 1)"
+    if ($LASTEXITCODE -ne 0) { throw "Install Node 24.15 LTS or Node 26 or later." }
+
+    $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $python)) {
+        & $bootstrap -m venv .venv
+        if ($LASTEXITCODE -ne 0) { throw "Could not create the local Python environment." }
+    }
+    $requirements = (Get-FileHash -LiteralPath 'requirements.txt').Hash
+    $pythonStamp = '.venv\ezcare-dependencies'
+    if (-not (Test-Path -LiteralPath $pythonStamp) -or (Get-Content -Raw -LiteralPath $pythonStamp).Trim() -ne $requirements) {
+        & $python -m pip install --disable-pip-version-check -r requirements.txt
+        if ($LASTEXITCODE -ne 0) { throw "Python dependency installation failed." }
+        Set-Content -LiteralPath $pythonStamp -Value $requirements
+    }
+    Push-Location -LiteralPath 'frontend'
+    try {
+        $lockHash = (Get-FileHash -LiteralPath 'package-lock.json').Hash
+        $nodeStamp = 'node_modules\.ezcare-dependencies'
+        if (-not (Test-Path -LiteralPath 'node_modules\vite\bin\vite.js') -or
+            -not (Test-Path -LiteralPath $nodeStamp) -or
+            (Get-Content -Raw -LiteralPath $nodeStamp).Trim() -ne $lockHash) {
+            & $npm ci --no-audit --no-fund
+            if ($LASTEXITCODE -ne 0) { throw "Frontend dependency installation failed." }
+            Set-Content -LiteralPath $nodeStamp -Value $lockHash
+        }
+    } finally { Pop-Location }
+
+    $arguments = @('-m', 'scripts.launch', '--node', $node)
+    if ($NoBrowser) { $arguments += '--no-browser' }
+    & $python @arguments
+    if ($LASTEXITCODE -ne 0) { throw "EzCare stopped with an error (exit code $LASTEXITCODE)." }
+} finally { Pop-Location }

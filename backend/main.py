@@ -1,0 +1,68 @@
+import asyncio
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from . import config
+from .api import accounts, chat, reports
+from .auth.demo import seed
+from .providers.chat import NATIVE_TOOLS, configured
+from .services.discovery.contracts import PLACES, SPECIALTIES, Preferences
+from .services.discovery.search import search
+
+
+@asynccontextmanager
+async def lifespan(app):
+    await asyncio.to_thread(seed)
+    yield
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+
+@app.middleware("http")
+async def local_requests(request: Request, next_handler):
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin = request.headers.get("origin")
+        if (request.headers.get("sec-fetch-site") == "cross-site"
+                or origin is not None and origin not in {config.UI_ORIGIN, "http://127.0.0.1:8780"}):
+            return JSONResponse({"detail": "Use the local EzCare application."}, 403)
+        try:
+            length = int(request.headers.get("content-length", "0"))
+        except ValueError:
+            return JSONResponse({"detail": "Invalid request length."}, 400)
+        if request.headers.get("transfer-encoding") or not 0 <= length <= 4 * 1024**2 + 8192:
+            return JSONResponse({"detail": "This request exceeds the local upload limit."}, 413)
+    response = await next_handler(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@app.get("/api/status")
+def status():
+    return {"ready": True, "provider": config.PROVIDER, "model": config.MODEL,
+            "provider_notice": configured(), "native_tools": NATIVE_TOOLS}
+
+
+@app.get("/api/discovery/options")
+def options():
+    return {"places": [{"key": key, "title": place[0]} for key, place in PLACES.items()],
+            "specialties": SPECIALTIES}
+
+
+@app.post("/api/discovery")
+async def discover(preferences: Preferences):
+    accounts.rate_limit("discovery", 15, 60)
+    if not preferences.coordinates():
+        return JSONResponse({"detail": "Select a public city or enter valid coordinates."}, 422)
+    return await search(preferences)
+
+
+for router in (accounts.router, reports.router, chat.router):
+    app.include_router(router, prefix="/api")

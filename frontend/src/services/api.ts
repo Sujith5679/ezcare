@@ -1,0 +1,78 @@
+export type Account = {
+  authenticated: boolean
+  role: 'guest' | 'patient' | 'doctor'
+  name: string
+  email: string | null
+  demo: boolean
+}
+export type Status = { provider: 'groq' | 'ollama'; model: string; provider_notice: string | null; native_tools: boolean }
+export type Citation = { title: string; url: string; excerpt: string; locator: string; attribution: string
+  license_url: string; kind: string; published_on?: string | null; revised_on?: string | null }
+export type Place = { key: string; title: string }
+export type Options = { places: Place[]; specialties: string[] }
+export type Listing = {
+  id: string; name: string; kind: string; address: string | null; distance_km: number | null
+  phone: string | null; website: string | null; map_url: string | null; directions_url: string | null
+  specialties: string[]
+  sources: { id: string; url: string; attribution: string; retrieved_at: number; source_updated_at?: string | null }[]
+}
+export type Directory = {
+  mode: string; listings: Listing[]; official: Listing[]; official_mode: string | null
+  links: { title: string; url: string }[]
+}
+export type Located = { text: string; page: number; line: number; start: number; end: number; confidence: number | null }
+export type FieldName = 'test_name' | 'value' | 'unit' | 'reference_range' | 'report_flag'
+export type Finding = Record<FieldName, Located | null> & { uncertainty: string[] }
+export type RecordItem = { title: string; note: string }
+export type LocalCard = {
+  label: string; notice?: string
+  items?: { id?: string; title?: string; note?: string; name?: string; email?: string; demo?: boolean
+    findings?: Finding[]; corrections?: Record<string, string>; pages?: { number: number; method: string; text: string }[] }[]
+}
+export type Message = {
+  role: 'user' | 'assistant'; text: string; kind?: string; provider?: string; model?: string
+  tool_calls?: string[]; citations?: Citation[]; directories?: Directory[]; local?: LocalCard[]
+  terminology?: { title: string; version: string; kind: string; source: string; license?: string
+    candidates: { code: string; name: string; type?: string }[] }[]
+}
+export type Conversation = { id: string; title: string; updated: number }
+export type ReportSummary = { id: string; label: string; saved: boolean; created: number }
+export type Report = ReportSummary & {
+  findings: Finding[]; corrections: Record<string, string>
+  pages: {
+    number: number; method: string; confidence: number | null; confidence_source: string
+    lines: { text: string }[]
+  }[]
+}
+
+export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers)
+  if (typeof options.body === 'string') headers.set('Content-Type', 'application/json')
+  let response: Response
+  try {
+    response = await fetch('/api' + path, { credentials: 'same-origin', ...options, headers })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new Error('Could not reach EzCare. Check that the local server is running.')
+  }
+  if (response.status === 204) return undefined as T
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const validation = Array.isArray(body.detail) ? body.detail.map((item: { msg?: string }) => item.msg).filter(Boolean).join(' ') : ''
+    throw new Error(typeof body.detail === 'string' ? body.detail : validation || 'The request could not be completed.')
+  }
+  return body as T
+}
+
+export function errorText(error: unknown) {
+  return error instanceof Error ? error.message : 'The request could not be completed.'
+}
+
+export function safeLink(value: string | null) {
+  if (!value) return undefined
+  try {
+    const link = new URL(value)
+    if (['https:', 'http:'].includes(link.protocol) && !link.username && !link.password) return link.href
+  } catch { return undefined }
+  return undefined
+}

@@ -1,0 +1,110 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { WorkspaceIcon } from '../components/Icon'
+import { api, errorText, type FieldName, type Report, type ReportSummary } from '../services/api'
+
+const fields: [FieldName, string][] = [
+  ['test_name', 'Test'], ['value', 'Value'], ['unit', 'Unit'], ['reference_range', 'Report range'], ['report_flag', 'Flag'],
+]
+
+export function Reports() {
+  const [list, setList] = useState<ReportSummary[]>([])
+  const [selected, setSelected] = useState<Report>()
+  const [edits, setEdits] = useState<Record<string, string>>({})
+  const [confirmed, setConfirmed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  async function load() { setList(await api<ReportSummary[]>('/reports')) }
+  useEffect(() => { void load().catch(failure => setError(errorText(failure))) }, [])
+  function show(report: Report) { setSelected(report); setEdits(report.corrections); setConfirmed(false) }
+  async function select(id: string) {
+    setBusy(true); setError(''); setNotice('')
+    try { show(await api<Report>('/reports/' + id)) } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
+  }
+  async function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const body = new FormData(form)
+    setBusy(true); setError(''); setNotice('')
+    try {
+      show(await api<Report>('/reports', { method: 'POST', body }))
+      form.reset()
+      await load()
+    } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
+  }
+  async function review(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selected) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      show(await api<Report>('/reports/' + selected.id, { method: 'PUT', body: JSON.stringify({ corrections: edits, confirmed }) }))
+      setNotice('Reviewed transcription saved.')
+      await load()
+    } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
+  }
+  async function remove(id: string) {
+    if (!window.confirm('Delete this report and its saved transcription?')) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await api('/reports/' + id, { method: 'DELETE' })
+      setSelected(undefined)
+      await load()
+    } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
+  }
+  return <section>
+    <header className="page-heading"><div><p className="eyebrow">Patient workspace</p><h1>Reports</h1><p>Upload a fictional PDF, PNG or JPEG. Up to 4 MiB and three PDF pages.</p></div></header>
+    {error && <p className="error" role="alert">{error} <a href="#dashboard">Patient dashboard</a></p>}
+    {notice && <p role="status" className="notice">{notice}</p>}
+    <div className="report-layout">
+      <aside className="stack">
+        <form className="card form" onSubmit={upload}>
+          <div className="square-icon"><WorkspaceIcon name="attach" /></div>
+          <h2>Upload report</h2>
+          <label>Printed report file<input aria-label="Printed report file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
+          <p className="muted">Handwriting is unverified. Files awaiting review expire after 24 hours.</p>
+          <button className="button" disabled={busy}>{busy ? 'Working…' : 'Extract text'}</button>
+        </form>
+        <div className="card"><h2>Your reports</h2>
+          {!list.length && <p className="muted">No reports uploaded yet.</p>}
+          {list.map(report => <button className="list-button" disabled={busy} key={report.id} onClick={() => void select(report.id)}>
+            <WorkspaceIcon name="file" /><span>{report.label}<small>{report.saved ? 'Reviewed' : 'Awaiting review'}</small></span>
+          </button>)}
+        </div>
+      </aside>
+      <section className="card">
+        {!selected ? <><h2>Transcription</h2><p className="muted">Select a report or extract a new one to review its values and source text.</p></> : <>
+          <div className="section-heading"><h2>{selected.label}</h2><a href={`/api/reports/${selected.id}/original`}>Download original</a></div>
+          <p className="muted">Compare the values with your original copy. Engine scores estimate text recognition quality.</p>
+          <form className="form" onSubmit={review}>
+            {selected.findings.map((finding, index) => <fieldset key={index}>
+              <legend>{finding.test_name?.text || `Field set ${index + 1}`}</legend>
+              <div className="field-grid">{fields.map(([key, title]) => {
+                const field = finding[key]
+                const editKey = `${index}.${key}`
+                return <label key={key}>{title}<input value={edits[editKey] ?? field?.text ?? ''} maxLength={180} onChange={event => {
+                  const value = event.target.value
+                  setEdits(current => {
+                    const result = { ...current }
+                    if (value === (field?.text || '')) delete result[editKey]
+                    else result[editKey] = value
+                    return result
+                  })
+                  setConfirmed(false)
+                }} /><small>{field ? `Original: ${field.text} · page ${field.page}, line ${field.line + 1}${field.confidence == null ? '' : ` · ${Math.round(field.confidence * 100)}% score`}` : 'Not extracted'}</small></label>
+              })}</div>
+              {finding.uncertainty.map(text => <small key={text}>{text}</small>)}
+            </fieldset>)}
+            {!selected.findings.length && <p>No recognized table fields. Review the full text below.</p>}
+            <div className="stack">{selected.pages.map(page => <details key={page.number} open={selected.findings.length === 0}>
+              <summary>Page {page.number} · {page.method.replaceAll('_', ' ')}{page.confidence === null ? '' : ` · ${Math.round(page.confidence * 100)}% score`}</summary>
+              <pre>{page.lines.map(line => line.text).join('\n')}</pre>
+            </details>)}</div>
+            <label className="check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> I reviewed this transcription against the original.</label>
+            <div className="actions"><button className="button" disabled={!confirmed || busy}>Save reviewed report</button>
+              <button className="button danger" type="button" disabled={busy} onClick={() => void remove(selected.id)}>Delete report</button></div>
+          </form>
+        </>}
+      </section>
+    </div>
+  </section>
+}

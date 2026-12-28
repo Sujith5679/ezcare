@@ -1,0 +1,91 @@
+import hashlib
+import hmac
+import re
+import secrets
+import time
+from dataclasses import dataclass
+
+from fastapi import HTTPException, Request, Response
+
+from ..database import connect, identifier
+
+COOKIE = "ezcare_simple"
+SESSION_SECONDS = 60 * 60 * 24 * 7
+EMAIL = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.I)
+
+
+@dataclass(frozen=True)
+class Actor:
+    session: str
+    id: str | None
+    email: str | None
+    role: str
+    name: str
+    demo: bool
+
+    @property
+    def owner(self):
+        return f"user:{self.id}" if self.id else f"guest:{self.session}"
+
+
+def password_hash(password, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    key = hashlib.scrypt(password.encode(), salt=salt, n=2**15, r=8, p=1, maxmem=64 * 1024**2)
+    return f"scrypt:{salt.hex()}:{key.hex()}"
+
+
+DUMMY = password_hash("timing-only dummy")
+
+
+def verify_password(password, stored):
+    _, salt, _ = stored.split(":")
+    return hmac.compare_digest(password_hash(password, bytes.fromhex(salt)), stored)
+
+
+def token_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def get_actor(request: Request):
+    token = request.cookies.get(COOKIE)
+    if not token or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+        return None
+    with connect() as db:
+        row = db.execute(
+            "SELECT s.id AS session,u.id,u.email,u.role,u.name,u.demo FROM sessions s "
+            "LEFT JOIN users u ON s.user_id=u.id WHERE s.token_hash=? AND s.expires>unixepoch()",
+            (token_hash(token),),
+        ).fetchone()
+    if row is None:
+        return None
+    return Actor(row["session"], row["id"], row["email"], row["role"] or "guest",
+                 row["name"] or "Guest", bool(row["demo"]))
+
+
+def require(request, role=None):
+    actor = get_actor(request)
+    if not actor or not actor.id:
+        raise HTTPException(401, "Sign in to continue.")
+    if role and actor.role != role:
+        raise HTTPException(403, "This action is unavailable for your account.")
+    return actor
+
+
+def new_session(request: Request, response: Response, user_id=None):
+    previous = get_actor(request)
+    token = secrets.token_urlsafe(32)
+    with connect() as db:
+        if previous:
+            remove(db, previous)
+        db.execute(
+            "INSERT INTO sessions VALUES (?,?,?,?)",
+            (identifier(), token_hash(token), user_id, int(time.time()) + SESSION_SECONDS),
+        )
+    response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,
+                        samesite="strict", path="/")
+
+
+def remove(db, actor):
+    db.execute("DELETE FROM sessions WHERE id=?", (actor.session,))
+    if not actor.id:
+        db.execute("DELETE FROM conversations WHERE owner=?", (actor.owner,))

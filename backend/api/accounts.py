@@ -1,0 +1,148 @@
+import sqlite3
+from collections import defaultdict
+from threading import Lock
+from time import monotonic
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..auth.demo import DOCTOR, PATIENT
+from ..auth.session import COOKIE, DUMMY, EMAIL, get_actor, new_session, password_hash, remove, require, verify_password
+from ..database import connect, consent, identifier, record_summary
+
+router = APIRouter()
+attempts = defaultdict(list)
+limiter_lock = Lock()
+
+
+def rate_limit(key, limit, seconds):
+    now = monotonic()
+    with limiter_lock:
+        if len(attempts) >= 2048:
+            for old in list(attempts):
+                attempts[old] = [attempt for attempt in attempts[old] if now - attempt[0] < attempt[1]]
+                if not attempts[old]:
+                    del attempts[old]
+            if len(attempts) >= 2048 and key not in attempts:
+                raise HTTPException(429, "The local request limit was reached.")
+        history = [attempt for attempt in attempts[key] if now - attempt[0] < attempt[1]]
+        if len(history) >= limit:
+            raise HTTPException(429, "Too many requests. Wait and try again.")
+        attempts[key] = [*history, (now, seconds)]
+
+
+class Login(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=False, extra="forbid")
+    email: str = Field(min_length=4, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class Signup(Login):
+    name: str = Field(min_length=1, max_length=70)
+    role: Literal["patient", "doctor"] = "patient"
+
+
+class Profile(BaseModel):
+    name: str = Field(min_length=1, max_length=70, pattern=r"^\s*\S")
+
+
+class Consent(BaseModel):
+    granted: bool
+
+
+@router.get("/session")
+def session(request: Request):
+    actor = get_actor(request)
+    return {
+        "authenticated": bool(actor and actor.id),
+        "role": actor.role if actor else "guest",
+        "name": actor.name if actor else "Guest",
+        "email": actor.email if actor else None,
+        "demo": bool(actor and actor.demo),
+    }
+
+
+@router.post("/guest", status_code=204)
+def guest(request: Request, response: Response):
+    if get_actor(request) is None:
+        rate_limit("guest", 60, 60)
+        new_session(request, response)
+
+
+@router.post("/register", status_code=201)
+def register(payload: Signup, request: Request, response: Response):
+    rate_limit("register", 12, 60)
+    email = payload.email.strip().lower()
+    if not EMAIL.fullmatch(email) or email in {PATIENT, DOCTOR}:
+        raise HTTPException(422, "Enter a valid, non-demo email address.")
+    if len(payload.password) < 12 or not payload.name.strip():
+        raise HTTPException(422, "Enter your display name and a password of at least 12 characters.")
+    user = identifier()
+    hashed = password_hash(payload.password)
+    try:
+        with connect() as db:
+            db.execute("INSERT INTO users(id,email,password,role,name) VALUES(?,?,?,?,?)",
+                       (user, email, hashed, payload.role, payload.name.strip()))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "That account could not be registered.") from None
+    new_session(request, response, user)
+    return {"role": payload.role}
+
+
+@router.post("/login", status_code=204)
+def login(payload: Login, request: Request, response: Response):
+    rate_limit("login", 20, 60)
+    with connect() as db:
+        row = db.execute("SELECT id,password FROM users WHERE email=?", (payload.email.strip().lower(),)).fetchone()
+    if not verify_password(payload.password, row["password"] if row else DUMMY) or not row:
+        raise HTTPException(401, "Email or password is incorrect.")
+    new_session(request, response, row["id"])
+
+
+@router.post("/logout", status_code=204)
+def logout(request: Request, response: Response):
+    actor = get_actor(request)
+    if actor:
+        with connect() as db:
+            remove(db, actor)
+    response.delete_cookie(COOKIE, samesite="strict", httponly=True)
+
+
+@router.patch("/profile", status_code=204)
+def profile(payload: Profile, request: Request):
+    actor = require(request)
+    with connect() as db:
+        db.execute("UPDATE users SET name=? WHERE id=?", (payload.name.strip(), actor.id))
+
+
+@router.get("/dashboard")
+def dashboard(request: Request):
+    actor = require(request)
+    with connect() as db:
+        if actor.role == "patient":
+            allowed = consent(db, actor.id, "records")
+            reports = db.execute(
+                "SELECT id,label FROM reports WHERE patient=? AND saved=1 ORDER BY created DESC,id", (actor.id,)
+            ).fetchall() if allowed else []
+            return {"consent": allowed, "records": record_summary(db, actor.id) if allowed else {},
+                    "report_count": len(reports), "reports": [dict(row) for row in reports[:3]]}
+        patients = db.execute("""
+            SELECT u.id,u.name,u.demo FROM users u JOIN consents c ON c.patient=u.id
+            JOIN consents p ON p.patient=u.id AND p.scope='records' AND p.grantee='self' AND p.granted=1
+            WHERE c.scope='doctor' AND c.grantee=? AND c.granted=1 AND u.role='patient' ORDER BY u.name
+        """, (actor.id,))
+        return {"patients": [{**dict(row), "records": record_summary(db, row["id"])} for row in patients]}
+
+
+@router.put("/consent/records", status_code=204)
+def records_consent(payload: Consent, request: Request):
+    actor = require(request, "patient")
+    with connect() as db:
+        db.execute(
+            "INSERT INTO consents(patient,scope,grantee,granted) VALUES (?,'records','self',?) "
+            "ON CONFLICT(patient,scope,grantee) DO UPDATE SET granted=excluded.granted,updated=unixepoch()",
+            (actor.id, payload.granted),
+        )
+        if not payload.granted:
+            db.execute("DELETE FROM reports WHERE patient=? AND saved=0", (actor.id,))
