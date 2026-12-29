@@ -15,6 +15,7 @@ export type Options = { places: Place[]; specialties: string[] }
 export type Listing = {
   id: string; name: string; kind: string; address: string | null; distance_km: number | null
   phone: string | null; website: string | null; map_url: string | null; directions_url: string | null
+  opening_hours?: string | null; consultation_fee_inr?: number | null
   specialties: string[]
   sources: { id: string; url: string; attribution: string; retrieved_at: number; source_updated_at?: string | null }[]
 }
@@ -33,6 +34,7 @@ export type LocalCard = {
 }
 export type Message = {
   card_version?: number; cards?: ChatCard[]
+  fallback?: 'primary_unavailable'
   clear_workspace?: boolean
   source_claims?: { text: string; citation: number }[]
   role: 'user' | 'assistant'; text: string; kind?: string; provider?: string; model?: string

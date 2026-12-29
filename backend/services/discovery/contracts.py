@@ -74,7 +74,7 @@ class Preferences(Contract):
     budget_inr: int | None = Field(default=None, strict=True, ge=0, le=100000)
     wheelchair: bool | None = Field(default=None, strict=True)
     preferred_id: str | None = Field(default=None, max_length=100, pattern=r"^[a-zA-Z0-9:_-]+$")
-    directory_query: str | None = Field(default=None, max_length=80, pattern=r"^[A-Za-z0-9 .,&-]+$")
+    directory_query: str | None = Field(default=None, max_length=80, pattern=r"^[\p{L}\p{M}\p{N} .,&'-]+$")
     live: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
@@ -131,6 +131,7 @@ class Listing(Contract):
     longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
     phone: str | None = Field(default=None, max_length=120)
     website: str | None = Field(default=None, max_length=500)
+    opening_hours: str | None = Field(default=None, max_length=160)
     specialties: tuple[str, ...] = ()
     languages: tuple[str, ...] = ()
     consultation_fee_inr: int | None = Field(default=None, ge=0, le=100000)
@@ -153,6 +154,7 @@ class Listing(Contract):
             "longitude",
             "phone",
             "website",
+            "opening_hours",
             "specialties",
             "languages",
             "consultation_fee_inr",

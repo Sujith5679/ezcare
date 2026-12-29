@@ -1,5 +1,15 @@
 # EzCare Simple plan
 
+## V0.4.1 Track B
+
+1. Reproduce upload failures and capture the frozen OCR, retrieval and application baselines.
+2. Make attachment validation and diagnostics actionable. Retain the bounded worker, original files and correction history.
+3. Add a constrained model planning step to the existing care graph. Keep emergency screening, actor and profile selection, consent and write confirmation under backend control.
+4. Improve grounded medical replies, public source discovery and Tamil entry points. Verify the two installed inference paths without sharing private data.
+5. Provision the local fictional patient and clinician journey, verify it in the browser, and record release gaps and evidence in the Track B report.
+
+Acceptance includes readable large phone images, classified errors for invalid content, safe offline and provider-outage behavior, multilingual and multi-step routing, source-labelled discovery, and an approved in-app booking and draft visible in both workspaces. Clinical validation and external booking require separate authorization.
+
 ## V0.4 conversational integration
 
 Start from the existing application handlers and run the principal guest, patient, clinician and operator workflows through chat. Verify session-bound confirmations, consent at execution and synchronization with the dashboard. Preserve the V0.3 engineering baselines. [Tool matrix](docs/TOOL_REGISTRY.md) · [Verification](docs/CONVERSATIONAL_E2E_TEST_REPORT.md)

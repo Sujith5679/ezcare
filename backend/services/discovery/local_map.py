@@ -54,7 +54,7 @@ class LocalMap:
             km = distance(origin, (row.latitude, row.longitude))
             if (
                 km <= preferences.radius_km
-                and all(term in f"{row.name} {row.address or ''}".casefold() for term in terms)
+                and all(term in f"{row.name} {' '.join(row.aliases)} {row.address or ''}".casefold() for term in terms)
                 and (
                     not preferences.specialty or preferences.specialty in row.specialties
                 )

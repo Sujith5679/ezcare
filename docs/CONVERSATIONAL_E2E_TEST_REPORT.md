@@ -1,4 +1,25 @@
-# V0.4 conversational verification
+# Conversational verification
+
+## V0.4.1 Track B
+
+The baseline was Simple commit `98d1543`. The current suite passed 38 backend checks, six frontend checks and the TypeScript/Vite production build. The connected Edge walkthrough used an isolated SQLite database with the two fictional Track B accounts. It covered Tamil emergency guidance, a patient chat booking and confirmation, the corresponding doctor schedule, the authorized report and original download in chat, and the clinical draft page at desktop and mobile widths.
+
+| Check | Observation |
+| --- | --- |
+| Phone-photo uploads | A fictional 3024 × 4032 PNG returned a generic extraction error as `image/png` and a 415 under the generic MIME type at baseline. The current chat accepted the original bytes under `application/octet-stream` and extracted both expected laboratory values after validating image dimensions. |
+| Intent recognition | The nine fixed prompts scored 5/9 on deterministic routing, 8/9 on the first hybrid pass and 9/9 on the final hybrid pass. The final planner calls took 9.2–20.2 s. |
+| OCR | Exact printed rows improved from 28/30 to 29/30. The frozen three-page scan improved from 7/9 to 8/9. Numeric values and units were exact on 30/30 rows. The remaining row had an unreadable reference interval. Median fixture time was 10.77 s, down from 12.49 s. |
+| Retrieval | Precision@3 was 0.4667, recall@3 0.80, MRR 0.75 and nDCG@3 0.7631. All 23 citations passed integrity checks and the unsupported test queries returned no evidence. In this run, median warm retrieval was 0.086 s and the cold query took 7.36 s. |
+| General routing | The configured Groq service rejected access to its model. The restarted application returned a newly generated Ollama response with the local fallback label in 15.1 s. |
+| Medical routing | The installed `medgemma2:e4b` generated a cited educational answer in 8.0 s and explained the fictional doctor's scoped report in 29.9 s. One private blood-pressure probe returned the existing sourced guidance when local generation did not produce an accepted explanation. |
+| Emergency and authorization | The Tamil chest-pain and breathing-difficulty paraphrase returned the emergency response in 0.04 s without inference. The fictional high-glucose and HbA1c probe received immediate sourced guidance in 0.01 s without inference. Regression checks verify emergency interruption, session and profile isolation, revoked report sharing during generation and at-most-once booking confirmation. [India emergency helpline](https://www.india.gov.in/directory/helpline?_rsc=1k35s) |
+| Public discovery | Read-only OpenStreetMap returned 12 mapped results each in Chennai and Delhi. Institutional results were labelled as cached. |
+
+The [intent evaluation](INTENT_ROUTING_EVALUATION.md), [model comparison](MODEL_COMPARISON.md), [integration review](API_MCP_INTEGRATIONS.md) and [Track B report](TRACK_B_COMPLETION_REPORT.md) document the fixtures and remaining limitations.
+
+To repeat the Track B browser test, provision the two accounts against a fresh isolated SQLite database, start that instance, and run `node.exe scripts/browser-smoke.mjs` with `EZCARE_TRACK_B_BROWSER=1` and its `EZCARE_UI_PORT`. The script confirms a booking, so use a fresh fixture database for each full run. Captures are written to the ignored `data/browser-checks` folder.
+
+## Historical V0.4 verification
 
 Baseline is Simple commit `9361001` plus the subsequently committed Core retirement work. Tests used fictional records and ignored SQLite databases. No new datasets or model weights were installed.
 

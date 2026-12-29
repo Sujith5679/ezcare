@@ -4,11 +4,13 @@ The guest entry point and patient sign-in open the health assistant. Doctor and 
 
 ## Request flow
 
-1. A deterministic emergency and scope check runs before model inference or authorized tools. The LangGraph care flow classifies supported requests, resolves selected profile or consultation context, then invokes the local workflow. It handles up to three explicit clauses. The existing LangGraph model/tool loop handles eligible general and public requests.
+1. A deterministic emergency and scope check runs before inference. The care graph handles explicit actions and can ask MedGemma for a plan when a workspace request is ambiguous. The validated plan holds up to three workflow steps. It exposes role-filtered tools and required context, and leaves profile selection and consequential confirmations with the server.
 2. The typed registry invokes the same signed-in FastAPI handlers used by the dashboard. Each handler rechecks the account, role, current profile or case and consent at execution. Only explicit registry handlers are callable. Models cannot execute registry writes or supply arbitrary routes or SQL.
 3. The assistant emits version 1 cards containing bounded text, table rows, structured form fields and opaque action IDs. React renders fixed components and validates links. The model does not supply markup or action definitions.
 4. Selecting a write prepares the typed values and issues a separate confirmation bound to session, conversation, revision and expiry. The final request claims it atomically in SQLite and then calls the normal write handler. Duplicate confirms receive the prior result or a conflict. A running or uncertain action is never automatically retried. The dashboard reads the same record on navigation.
 5. Private record cards and form results are transient. The transcript stores a neutral workspace message and the minimum context needed to resolve the next step. Private record values stay out of provider history. Read tools reload data on request and recheck access. Patients can ask to switch profiles and confirm the selection in chat.
+
+6. Authorized report explanations and clinician chart draft summaries use bounded source rows. The server rechecks current access and the source snapshot after local generation. Public discovery keeps fresh, recent and snapshot results labelled separately.
 
 Cards expire after 15 minutes. Cancelling an action before confirmation prevents it from running. A confirmed action has the normal authorization and conflict checks. An unexpected process exit between the database mutation and receipt finalization leaves the action in an uncertain state. Users can check the dashboard before submitting a new transaction.
 

@@ -1,8 +1,14 @@
 # EzCare Simple verification
 
+## V0.4.1 Track B
+
+The current implementation adds validated local planning, grounded medical explanations, phone-photo upload handling, named directory searches, clearer result provenance, Tamil entry points, and two connected local fictional accounts. The live browser journey checked Tamil emergency guidance, a patient’s confirmed internal booking, the matching doctor schedule, a shared report and an existing draft. The current suite passed 38 backend tests, six frontend checks and the production build. The installed MedGemma model generated a live shared-report explanation. The configured Groq service rejected access and the on-device fallback generated a live reply.
+
+[Track B report](docs/TRACK_B_COMPLETION_REPORT.md) · [Intent evaluation](docs/INTENT_ROUTING_EVALUATION.md) · [Integration review](docs/API_MCP_INTEGRATIONS.md)
+
 ## V0.4 chat and portal refinement
 
-The default chat accepts natural-language requests and batches of PDF, PNG and JPEG files. It asks for online assistance consent only when needed. Private charts and document processing use local services. The patient and doctor portals use the archived Core layouts and Simple’s live appointments, records, measurements, notifications and review queues. The reference screenshots came from the research archive and the relevant historical components came from the preserved Git bundle.
+The V0.4 browser run exercised natural-language requests and PDF, PNG and JPEG uploads. Private charts and document processing used local services. The patient and doctor portals use the archived Core layouts and Simple’s appointments, records, measurements, notifications and review queues. The reference screenshots came from the research archive and the relevant historical components came from the preserved Git bundle.
 
 The V0.4 Edge run covered keyboard input, attachment preview and removal, stop and retry, appointment and care-plan synchronization, and all four roles. The V0.3 Edge regression passed guest transfer, Hindi emergency guidance, credential review, booking and follow-up. Groq and the installed `medgemma2:e4b` both responded in the same live test conversation using fictional and public prompts. [Verification report](docs/CONVERSATIONAL_E2E_TEST_REPORT.md)
 
@@ -10,7 +16,7 @@ The V0.4 Edge run covered keyboard input, attachment preview and removal, stop a
 
 Guest and patient sessions open in the assistant. Versioned cards use the existing authorized application APIs for local record views, report handling, measurements, care coordination, clinical review and admin operations. Recurring tasks and appointment alerts remain local. Groq general chat and optional operator-managed Ollama medical assistance are separately configurable. [Current verification](docs/CONVERSATIONAL_E2E_TEST_REPORT.md)
 
-Verification recorded 27 backend checks, five frontend checks, the production build, both V0.3 and V0.4 Edge journeys, live Groq including native hospital search, and the frozen retrieval and printed OCR suites. The operator-managed Ollama listener was unavailable. Printed OCR recovered 28/30 exact rows, including seven of nine in its three-page scan.
+The initial V0.4 verification recorded 27 backend checks, five frontend checks, the production build, both V0.3 and V0.4 Edge journeys, live Groq including native hospital search, and the frozen retrieval and printed OCR suites. The Ollama listener was unavailable for that run. Printed OCR recovered 28/30 exact rows, including seven of nine in its three-page scan.
 
 ## Core retirement
 

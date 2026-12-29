@@ -18,6 +18,7 @@ from ..services.chat_actions import Interaction, expose_cards, interact
 from ..auth.session import get_actor
 from ..database import connect, identifier
 from ..providers.chat import ProviderError
+from ..services.documents.limits import MAX_ATTACHMENTS
 from ..tools.assistant import private_result
 from .accounts import rate_limit
 from .reports import LIMIT, extract_document, read_document, upload, upload_report
@@ -31,6 +32,8 @@ PRIVATE_FOLLOWUP = re.compile(
     r"what (?:should|can) i do(?: now)?|should i worry|"
     r"(?:(?:now|still|again)\s+)?\d{1,4}(?:\.\d+)?(?:\s+(?:is\s+)?(?:low|high|normal))?)[?.!]*$", re.I,
 )
+INDIC_TEXT = re.compile(r"[\u0900-\u097f\u0b80-\u0bff]")
+PUBLIC_SALUTATION = re.compile(r"(?:வணக்கம்|नमस्ते|नमस्कार|ஹலோ|हैलो)[!. ]*")
 
 
 def actor_for(request):
@@ -82,7 +85,7 @@ class Message(BaseModel):
     text: str = Field(min_length=1, max_length=1800)
     conversation: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     mode: Literal["ask", "records", "evidence", "laboratory", "medication", "match"] = "ask"
-    language: Literal["en", "hi"] = "en"
+    language: Literal["en", "hi", "ta"] = "en"
     cloud: bool = True
     local_only: bool = False
     records: bool = False
@@ -121,7 +124,11 @@ async def while_connected(request, operation, *, timeout):
 @router.post("/message")
 async def message(payload: Message, request: Request):
     actor = actor_for(request)
-    critical = bool(EMERGENCY.search(normalized(payload.text)))
+    clean = normalized(payload.text)
+    language = payload.language
+    if language == "en" and INDIC_TEXT.search(clean):
+        language = "ta" if re.search(r"[\u0b80-\u0bff]", clean) else "hi"
+    critical = bool(EMERGENCY.search(clean))
     if not critical:
         rate_limit(f"chat:{actor.owner}", 12, 60)
         rate_limit("chat_total", 30, 60)
@@ -148,7 +155,8 @@ async def message(payload: Message, request: Request):
                 history.append({"role": row["role"], "content": row["text"][:850]})
     if not critical:
         pending.add(actor.owner)
-    cloud_allowed = payload.cloud and not payload.local_only
+    cloud_allowed = (payload.cloud and not payload.local_only
+                     and (not INDIC_TEXT.search(clean) or bool(PUBLIC_SALUTATION.fullmatch(clean))))
     previous_context = previous.get("_context", {})
     if payload.profile and previous_context.get("profile") and payload.profile != previous_context["profile"]:
         previous_context = {}
@@ -157,19 +165,21 @@ async def message(payload: Message, request: Request):
         reply = None
         if payload.mode == "ask" and not critical:
             reply = glucose_reply(payload.text, previous_context) or pressure_reply(
-                payload.text, previous_context, payload.language,
+                payload.text, previous_context, language,
             )
             if reply and reply.get("_guidance"):
-                generated = await explain(payload.text, reply["citations"], payload.language,
+                generated = await explain(payload.text, reply["citations"], language,
                                           observed=reply.get("_observed", ""), personal=True)
                 if generated:
                     reply.update(text=f"{generated}\n\n{reply['_guidance']}", provider="ollama", model=config.LOCAL_MEDICAL_MODEL or config.MODEL)
             if reply is None and previous_context.get("document") and re.fullmatch(
                     r"(?:what does (?:that|it) mean|explain (?:that|it|this|the report)(?: simply)?|show me more|what about that)[?.!]*",
                     normalized(payload.text), re.I):
-                reply = await report_view(request, actor, {"report": previous_context["document"], "explain": True})
+                reply = await report_view(request, actor, {"report": previous_context["document"], "explain": True,
+                                                         "care": previous_context.get("params", {}).get("care"),
+                                                         "question": payload.text, "language": language})
             elif reply is None:
-                reply = await converse(payload.text,request,actor,profile,previous_context)
+                reply = await converse(payload.text, request, actor, profile, previous_context, language)
         if reply is None:
             # An ambiguous follow-up to a private turn cannot be sent online.
             clean = normalized(payload.text)
@@ -182,13 +192,13 @@ async def message(payload: Message, request: Request):
                 return {"kind": "scope", "text": "Which part would you like me to clarify?"}, [], []
             reply = await run(payload.text, history, actor, mode=payload.mode,
                           cloud=cloud_allowed, records=payload.records,
-                          evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"),language=payload.language)
+                          evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"),language=language)
         tools = reply.pop("private_tools", [])
         return reply, tools, [await private_result(name, actor, profile) for name in tools]
 
     try:
         reply, used_tools, local_cards = await while_connected(
-            request, answer(), timeout=120 if config.PROVIDER == "ollama" else 65,
+            request, answer(), timeout=120 if config.PROVIDER == "ollama" else max(65, config.LOCAL_MEDICAL_TIMEOUT + 32),
         )
     except ProviderError as error:
         raise HTTPException(503, str(error)) from None
@@ -254,7 +264,7 @@ async def action(conversation: str, payload: Interaction, request: Request):
 async def attachments(
     request: Request, files: list[UploadFile] = File(...), batch: str = Form(pattern=r"^[a-f0-9]{32}$"),
     text: str = Form("", max_length=1800), conversation: str | None = Form(None, pattern=r"^[a-f0-9]{32}$"),
-    profile: str | None = Form(None, pattern=r"^[a-f0-9]{32}$"), language: Literal["en", "hi"] = Form("en"),
+    profile: str | None = Form(None, pattern=r"^[a-f0-9]{32}$"), language: Literal["en", "hi", "ta"] = Form("en"),
 ):
     actor = actor_for(request)
     clean = normalized(text)
@@ -262,8 +272,8 @@ async def attachments(
         return await message(Message(text=text, conversation=conversation, language=language), request)
     if actor.role not in {"guest", "patient", "doctor"}:
         raise HTTPException(403, "Document review is available in patient and clinician workspaces.")
-    if not 1 <= len(files) <= 3 or sum(file.size or 0 for file in files) > LIMIT:
-        raise HTTPException(413, "Attach up to three files totaling 4 MiB.")
+    if not 1 <= len(files) <= MAX_ATTACHMENTS or sum(file.size or 0 for file in files) > LIMIT:
+        raise HTTPException(413, "Attach up to three files totaling 8 MiB.")
     rate_limit(f"attachment-batches:{actor.owner}", 6, 60)
     rate_limit("attachment_batches_global", 24, 60)
     if actor.owner in pending or len(pending) >= 4:
@@ -335,8 +345,12 @@ async def attachments(
                         ]))
                 else:
                     document = await upload_report(request, file, profile, language, receipt=receipt)
-                    response = await report_view(request, actor, {"report": document["id"], "prescription": prescription})
+                    response = await report_view(request, actor, {"report": document["id"], "prescription": prescription,
+                                                                  "explain": bool(re.search(r"\b(?:explain|interpret|what does)\b", clean, re.I)),
+                                                                  "question": text, "language": language})
                     cards.extend(response["cards"])
+                    if response.get("provider") == "ollama":
+                        cards.insert(0, card("Report explanation", response["text"]))
                     documents.append(document["id"])
                 if compare and document:
                     corrections = document.get("corrections", {})
@@ -356,7 +370,7 @@ async def attachments(
 
     pending.add(actor.owner)
     try:
-        cards, failed, documents = await while_connected(request, process(), timeout=120)
+        cards, failed, documents = await while_connected(request, process(), timeout=180)
     finally:
         pending.discard(actor.owner)
     if not cards:
@@ -393,7 +407,7 @@ async def attachments(
 
 @router.post("/report")
 async def chat_report(request: Request,file: UploadFile=File(...),conversation: str | None=None,
-                      profile: str | None=None,language: Literal["en","hi"]="en"):
+                      profile: str | None=None,language: Literal["en","hi","ta"]="en"):
     actor=actor_for(request)
     is_new=not conversation
     with connect() as db:

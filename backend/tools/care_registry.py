@@ -39,6 +39,7 @@ TOOLS = {
     "profile": Tool(workspace.read_profile, PATIENT, "Health profile", "profile consent"),
     "report_list": Tool(reports.reports, RECORDS, "Reports", "profile consent or guest session"),
     "report": Tool(reports.get_report, RECORDS, "Report extraction", "profile consent or guest session"),
+    "shared_report": Tool(care.report_detail, DOCTOR, "Shared report extraction", "accepted case reports scope"),
     "comparison": Tool(care.compare_reports, DOCTOR, "Literal comparison", "accepted case reports scope"),
     "timeline": Tool(longitudinal.read_timeline, PATIENT, "Timeline", "profile consent"),
     "monitoring": Tool(longitudinal.care_timeline, DOCTOR, "Shared care timeline", "accepted case and category"),

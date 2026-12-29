@@ -11,6 +11,7 @@ from .auth.demo import seed
 from .providers.chat import NATIVE_TOOLS, configured, medical_model
 from .services.discovery.contracts import PLACES, SPECIALTIES, Preferences
 from .services.discovery.search import search
+from .services.documents.limits import UPLOAD_BYTES
 from .services.scheduler import run_due, schedule
 
 
@@ -42,7 +43,9 @@ async def local_requests(request: Request, next_handler):
             length = int(request.headers.get("content-length", "0"))
         except ValueError:
             return JSONResponse({"detail": "Invalid request length."}, 400)
-        if request.headers.get("transfer-encoding") or not 0 <= length <= 4 * 1024**2 + 8192:
+        limit = (UPLOAD_BYTES + 8192 if request.url.path in {"/api/reports", "/api/conversations/attachments",
+                 "/api/conversations/report"} else 4 * 1024**2 + 8192)
+        if request.headers.get("transfer-encoding") or not 0 <= length <= limit:
             return JSONResponse({"detail": "This request exceeds the local upload limit."}, 413)
     response = await next_handler(request)
     response.headers["Cache-Control"] = "no-store"

@@ -21,5 +21,6 @@ export function LanguagePicker() {
   return <select className="language-picker" aria-label={t('Language')} value={language}
     onChange={event=>choose(asLanguage(event.target.value))}>
     <option value="en" lang="en">English</option><option value="hi" lang="hi">हिन्दी</option>
+    <option value="ta" lang="ta">தமிழ்</option>
   </select>
 }

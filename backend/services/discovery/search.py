@@ -54,7 +54,7 @@ async def live_map(origin, radius, kinds):
     key = ("osm", origin, radius, kinds)
     async with network:
         if key in cache and cache[key][0] > time.monotonic():
-            return cache[key][1]
+            return cache[key][1], False
         # The only public coordinates sent are fixed, user-requested city centres.
         lat, lon = origin
         tags = "|".join(TAGS[kind] for kind in kinds)
@@ -67,7 +67,7 @@ async def live_map(origin, radius, kinds):
         if len(cache) >= 64:
             cache.clear()
         cache[key] = (time.monotonic() + 900, rows)
-        return rows
+        return rows, True
 
 
 def cached_official(place):
@@ -103,7 +103,7 @@ async def official(place, *, live):
         async with asyncio.timeout(14), network:
             key = ("official_delhi",)
             if key in cache and cache[key][0] > time.monotonic():
-                return cache[key][1], "live_official"
+                return cache[key][1], "recent_official"
             async with httpx.AsyncClient(timeout=8, trust_env=False, headers={"User-Agent": USER_AGENT}) as client:
                 robots = RobotFileParser(ROBOTS)
                 policy = await read_url(client, ROBOTS, limit=128_000, missing_allowed=True)
@@ -137,20 +137,21 @@ async def search(preferences: Preferences):
 
     def matches(row):
         return (row.kind in kinds
-                and all(term in f"{row.name} {row.address or ''}".casefold() for term in query)
+                and all(term in f"{row.name} {' '.join(row.aliases)} {row.address or ''}".casefold() for term in query)
                 and (not preferences.specialty or preferences.specialty in row.specialties))
 
     rows, mode = [], "unavailable"
     if config.LIVE and preferences.live and preferences.latitude is None:
         try:
             async with asyncio.timeout(12):
+                source_rows, fetched = await live_map(origin, radius, kinds)
                 rows = [
-                    row for row in await live_map(origin, radius, kinds) if matches(row)
+                    row for row in source_rows if matches(row)
                     and row.latitude is not None and row.longitude is not None
                     and distance(origin, (row.latitude, row.longitude)) <= radius
                 ]
             if rows:
-                mode = "live_openstreetmap"
+                    mode = "live_openstreetmap" if fetched else "recent_openstreetmap"
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError):
             pass
     if not rows:
@@ -166,7 +167,12 @@ async def search(preferences: Preferences):
     if "hospital" in kinds and preferences.place and preferences.latitude is None and not preferences.specialty:
         institution_rows, official_mode = await official(preferences.place, live=preferences.live)
         institutions = [listing(row, origin) for row in institution_rows if matches(row)][:8]
-    ranked = sorted(deduplicate(rows), key=lambda row: distance(origin, (row.latitude, row.longitude)))
+    ranked = sorted(deduplicate(rows), key=lambda row: (
+        0 if query and " ".join(query) == row.name.casefold() else 1,
+        distance(origin, (row.latitude, row.longitude)),
+        -sum(bool(value) for value in (row.address, row.phone, row.website, row.opening_hours)),
+        row.id,
+    ))
     return {
         "mode": mode,
         "listings": [listing(row, origin) for row in ranked[:12]],

@@ -8,7 +8,10 @@ function Rows({ rows }: { rows: Listing[] }) {
     <h3>{row.name}</h3>
     <p>{row.address || 'Address unavailable'}</p>
     {row.specialties.length > 0 && <p className="muted">{row.specialties.join(', ').replaceAll('_', ' ')}</p>}
-    {row.phone && <p>{row.phone}</p>}
+    {row.phone && <p>{/^[+\d() .-]{7,24}$/.test(row.phone) ?
+      <a href={'tel:' + row.phone.replace(/[^+\d]/g, '')}>{row.phone}</a> : row.phone}</p>}
+    {row.opening_hours && <p>Listed hours · {row.opening_hours}</p>}
+    {row.consultation_fee_inr != null && <p>Listed fee · ₹{row.consultation_fee_inr}</p>}
     <div className="text-links">
       {row.map_url && <a href={safeLink(row.map_url)} target="_blank" rel="noreferrer">Map</a>}
       {row.directions_url && <a href={safeLink(row.directions_url)} target="_blank" rel="noreferrer">Directions</a>}
@@ -22,6 +25,7 @@ function Rows({ rows }: { rows: Listing[] }) {
 export function DirectoryCards({ result }: { result: Directory }) {
   const caption: Record<string, string> = {
     live_openstreetmap: 'OpenStreetMap live lookup',
+    recent_openstreetmap: 'Recent OpenStreetMap results',
     cached_openstreetmap: 'Cached India OpenStreetMap directory',
     unavailable: 'Map directory unavailable',
   }
@@ -29,7 +33,8 @@ export function DirectoryCards({ result }: { result: Directory }) {
     <h3>{caption[result.mode] || 'Map directory'}</h3>
     {result.listings.length ? <Rows rows={result.listings} /> : <p>No mapped listings matched these filters.</p>}
     {result.official.length > 0 && <>
-      <h3>{result.official_mode === 'live_official' ? 'Live institutional directory' : 'Cached institutional directory'}</h3>
+      <h3>{result.official_mode === 'live_official' ? 'Live institutional directory' :
+        result.official_mode === 'recent_official' ? 'Recent institutional directory results' : 'Cached institutional directory'}</h3>
       <p className="muted">These entries have no mapped distance. Verify availability and contact details with the source.</p>
       <Rows rows={result.official} />
     </>}

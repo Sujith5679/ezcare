@@ -34,6 +34,7 @@ class Place(Arguments):
     place: Literal[tuple(PLACES)]
     specialty: Literal[tuple(SPECIALTIES)] | None = None
     radius_km: float = Field(default=5, ge=0.5, le=15)
+    query: str | None = Field(default=None, max_length=80, pattern=r"^[\p{L}\p{M}\p{N} .,&'-]+$")
 
 
 PRIVATE = {"patient_profile", "medical_history", "patient_medications", "medical_reports", "report_ocr",
@@ -227,7 +228,7 @@ async def tool_call(name, wire, *, allow_private, purpose):
             # Every outcome uses the same provider payload. Values and even counts stay local.
             return {"status": "local_view"}, ("private", name)
         if name in {"doctor_search", "hospital_search"}:
-            prefs = Preferences(place=args.place, specialty=args.specialty, radius_km=args.radius_km,
+            prefs = Preferences(place=args.place, specialty=args.specialty, radius_km=args.radius_km, directory_query=args.query,
                                 kinds=("doctor",) if name == "doctor_search" else ("hospital", "clinic"), live=True)
             result = await search(prefs)
             return {"status": result["mode"], "count": len(result["listings"])}, ("directory", result)

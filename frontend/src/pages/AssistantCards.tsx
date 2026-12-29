@@ -32,7 +32,9 @@ export type Values = Record<string, string | string[]>
 export type Interact = (action: ChatAction, event: 'select' | 'confirm' | 'cancel', values?: Values) => Promise<boolean>
 
 function cardLink(href: string) {
-  if (/^#[a-z][a-z-]*(?:\?[\w%&=:-]+)?$/.test(href) || /^\/api\/(?:reports\/[a-f0-9]{32}\/original|admin\/documents\/[a-f0-9]{32})$/.test(href)) return href
+  const originalReport = /^\/api\/(?:care\/[a-f0-9]{32}\/)?reports\/[a-f0-9]{32}\/original$/
+  if (/^#[a-z][a-z-]*(?:\?[\w%&=:-]+)?$/.test(href) || originalReport.test(href) ||
+      /^\/api\/admin\/documents\/[a-f0-9]{32}$/.test(href)) return href
   return safeLink(href)
 }
 

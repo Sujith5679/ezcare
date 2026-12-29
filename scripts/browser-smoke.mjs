@@ -156,7 +156,54 @@ try {
     await screen(temporary ? 'temporary-report' : 'report')
   }
 
-  if (process.env.EZCARE_CHAT_PRIVACY_BROWSER === '1') {
+  if (process.env.EZCARE_TRACK_B_BROWSER === '1') {
+    const accounts = JSON.parse(await readFile('data/track-b-credentials.json', 'utf8'))
+    async function ask(text, translated = false) {
+      await formValue(translated ? 'textarea[aria-label="செய்தி"]' : 'textarea[aria-label=Message]', text)
+      await submit(translated ? 'அனுப்பு' : 'Send')
+    }
+    await waitText('Health assistant')
+    await formValue('.language-picker', 'ta')
+    await waitText('சுகாதார உதவியாளர்')
+    await ask('மார்பு வலி மற்றும் மூச்சு திணறல்', true)
+    await waitText('112 எண்ணை')
+    await formValue('.language-picker', 'en')
+    await waitText('Health assistant')
+    await signIn('patient1@ezcare.test', 'Ananya Subramanian', accounts['patient1@ezcare.test'])
+    await navigate('dashboard', 'Upcoming appointments')
+    await waitText('Dr. Priya Raman')
+    await screen('track-b-patient')
+    await navigate('reports', 'Medical records')
+    await waitText('Fictional routine lab panel.pdf')
+    await navigate('assistant', 'Health assistant')
+    await ask('Book an appointment')
+    await submit('Review booking')
+    await waitText('Review this change before confirming.')
+    await submit('Confirm')
+    await waitText('Appointment booked in EzCare.')
+    await navigate('appointments', 'Appointments')
+    await waitText('booked · phone')
+    await signOut()
+    await signIn('doctor1@ezcare.test', 'Dr. Priya Raman', accounts['doctor1@ezcare.test'])
+    await navigate('dashboard', 'Upcoming schedule')
+    await waitText('Ananya Subramanian')
+    await screen('track-b-doctor')
+    await navigate('shared-reports', 'Medical records')
+    await submit('Fictional routine lab panel.pdf')
+    await waitText('Download original shared report')
+    await navigate('assistant', 'Clinical assistant')
+    await ask('Show shared reports')
+    await submit('Open transcription')
+    await waitText('Extracted fields')
+    const original = await evaluate("Array.from(document.querySelectorAll('a')).find(link => link.textContent === 'Download original')?.getAttribute('href')")
+    assert.match(original, /^\/api\/care\/[a-f0-9]{32}\/reports\/[a-f0-9]{32}\/original$/)
+    assert.equal(await evaluate(`fetch(${JSON.stringify(original)}).then(response => response.status)`), 200)
+    await navigate('clinical-drafts', 'Clinical drafts')
+    await waitText('Draft note: the patient shared')
+    await cdp('Emulation.setDeviceMetricsOverride', mobile)
+    await screen('track-b-doctor-mobile')
+    console.log('Track B browser: Tamil emergency, connected patient booking, doctor schedule, shared report and draft passed. Screenshots:', home)
+  } else if (process.env.EZCARE_CHAT_PRIVACY_BROWSER === '1') {
     const composer = 'textarea[aria-label=Message]'
     const general = 'Write one short sentence about a fictional lighthouse.'
     async function ask(question) {

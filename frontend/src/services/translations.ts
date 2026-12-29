@@ -58,6 +58,42 @@ const hindi: Record<string,string> = {
   'Working…':'काम जारी है…','Recover account with a code':'कोड से खाता वापस पाएँ',
   'I consent to saving my guest reports and measurements to this patient account and enabling local record access.':'मैं अपनी अतिथि रिपोर्ट और माप इस मरीज़ खाते में सहेजने और स्थानीय रिकॉर्ड की पहुँच चालू करने की सहमति देता हूँ।',
 }
-export type Language = 'en' | 'hi'
-export function translate(language: Language, label:string) { return language === 'hi' ? hindi[label] ?? label : label }
-export function asLanguage(value: string | null): Language { return value === 'hi' ? 'hi' : 'en' }
+const tamil: Record<string, string> = {
+  'Overview':'கண்ணோட்டம்','Your care':'உங்கள் பராமரிப்பு','Your health':'உங்கள் உடல்நலம்','Account':'கணக்கு',
+  'Administration':'நிர்வாகம்','Accounts':'கணக்குகள்','Professional verification':'தொழில்முறைச் சரிபார்ப்பு',
+  'Activity and oversight':'செயல்பாடும் கண்காணிப்பும்','System status':'அமைப்பின் நிலை','Sign out':'வெளியேறு',
+  'Doctor workspace':'மருத்துவர் பணியிடம்','Patient workspace':'நோயாளி பணியிடம்','Clinical workspace':'மருத்துவப் பணியிடம்',
+  'Practice':'மருத்துவப் பணி','Settings':'அமைப்புகள்','Settings & privacy':'அமைப்புகளும் தனியுரிமையும்','Notifications':'அறிவிப்புகள்',
+  'Health assistant':'சுகாதார உதவியாளர்','Clinical assistant':'மருத்துவ உதவியாளர்','Administration assistant':'நிர்வாக உதவியாளர்',
+  'Assistant':'உதவியாளர்','Reports':'அறிக்கைகள்','Find care':'மருத்துவச் சேவையைத் தேடுங்கள்',
+  'Health tracking':'உடல்நலப் பதிவுகள்','Medical records':'மருத்துவப் பதிவுகள்','Health profile':'உடல்நல விவரங்கள்',
+  'Medications':'மருந்துகள்','Symptom intake':'அறிகுறிகளைப் பதிவு செய்','Family members':'குடும்ப உறுப்பினர்கள்',
+  'Health timeline':'உடல்நலக் காலவரிசை','Appointments':'சந்திப்புகள்','Appointment calendar':'சந்திப்பு நாள்காட்டி',
+  'My doctors':'எனது மருத்துவர்கள்','Availability':'கிடைக்கும் நேரங்கள்','Assigned patients':'ஒதுக்கப்பட்ட நோயாளிகள்',
+  'Consultation requests':'ஆலோசனைக் கோரிக்கைகள்','Clinical drafts':'மருத்துவ வரைவுகள்',
+  'Clinical draft review':'மருத்துவ வரைவு மதிப்பாய்வு','Professional profile':'தொழில்முறை விவரங்கள்',
+  'Care plans & reminders':'பராமரிப்புத் திட்டங்களும் நினைவூட்டல்களும்','Care plans and reminders':'பராமரிப்புத் திட்டங்களும் நினைவூட்டல்களும்',
+  'Care plans & follow-ups':'பராமரிப்புத் திட்டங்களும் தொடர் சந்திப்புகளும்','Care plans and follow-ups':'பராமரிப்புத் திட்டங்களும் தொடர் சந்திப்புகளும்',
+  'Menu':'பட்டி','Account menu':'கணக்குப் பட்டி','Main navigation':'முதன்மை வழிசெலுத்தல்','Workspace':'பணியிடம்',
+  'Skip to content':'உள்ளடக்கத்திற்குச் செல்','Language':'மொழி','Emergency in India · 112':'இந்தியாவில் அவசர உதவி · 112',
+  'Research PoC · Not for clinical use':'ஆராய்ச்சி மாதிரி · மருத்துவப் பயன்பாட்டிற்கல்ல',
+  'Sign in':'உள்நுழை','Create an account':'கணக்கை உருவாக்கு','Email':'மின்னஞ்சல்','Email address':'மின்னஞ்சல் முகவரி',
+  'Password':'கடவுச்சொல்','Name':'பெயர்','Patient':'நோயாளி','Doctor':'மருத்துவர்',
+  'Message':'செய்தி','Send':'அனுப்பு','Stop generation':'பதிலை நிறுத்து','Retry':'மீண்டும் முயற்சி செய்',
+  'Chat privacy':'உரையாடல் தனியுரிமை','Attach files':'கோப்புகளை இணை','Conversation':'உரையாடல்',
+  'What would you like to know?':'எதைத் தெரிந்துகொள்ள விரும்புகிறீர்கள்?','New conversation':'புதிய உரையாடல்',
+  'History':'வரலாறு','Ask about a condition':'உடல்நிலை பற்றிக் கேளுங்கள்','Look up a medicine':'மருந்தைத் தேடுங்கள்',
+  'Review a document':'ஆவணத்தைப் பாருங்கள்','Sources':'ஆதாரங்கள்','Original source':'அசல் ஆதாரம்',
+  'Confirm':'உறுதிசெய்','Cancel':'ரத்துசெய்','Continue':'தொடருங்கள்','Open assistant':'உதவியாளரைத் திற',
+  'Search doctors':'மருத்துவர்களைத் தேடு','Public directory':'பொது மருத்துவப் பட்டியல்','Location':'இடம்',
+  'Specialty':'சிறப்புப் பிரிவு','Review a report':'அறிக்கையை மதிப்பாய்வு செய்','Upload report':'அறிக்கையைப் பதிவேற்று',
+  'Extract text':'உரையைப் பிரித்தெடு','Log a measurement':'அளவைப் பதிவு செய்','Save measurement':'அளவைச் சேமி',
+}
+
+export type Language = 'en' | 'hi' | 'ta'
+export function translate(language: Language, label: string) {
+  return (language === 'ta' ? tamil[label] : language === 'hi' ? hindi[label] : undefined) ?? label
+}
+export function asLanguage(value: string | null): Language {
+  return value === 'hi' || value === 'ta' ? value : 'en'
+}

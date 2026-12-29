@@ -16,7 +16,7 @@ def distance(a, b):
 
 
 def normalize(value):
-    return re.sub(r"[^a-z0-9]", "", (value or "").casefold())
+    return "".join(char for char in (value or "").casefold() if char.isalnum())
 
 
 def deduplicate(rows):
@@ -52,6 +52,7 @@ def deduplicate(rows):
             "address",
             "phone",
             "website",
+            "opening_hours",
             "specialties",
             "languages",
             "consultation_fee_inr",

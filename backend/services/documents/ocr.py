@@ -18,6 +18,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Protocol
 
+from .limits import DocumentError, OCR_EDGE, check_dimensions
 
 def table_groups(groups):
     """Split repeated complete headers only across an empty geometric gutter."""
@@ -89,10 +90,10 @@ class TesseractOCR:
     def __init__(self, language=None):
         self.binary = executable()
         if self.binary is None:
-            raise ValueError("Local open-source OCR unavailable")
+            raise DocumentError("ocr_unavailable")
         # Explicit installed languages only. No language or model auto-download.
         self.language = language or os.environ.get("EZCARE_OCR_LANGUAGES", "eng")
-        if not re.fullmatch(r"(?:eng|hin)(?:\+(?:eng|hin))?", self.language):
+        if not re.fullmatch(r"(?:eng|hin|tam)(?:\+(?:eng|hin|tam))?", self.language):
             raise ValueError("OCR language not allowlisted")
         self.environment = {**os.environ, "OMP_THREAD_LIMIT": "1", "OMP_NUM_THREADS": "1"}
 
@@ -104,6 +105,8 @@ class TesseractOCR:
             timeout=timeout,
             check=False,
         )
+        if b"traineddata" in result.stderr and b"Error opening data file" in result.stderr:
+            raise DocumentError("ocr_unavailable")
         if result.returncode or len(result.stdout) > 1_200_000:
             raise ValueError("Bounded local OCR failed")
         return result.stdout.decode("utf-8")
@@ -167,12 +170,12 @@ class TesseractOCR:
 
         started = time.monotonic()
         timings = {}
+        check_dimensions(*image.size)
         has_exif_rotation = image.getexif().get(274, 1) != 1
         image = ImageOps.exif_transpose(image).convert("RGB")
+        original = image.size
+        image.thumbnail((OCR_EDGE, OCR_EDGE), Image.Resampling.LANCZOS)
         width, height = image.size
-        if not 0 < width <= 2600 or not 0 < height <= 2600 or width * height > 8_000_000:
-            raise ValueError("Image dimension limit")
-        original = (width, height)
         skew = 0.0
         with tempfile.TemporaryDirectory(prefix="ocr-", dir=temp_parent) as home:
             home = Path(home)
@@ -235,11 +238,12 @@ class TesseractOCR:
                     y = cy + math.sin(a) * dx + math.cos(a) * dy
                 x, y = x / scale, y / scale
                 if rotation == 90:
-                    x, y = y, original[1] - x
+                    x, y = y, height - x
                 elif rotation == 180:
-                    x, y = original[0] - x, original[1] - y
+                    x, y = width - x, height - y
                 elif rotation == 270:
-                    x, y = original[0] - y, x
+                    x, y = width - y, x
+                x, y = x * original[0] / width, y * original[1] / height
                 return max(0, min(original[0], x)), max(0, min(original[1], y))
 
             for key, words in groups.items():
@@ -303,6 +307,7 @@ class TesseractOCR:
                 "language": self.language,
                 "preprocessing": [
                     "exif_orientation",
+                    *(["bounded_photo_downscale"] if original != (width, height) else []),
                     "grayscale",
                     "autocontrast",
                     "median_filter",
@@ -334,15 +339,14 @@ def deskew_angle(grayscale):
     return angle if best > 1.13 * baseline else 0
 
 
-def image_pages(path, kind, adapter=None, numbers=None):
+def image_pages(path, kind, adapter=None, numbers=None, render_factor=1.0):
     from PIL import Image
 
     adapter = adapter or TesseractOCR()
     if kind == "image":
         with Image.open(path) as image:
             # Decode only after dimensions are checked; reject decompression bombs.
-            if image.width * image.height > 8_000_000 or max(image.size) > 2600:
-                raise ValueError("Image dimension limit")
+            check_dimensions(*image.size)
             return [adapter.image(image, 1, temp_parent=path.parent)]
     import pypdfium2 as pdfium
 
@@ -354,7 +358,7 @@ def image_pages(path, kind, adapter=None, numbers=None):
             if numbers is not None and index + 1 not in numbers:
                 continue
             page = document[index]
-            scale = min(2.5, 2500 / max(page.get_size()))
+            scale = min(2.5, 2500 / max(page.get_size())) * render_factor
             bitmap = page.render(scale=scale)
             try:
                 result = adapter.image(bitmap.to_pil(), index + 1, temp_parent=path.parent)

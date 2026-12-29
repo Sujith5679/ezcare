@@ -9,6 +9,9 @@ import sys
 from pathlib import Path
 
 from pypdf import PdfReader
+from pypdf.errors import PdfReadError
+
+from .limits import DocumentError, MAX_PAGES, UPLOAD_BYTES, check_dimensions, document_type
 
 
 def table_rows(page):
@@ -101,6 +104,30 @@ def review_fallback(path, kind, pages):
         else:
             page["review_notes"] = ("Review this low-confidence page against the original.",)
 
+    # Scanned tables can lose a decimal or a range separator at a particular
+    # render scale. Try a second scale for one unresolved page, keeping a whole
+    # engine transcription rather than constructing numeric values from fragments.
+    if kind == "pdf":
+        unresolved = next((page for page in pages if uncertain_table(page)), None)
+        if unresolved:
+            from .ocr import image_pages
+            try:
+                alternatives = image_pages(path, kind, numbers={unresolved["number"]}, render_factor=.65)
+                if alternatives:
+                    improved = alternatives[0]
+                    numeric, total = table_rows(unresolved)
+                    next_numeric, next_total = table_rows(improved)
+                    if (next_total >= total and next_numeric >= numeric
+                            and intact_ranges(improved) >= intact_ranges(unresolved)
+                            and (next_numeric > numeric or intact_ranges(improved) > intact_ranges(unresolved))
+                            and (improved.get("confidence") or 0) >= .72):
+                        pages[pages.index(unresolved)] = {
+                            **improved, "alternate_lines": tuple(line["text"] for line in unresolved["lines"][:24]),
+                            "review_notes": ("An alternate scan scale recovered more table structure. Check the values against the original.",),
+                        }
+            except (ValueError, OSError, subprocess.TimeoutExpired, ImportError, RuntimeError):
+                pass
+
 
 def native(path, kind, numbers=None):
     # Select the replaceable open-source adapter when installed. An unavailable
@@ -121,7 +148,7 @@ def native(path, kind, numbers=None):
             # installed Windows adapter. Invalid documents and timeouts fail closed.
             pass
     if os.name != "nt":
-        raise ValueError("OCR dependency unavailable")
+        raise DocumentError("ocr_unavailable")
     result = subprocess.run(
         [
             "powershell.exe",
@@ -147,8 +174,10 @@ def native(path, kind, numbers=None):
 
 def extract(path, mime):
     raw = path.read_bytes()
-    if len(raw) > 4 * 1024**2:
-        raise ValueError("File limit exceeded")
+    if len(raw) > UPLOAD_BYTES:
+        raise DocumentError("invalid_document")
+    if mime != "text/plain" and document_type(raw) != mime:
+        raise DocumentError("invalid_document")
     if mime == "text/plain":
         text = raw.decode("utf-8-sig")
         if "\x00" in text:
@@ -161,18 +190,18 @@ def extract(path, mime):
             }
         ]
     elif mime == "application/pdf":
-        if not raw.startswith(b"%PDF-"):
-            raise ValueError("Invalid PDF")
         reader = PdfReader(path, strict=True)
-        if reader.is_encrypted or not 1 <= len(reader.pages) <= 6:
-            raise ValueError("Encrypted PDF or page limit")
+        if reader.is_encrypted:
+            raise DocumentError("pdf_protected")
+        if not 1 <= len(reader.pages) <= MAX_PAGES:
+            raise DocumentError("pdf_pages")
         root = reader.trailer["/Root"]
         if any(name in root for name in ("/OpenAction", "/AA", "/AcroForm", "/Names")):
-            raise ValueError("Active PDF not accepted")
+            raise DocumentError("pdf_active")
         pages, needs_ocr = [], []
         for number, page in enumerate(reader.pages, 1):
             if "/AA" in page or "/Annots" in page:
-                raise ValueError("Active page not accepted")
+                raise DocumentError("pdf_active")
             text = page.extract_text(extraction_mode="layout") or ""
             pages.append(
                 {
@@ -187,17 +216,10 @@ def extract(path, mime):
             scanned = {p["number"]: p for p in native(path, "pdf", set(needs_ocr))}
             pages = [scanned[p["number"]] if p["number"] in needs_ocr else p for p in pages]
     elif mime in {"image/png", "image/jpeg"}:
-        if not (
-            raw.startswith(b"\x89PNG\r\n\x1a\n")
-            if mime == "image/png"
-            else raw.startswith(b"\xff\xd8\xff")
-        ):
-            raise ValueError("Invalid image")
         # Header dimensions are checked before native bitmap allocation.
         if mime == "image/png":
             width, height = int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
-            if not 0 < width <= 2600 or not 0 < height <= 2600 or width * height > 8_000_000:
-                raise ValueError("Image dimension limit")
+            check_dimensions(width, height)
         pages = native(path, "image")
     else:
         raise ValueError("Unsupported type")
@@ -219,8 +241,14 @@ def main():
     try:
         value = extract(Path(sys.argv[1]), sys.argv[2])
         sys.stdout.buffer.write(value.model_dump_json().encode("utf-8"))
-    except Exception:
-        sys.stdout.write('{"error":"extraction_failed_or_dependency_unavailable"}')
+    except Exception as error:
+        code = (
+            error.code if isinstance(error, DocumentError) else
+            "invalid_document" if isinstance(error, PdfReadError) or type(error).__name__ in {"UnidentifiedImageError", "DecompressionBombError"} else
+            "ocr_timeout" if isinstance(error, subprocess.TimeoutExpired) else
+            "ocr_unavailable" if isinstance(error, ImportError) else "ocr_failure"
+        )
+        sys.stdout.write(json.dumps({"error": code}))
         sys.exit(1)
 
 

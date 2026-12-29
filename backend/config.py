@@ -29,6 +29,7 @@ if GROQ_KEY == "your_groq_api_key_here":
 OLLAMA = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 LOCAL_MEDICAL_MODEL = os.environ.get("OLLAMA_MEDICAL_MODEL", "").strip()
 LOCAL_MEDICAL_TIMEOUT = int(os.environ.get("OLLAMA_MEDICAL_TIMEOUT", "14"))
+OLLAMA_KEEP_ALIVE = int(os.environ.get("OLLAMA_KEEP_ALIVE_SECONDS", "0"))
 KNOWLEDGE = path("KNOWLEDGE_DATA_PATH", "data/assets")
 ASSET_MANIFEST = "bundle.json"
 DATA = ROOT / "data"
@@ -44,10 +45,12 @@ UI_ORIGIN = f"http://127.0.0.1:{UI_PORT}"
 API_ORIGIN = f"http://127.0.0.1:{API_PORT}"
 LOCAL_DEVELOPMENT = flag("EZCARE_LOCAL_DEVELOPMENT", False)
 LOCAL_ACCOUNTS = ("patient@ezcare.test", "doctor@ezcare.test")
+TRACK_B_ACCOUNTS = ("patient1@ezcare.test", "doctor1@ezcare.test")
+ALL_LOCAL_ACCOUNTS = LOCAL_ACCOUNTS + TRACK_B_ACCOUNTS
 
 
 def uses_local_account(request, email):
-    return email not in LOCAL_ACCOUNTS or (
+    return email not in ALL_LOCAL_ACCOUNTS or (
         LOCAL_DEVELOPMENT and request.client is not None
         and request.client.host in {"127.0.0.1", "::1"}
     )
@@ -60,6 +63,8 @@ def validate():
         raise ValueError("CHAT_PROVIDER must be groq or ollama.")
     if not 2 <= LOCAL_MEDICAL_TIMEOUT <= 40:
         raise ValueError("OLLAMA_MEDICAL_TIMEOUT must be between 2 and 40 seconds.")
+    if not 0 <= OLLAMA_KEEP_ALIVE <= 180:
+        raise ValueError("OLLAMA_KEEP_ALIVE_SECONDS must be between 0 and 180.")
     origin = urlsplit(OLLAMA)
     if (
         origin.scheme != "http" or origin.hostname not in {"127.0.0.1", "localhost", "::1"}

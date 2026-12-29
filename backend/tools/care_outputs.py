@@ -90,7 +90,7 @@ class Operator(View):
 CLASSES = {
     "workspace":Workspace,"directory":list[ProviderDirectory],"cases":list[Case],"slots":list[Appointment],
     "own_slots":list[Appointment],"chart":Chart,"profile":Profile,"report_list":list[Labelled],
-    "report":Report,"comparison":dict[str,JsonValue],"timeline":list[Identified],"monitoring":dict[str,JsonValue],
+    "report":Report,"shared_report":Report,"comparison":dict[str,JsonValue],"timeline":list[Identified],"monitoring":dict[str,JsonValue],
     "guest_tracking":list[Identified],"notifications":list[Notification],"tasks":list[Identified],
     "recurrence":list[Identified],"notice_preferences":dict[str,JsonValue],"reminders":list[Identified],
     "drafts":list[Draft],"revisions":list[DraftRevision],"intake_questions":dict[str,JsonValue],

@@ -12,7 +12,10 @@ from ..rag.retrieval import aeducation
 from ..services.terminology import ALIASES, lookup
 from ..tools.assistant import schemas, tool_call
 from .medical import FOLLOWUP as MEDICAL_FOLLOWUP, explain
-from .safety import CONTROL, EMERGENCY, GUIDELINE, HIGH_RISK, IDENTIFIERS, INTERACTION, PERSONAL, UNSAFE_OUTPUT, emergency_text, normalized
+from .safety import (
+    CONTROL, EMERGENCY, GUIDELINE, HIGH_RISK, IDENTIFIERS, INTERACTION, PERSONAL,
+    TAMIL_BREATHLESSNESS, TAMIL_CHEST_PAIN, UNSAFE_OUTPUT, emergency_text, normalized,
+)
 
 SYSTEM = (
     "You are the EzCare health assistant. Use warm, plain language and start with the answer or one helpful question. "
@@ -36,7 +39,10 @@ GENERAL_HEALTH = re.compile(
     r"(?:causes?|symptoms?|treatments?|signs?) (?:of|for)|"
     r"(?:medicine|medication|supplement) (?:used for|work|works|treats?)|"
     r"blood sugar|blood glucose|glucose|fever|headaches?|dizz\w*|fatigue|nausea|rash|"
-    r"cough|sore throat|pain|infection|medication|symptoms?)\b", re.I,
+    r"cough|sore throat|pain|infection|medication|symptoms?)\b"
+    r"|இரத்த அழுத்தம்|நீரிழிவு|சர்க்கரை|காய்ச்சல்|தலைவலி|மருந்து"
+    rf"|{TAMIL_CHEST_PAIN}|{TAMIL_BREATHLESSNESS}"
+    r"|रक्तचाप|मधुमेह|शुगर|बुखार|सिरदर्द|दवा", re.I,
 )
 PRIVATE_CONTEXT = re.compile(
     r"\b(?:my|our|this patient(?:'s)?|their)\b.{0,44}\b(?:private|clinical|health readings?|health records?|"
@@ -100,6 +106,19 @@ graph = builder.compile()
 
 def envelope(text, kind, **metadata):
     return {"text": text, "kind": kind, **metadata}
+
+
+async def local_conversation(messages):
+    if not chat.medical_model():
+        return None
+    try:
+        reply = await chat.local_medical(messages, max_output_tokens=160)
+    except chat.ProviderError:
+        return None
+    text = reply["content"].strip()
+    if text and not UNSAFE_OUTPUT.search(normalized(text)) and not IDENTIFIERS.search(text):
+        return envelope(text, "model", provider="ollama", model=chat.medical_model())
+    return None
 
 
 def record_tool(text):
@@ -187,14 +206,19 @@ async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", 
         text_lookup = "Here’s what I found in the reference directory." if result["candidates"] else "I couldn’t find an exact match."
         return envelope(text_lookup, "terminology", terminology=[result])
     medicine = re.fullmatch(r"(?:look up|identify|what is)\s+(?:the\s+)?(?:medicine|medication|drug)\s+([\w .-]{2,60})[?.!]*",clean,re.I)
-    alias = re.fullmatch(r"(?:what is\s+)?([\w-]{2,50})[?.!]*",clean,re.I)
-    term = medicine[1].rstrip(".") if medicine else alias[1] if alias and alias[1].casefold() in ALIASES else None
+    alias = re.sub(r"^what is\s+", "", clean, flags=re.I).rstrip(".?!")
+    term = medicine[1].rstrip(".") if medicine else alias if alias.casefold() in ALIASES else None
     if term and mode=="ask":
         finding = await asyncio.to_thread(lookup,"medication",term)
         if finding is not None:
             return envelope("Here’s what I found in the reference directory." if finding["candidates"] else
                             "No exact term matched the local index. Check the full label or printed ingredient.",
                             "terminology",terminology=[finding])
+    if mode == "ask" and clean.casefold().startswith("what is ") and 2 <= len(alias) <= 42:
+        finding = await asyncio.to_thread(lookup, "medication", alias)
+        if finding and any(alias.casefold() in {item["name"].casefold(), (item.get("brand") or "").casefold()}
+                           for item in finding["candidates"]):
+            return envelope("Here’s the identity recorded in the terminology snapshot.", "terminology", terminology=[finding])
     if evidence_topic and (FOLLOWUP.fullmatch(clean) or MEDICAL_FOLLOWUP.fullmatch(clean)) and mode in {"ask", "evidence"}:
         return await grounded(f"{evidence_topic} {clean}", "education", synthesize=mode == "ask", language=language)
     if GUIDELINE.search(clean):
@@ -206,26 +230,26 @@ async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", 
     if not chat.NATIVE_TOOLS and SOURCE_INTENT.search(clean):
         return await grounded(clean, "education")
 
-    system = SYSTEM + (" Answer in plain Hindi where possible." if language == "hi" else "")
+    system = SYSTEM + {"hi": " Answer in plain Hindi where possible.", "ta": " Answer in plain Tamil where possible."}.get(language, "")
+    messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": clean}]
     if config.PROVIDER == "groq" and not cloud:
-        if chat.medical_model():
-            try:
-                local = await chat.local_medical([{"role": "system", "content": system},
-                                                {"role": "user", "content": clean}])
-                answer = local["content"].strip()
-                if answer and not UNSAFE_OUTPUT.search(normalized(answer)) and not IDENTIFIERS.search(answer):
-                    return envelope(answer, "model", provider="ollama", model=chat.medical_model())
-            except chat.ProviderError:
-                pass
+        local = await local_conversation(messages)
+        if local:
+            return local
         return envelope("Chat is set to stay on this device. I can help with health references, medicine lookups, reports and saved records. You can change your choice in Chat privacy.",
                         "scope")
-    messages = [{"role": "system", "content": system}, *history,
-                {"role": "user", "content": clean}]
     with tracing_context(enabled=False):
-        outcome = await graph.ainvoke({
-            "messages": messages, "outputs": [], "calls": [], "rounds": 0,
-            "allow_private": records,
-        }, {"recursion_limit": 10})
+        try:
+            outcome = await graph.ainvoke({
+                "messages": messages, "outputs": [], "calls": [], "rounds": 0,
+                "allow_private": records,
+            }, {"recursion_limit": 10})
+        except chat.ProviderError:
+            if config.PROVIDER == "groq":
+                local = await local_conversation(messages)
+                if local:
+                    return {**local, "fallback": "primary_unavailable"}
+            raise
     text_out = outcome["messages"][-1]["content"].strip()
     metadata = {"provider": config.PROVIDER, "model": config.MODEL, "tool_calls": outcome["calls"]}
     private_tools = [data for kind, data in outcome["outputs"] if kind == "private"]

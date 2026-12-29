@@ -1,5 +1,9 @@
 # EzCare Simple product gap analysis
 
+## V0.4.1 follow-through
+
+The [Track B report](docs/TRACK_B_COMPLETION_REPORT.md) distinguishes verified workflows from incomplete evaluations and deployment blockers. In the live checks, MedGemma executed locally and public Overpass returned sourced listings. Groq rejected the configured access credential. Tamil navigation and emergency guidance are available. Tamil OCR requires local language data, and clinical translation is unvalidated. External bookings and remote MCP access remain unintegrated.
+
 ## V0.4 follow-through
 
 | Area | Current implementation | Remaining evidence or scope |

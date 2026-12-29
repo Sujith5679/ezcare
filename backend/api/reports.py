@@ -13,11 +13,12 @@ from ..auth.session import get_actor
 from ..database import connect, consent, identifier
 from ..services.documents import analysis, pipeline
 from ..services.documents.contracts import Extraction
+from ..services.documents.limits import UPLOAD_BYTES, DocumentError, MESSAGES, document_type
 from ..services.workspace import subject
 from .accounts import rate_limit
 
 router = APIRouter(prefix="/reports")
-LIMIT = 4 * 1024**2
+LIMIT = UPLOAD_BYTES
 ACCEPT = {"application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg"}
 CORRECTION_KEY = re.compile(r"^(\d{1,2})\.(test_name|value|unit|reference_range|report_flag)$")
 DATE_KEY = re.compile(r"^date\.(\d{1,2})$")
@@ -134,7 +135,7 @@ def reports(request: Request, profile: str | None = None):
 
 @router.post("", status_code=201)
 async def upload(request: Request, file: Annotated[UploadFile, File()], profile: str | None = None,
-                 language: Literal["en","hi"] = "en"):
+                 language: Literal["en","hi","ta"] = "en"):
     return await upload_report(request, file, profile, language)
 
 
@@ -142,18 +143,26 @@ async def read_document(file):
     body = await file.read(LIMIT + 1)
     mime = file.content_type
     label = re.sub(r"[\x00-\x1f\x7f]", "", (file.filename or "Document").replace("\\", "/").rsplit("/", 1)[-1])[:120]
-    if mime not in ACCEPT or not body:
-        raise HTTPException(415, "Select a PDF, PNG or JPEG file.")
     if len(body) > LIMIT:
-        raise HTTPException(413, "The file exceeds 4 MiB.")
-    return body, mime, label or "Document"
+        raise HTTPException(413, "The file exceeds 8 MiB.")
+    detected = document_type(body)
+    if not detected:
+        raise HTTPException(415, "The file is empty or does not contain a valid PDF, PNG or JPEG header.")
+    if mime in ACCEPT and mime != detected:
+        raise HTTPException(415, "The browser's file type does not match the document. Export the original as PDF, PNG or JPEG.")
+    return body, detected, label or "Document"
 
 
 async def extract_document(body, mime, language):
     try:
-        extracted = await extract_upload(body, mime, language if language == "hi" else None)
-    except (TimeoutError, ValueError, OSError, RuntimeError, ArithmeticError):
-        raise HTTPException(422, "I couldn’t read this file. Try a clear printed PDF or image within the page limit.") from None
+        extracted = await extract_upload(body, mime, language if language in {"hi", "ta"} else None)
+    except DocumentError as error:
+        status = 503 if error.code == "ocr_unavailable" else 504 if error.code == "ocr_timeout" else 422
+        raise HTTPException(status, str(error)) from None
+    except TimeoutError:
+        raise HTTPException(504, MESSAGES["ocr_timeout"]) from None
+    except (ValueError, OSError, RuntimeError, ArithmeticError):
+        raise HTTPException(422, MESSAGES["ocr_failure"]) from None
     if not any(line["text"].strip() for page in extracted["pages"] for line in page["lines"]):
         extracted["manual_review_needed"] = True
     return extracted

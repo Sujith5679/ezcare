@@ -192,6 +192,7 @@ def test_simultaneous_model_contract_and_local_failure(monkeypatch):
     monkeypatch.setattr(config,"GROQ_KEY","mock-public-key")
     monkeypatch.setattr(config,"OLLAMA","http://127.0.0.1:11485")
     monkeypatch.setattr(config,"LOCAL_MEDICAL_MODEL","medgemma2:e4b")
+    monkeypatch.setattr(config,"OLLAMA_KEEP_ALIVE",0)
     http_client=httpx.AsyncClient
     calls=[]
 
@@ -241,8 +242,8 @@ def test_natural_chat_batches_and_session_replay(isolated, monkeypatch):
     monkeypatch.setattr(reports, "extract_upload", transcribe)
     monkeypatch.setattr(chat, "generate", unexpected_cloud)
     data = {"batch": uuid4().hex, "text": "Compare these reports"}
-    attachments = [("files", ("first.png", b"fixture one", "image/png")),
-                   ("files", ("second.png", b"fixture two", "image/png"))]
+    attachments = [("files", ("first.png", b"\x89PNG\r\n\x1a\nfixture one", "image/png")),
+                   ("files", ("second.png", b"\x89PNG\r\n\x1a\nfixture two", "application/octet-stream"))]
     with local() as guest, local() as outsider:
         ok(guest.post("/api/guest"), 204)
         ok(outsider.post("/api/guest"), 204)

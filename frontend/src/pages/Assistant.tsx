@@ -11,6 +11,7 @@ function AssistantMessage({ message, busy, interact }: { message: Message; busy:
   const { t } = useLanguage()
   return <article className={`bubble ${message.role} ${message.kind === 'emergency' ? 'urgent' : ''}`}>
     <div className="bubble-author">{message.role === 'user' ? 'You' : 'EzCare assistant'}</div>
+    {message.fallback === 'primary_unavailable' && <small className="muted">Online chat was unavailable. This reply was generated on this device.</small>}
     <p>{message.text}</p>
     {message.source_claims?.length ? <section className="local-result"><h3>{t('From the health references')}</h3>
       {message.source_claims.map((claim,index) => {
@@ -68,7 +69,7 @@ type TurnResult = {
   assistant?: Message
   failed_attachments?: { index: number; message: string }[]
 }
-const FILE_LIMIT = 4 * 1024 * 1024
+const FILE_LIMIT = 8 * 1024 * 1024
 const FILE_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg'])
 
 function FilePreview({ file, remove }: { file: File; remove?: () => void }) {
@@ -159,10 +160,11 @@ export function Assistant({ account, status, initialPrompt = '' }: {
     if (!incoming) return
     const next = [...files, ...incoming]
     if (next.length > 3 || next.reduce((sum, file) => sum + file.size, 0) > FILE_LIMIT) {
-      setError('Attach up to three files totaling 4 MB.')
+      setError('Attach up to three files totaling 8 MiB.')
       return
     }
-    if (next.some(file => !FILE_TYPES.has(file.type) || !file.size)) {
+    if (next.some(file => !file.size ||
+      (!FILE_TYPES.has(file.type) && !/\.(pdf|png|jpe?g)$/i.test(file.name)))) {
       setError('Choose a PDF, PNG or JPEG file that contains data.')
       return
     }
@@ -189,7 +191,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
         if (job.conversation) body.set('conversation', job.conversation)
         job.files.forEach(file => body.append('files', file))
         result = await uploadWithProgress<TurnResult>('/conversations/attachments', body, controller.signal, () => {
-          setProgress(job.files.length === 1 ? 'Reading your document…' : 'Reading your documents…')
+        setProgress(job.files.length === 1 ? 'Extracting text on this device…' : 'Extracting text from your documents…')
         })
       } else {
         const privacy = readChatPrivacy(account)
@@ -255,7 +257,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   return <section className="assistant-page">
     <header className="page-heading"><div><h1>{t(title)}</h1>
       {account.role === 'guest' && <p>Ask without an account. Guest conversations are temporary.</p>}</div>
-      {status?.provider === 'groq' && <a href="#chat-privacy">Chat privacy</a>}
+      {status?.provider === 'groq' && <a href="#chat-privacy">{t('Chat privacy')}</a>}
     </header>
     <div className="chat-layout">
       <aside className="card chat-history">
@@ -274,9 +276,9 @@ export function Assistant({ account, status, initialPrompt = '' }: {
             <div className="suggestions">
               {account.role === 'doctor' && <button className="chip" onClick={() => suggest('Summarize my patient chart')}>Summarize a shared chart</button>}
               {account.role === 'admin' && <button className="chip" onClick={() => suggest('Show system status')}>System status</button>}
-              <button className="chip" onClick={() => suggest('What is hypertension?')}>Ask about a condition</button>
+              <button className="chip" onClick={() => suggest('What is hypertension?')}>{t('Ask about a condition')}</button>
               <button className="chip" onClick={() => suggest('Look up the medicine ')}>{t('Look up a medicine')}</button>
-              {mayAttach && <button className="chip" disabled={busy} onClick={() => fileInput.current?.click()}>Review a document</button>}
+              {mayAttach && <button className="chip" disabled={busy} onClick={() => fileInput.current?.click()}>{t('Review a document')}</button>}
               {account.role === 'patient' && <button className="chip" onClick={() => suggest('Show my family profiles')}>Family profiles</button>}
             </div>
             {notices?.some(row => !row.read) && <button className="chip" onClick={() => suggest('Show my notifications')}>Unread notifications</button>}
@@ -297,7 +299,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
               <input hidden ref={fileInput} multiple type="file" accept=".pdf,.png,.jpg,.jpeg"
                 onChange={event => { queue(event.target.files); event.target.value = '' }} />
               <button type="button" className="button secondary composer-icon" disabled={busy}
-                aria-label="Attach files" title="Attach files" onClick={() => fileInput.current?.click()}><WorkspaceIcon name="attach" /></button>
+                aria-label={t('Attach files')} title={t('Attach files')} onClick={() => fileInput.current?.click()}><WorkspaceIcon name="attach" /></button>
             </>}
             <textarea ref={composer} maxLength={1800} aria-label={t('Message')} placeholder="Ask a question or describe what you need"
               rows={1} value={text} readOnly={busy} onChange={event => draft(event.target.value)}
@@ -307,12 +309,12 @@ export function Assistant({ account, status, initialPrompt = '' }: {
                   if (!busy) event.currentTarget.form?.requestSubmit()
                 }
               }} />
-            {busy && progress ? <button className="button secondary composer-icon" type="button" aria-label="Stop generation"
-              title="Stop generation" onClick={() => sending.current?.abort()}><WorkspaceIcon name="stop" /></button> :
+            {busy && progress ? <button className="button secondary composer-icon" type="button" aria-label={t('Stop generation')}
+              title={t('Stop generation')} onClick={() => sending.current?.abort()}><WorkspaceIcon name="stop" /></button> :
               <button className={retry ? 'button retry-button' : 'button composer-icon'} type="submit"
-                aria-label={retry ? 'Retry' : t('Send')} title={retry ? 'Retry' : t('Send')}
+                aria-label={retry ? t('Retry') : t('Send')} title={retry ? t('Retry') : t('Send')}
                 disabled={busy || (!text.trim() && !files.length)}>
-                {retry ? 'Retry' : <WorkspaceIcon name="send" />}
+                {retry ? t('Retry') : <WorkspaceIcon name="send" />}
               </button>}
           </div>
         </form>

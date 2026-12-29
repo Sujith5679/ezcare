@@ -17,7 +17,7 @@ def provision():
         if not config.LOCAL_DEVELOPMENT:
             with connect() as db:
                 db.execute("""DELETE FROM sessions WHERE user_id IN
-                    (SELECT id FROM users WHERE email IN (?,?))""", emails)
+                    (SELECT id FROM users WHERE email IN (?,?,?,?))""", config.ALL_LOCAL_ACCOUNTS)
         return
     passwords = json.loads(hash_file().read_bytes())
     if set(passwords) != set(emails) or not all(isinstance(value, str) and re.fullmatch(

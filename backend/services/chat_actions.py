@@ -18,7 +18,7 @@ class Interaction(BaseModel):
     id: str = Field(pattern=r"^[a-f0-9]{32}$")
     event: Literal["select", "confirm", "cancel"]
     values: dict[str, str | list[str]] = Field(default_factory=dict, max_length=150)
-    language: Literal["en","hi"] = "en"
+    language: Literal["en","hi","ta"] = "en"
     profile: str | None = Field(default=None,pattern=r"^[a-f0-9]{32}$")
 
 
@@ -187,6 +187,8 @@ async def interact(request, actor, conversation, payload):
             args["profile"]=chosen_profile
         if action.intent=="intake_questions":
             args["profile"]=chosen_profile
+        if action.intent in {"report", "report_view"}:
+            args["language"]=payload.language
         reply=await render(action.intent,request,actor,chosen_profile,**args)
     if not get_actor(request):
         raise HTTPException(401,"Your session has ended.")

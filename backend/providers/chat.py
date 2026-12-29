@@ -72,7 +72,7 @@ async def generate_for(messages, tools, *, provider, model, timeout=None, respon
                 row["tool_name"] = names[item["tool_call_id"]]
             local.append(row)
         medgemma = model.lower().startswith("medgemma")
-        payload.update(messages=local, keep_alive=0, options={
+        payload.update(messages=local, keep_alive=config.OLLAMA_KEEP_ALIVE, options={
             "num_predict": max_output_tokens or (96 if response_schema else 360),
             "num_ctx": 2048 if medgemma else 4096,
         })

@@ -8,7 +8,10 @@ from .. import config
 from ..sources import file_hash, readonly
 
 PIN = "d42fc36250668eafc1bb51867d2907e7b2f920986b95063ba7d242f495d24d9a"
-ALIASES = {"paracetamol": "acetaminophen", "पैरासिटामोल": "acetaminophen", "एसिटामिनोफेन": "acetaminophen"}
+ALIASES = {
+    "paracetamol": "acetaminophen", "पैरासिटामोल": "acetaminophen", "एसिटामिनोफेन": "acetaminophen",
+    "பாராசிட்டமால்": "acetaminophen", "பாராசெட்டமால்": "acetaminophen",
+}
 BRAND = re.compile(r"\[([^\[\]]{2,60})\]\s*$")
 
 

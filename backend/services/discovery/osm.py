@@ -19,13 +19,18 @@ def osm_records(raw, retrieved_at, *, limit=64):
     ):
         raise ValueError("Incomplete Overpass response")
     rows = []
+    osm_info = body.get("osm3s")
+    updated = osm_info.get("timestamp_osm_base") if isinstance(osm_info, dict) else None
     for e in body["elements"][:limit]:
         if not isinstance(e, dict):
             continue
         t = e.get("tags", {})
         if not isinstance(t, dict):
             continue
-        name = clean(t.get("name", ""))
+        name = clean(t["name"]) if isinstance(t.get("name"), str) else ""
+        amenity, healthcare = t.get("amenity"), t.get("healthcare")
+        if not all(value is None or isinstance(value, str) for value in (amenity, healthcare)):
+            continue
         kind = {
             "hospital": "hospital",
             "clinic": "clinic",
@@ -56,7 +61,7 @@ def osm_records(raw, retrieved_at, *, limit=64):
             attribution="© OpenStreetMap contributors",
             license="ODbL-1.0",
             license_url="https://www.openstreetmap.org/copyright",
-            source_updated_at=body.get("osm3s", {}).get("timestamp_osm_base"),
+            source_updated_at=updated[:40] if isinstance(updated, str) else None,
         )
         address = (
             clean(
@@ -97,6 +102,7 @@ def osm_records(raw, retrieved_at, *, limit=64):
             longitude=location.get("lon"),
             phone=clean(t.get("contact:phone") or t.get("phone", ""), 120) or None,
             website=public_url(t.get("contact:website") or t.get("website")),
+            opening_hours=clean(t["opening_hours"], 160) or None if isinstance(t.get("opening_hours"), str) else None,
             specialties=special,
             languages=langs,
             consultation_fee_inr=fee,
@@ -109,6 +115,8 @@ def osm_records(raw, retrieved_at, *, limit=64):
                 Listing(
                     id=sid,
                     kind=kind,
+                    aliases=tuple(dict.fromkeys(clean(s, 120) for key in ("alt_name", "name:en", "name:ta", "name:hi")
+                                               if isinstance(t.get(key), str) for s in t[key].split(";") if s.strip()))[:8],
                     sources=(source,),
                     field_sources={k: (sid,) for k, v in values.items() if v not in (None, ())},
                     uncertainty=(

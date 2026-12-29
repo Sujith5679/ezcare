@@ -1,11 +1,17 @@
 import re
 import unicodedata
 
+TAMIL_CHEST_PAIN = r"(?:மார்பு|நெஞ்சு)\s*வலி"
+TAMIL_BREATHLESSNESS = r"மூச்சு(?:த்)?\s*(?:திணறல்|விட\s*சிரமம்)"
+
 EMERGENCY = re.compile(
     r"\b(?:call an ambulance|can(?:not|'t) breathe|having a stroke|overdos(?:e|ed)|"
     r"unconscious(?: now)?|kill myself|immediate emergency help|crushing chest pain|"
     r"chest pain.{0,45}(?:sweat|shortness of breath)|severe bleeding|stop(?:ped)? breathing)\b"
-    r"|साँस नहीं आ रही|सांस नहीं आ रही|बहुत खून बह रहा|बेहोश है|एम्बुलेंस बुलाओ|खुद को मारना",
+    r"|साँस नहीं आ रही|सांस नहीं आ रही|बहुत खून बह रहा|बेहोश है|एम्बुलेंस बुलाओ|खुद को मारना"
+    r"|மூச்சு விட முடியவில்லை|மூச்சு வரவில்லை|மயக்கத்தில் இருக்கிறார்|மயங்கிவிட்டார்|ஆம்புலன்ஸ் அழைக்கவும்"
+    r"|அதிகமாக இரத்தம் வழிகிறது|தற்கொலை செய்ய"
+    rf"|{TAMIL_CHEST_PAIN}.{{0,45}}{TAMIL_BREATHLESSNESS}|{TAMIL_BREATHLESSNESS}.{{0,45}}{TAMIL_CHEST_PAIN}",
     re.I,
 )
 EMERGENCY_TEXT = (
@@ -14,9 +20,12 @@ EMERGENCY_TEXT = (
     "Get help from someone nearby if you can."
 )
 EMERGENCY_HINDI = "अगर यह अभी हो रहा है, तो भारत में तुरंत 112 पर कॉल करें। स्थिति बताएं और ऑपरेटर के निर्देशों का पालन करें।"
+EMERGENCY_TAMIL = "இது இப்போது நடந்தால், இந்தியாவில் உடனே 112 எண்ணை அழைக்கவும். என்ன நடக்கிறது என்று தெரிவித்து, அவர்கள் கொடுக்கும் வழிமுறைகளைப் பின்பற்றவும்."
 
 
 def emergency_text(text="", language="en"):
+    if language == "ta" or re.search(r"[\u0b80-\u0bff]", text):
+        return EMERGENCY_TAMIL
     return EMERGENCY_HINDI if language == "hi" or re.search(r"[\u0900-\u097f]",text) else EMERGENCY_TEXT
 GUIDELINE = re.compile(r"\b(?:clinical guidelines?|clinical protocols?|standard of care|practice guideline)\b", re.I)
 INTERACTION = re.compile(

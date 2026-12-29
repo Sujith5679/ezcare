@@ -236,6 +236,8 @@ def cross_score(question, bodies, seconds):
 ALIASES = {
     "high blood pressure": "hypertension", "sugar diabetes": "diabetes",
     "anaemia": "anemia", "paracetamol": "acetaminophen", "tuberculosis": "tuberculosis tb",
+    "நீரிழிவு": "diabetes", "உயர் இரத்த அழுத்தம்": "hypertension", "மதுமேகம்": "diabetes",
+    "रक्तचाप": "blood pressure", "मधुमेह": "diabetes", "रक्त शर्करा": "glucose blood sugar",
 }
 
 
@@ -243,13 +245,13 @@ PUBLIC_TOPICS = frozenset((*ALIASES, *ALIASES.values(), "asthma", "hypertension"
 
 
 def compound_parts(text):
-    parts = [part.strip(" ?.!,") for part in re.split(r"\band\b|;", text, maxsplit=1, flags=re.I)]
+    parts = [part.strip(" ?.!,") for part in re.split(r"\band\b|\s+(?:மற்றும்|और)\s+|;", text, maxsplit=1, flags=re.I)]
     return parts if len(parts) == 2 and all(terms(part) for part in parts) else []
 
 
 def rewrite(text):
     for phrase, term in ALIASES.items():
-        text = re.sub(r"\b" + re.escape(phrase) + r"\b", term, text, flags=re.I)
+        text = re.sub(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", term, text, flags=re.I)
     return text
 
 

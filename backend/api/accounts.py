@@ -111,7 +111,7 @@ def guest(request: Request, response: Response):
 def register(payload: Signup, request: Request, response: Response):
     rate_limit("register", 12, 60)
     email = payload.email.strip().lower()
-    if not EMAIL.fullmatch(email) or email in {PATIENT, DOCTOR, *config.LOCAL_ACCOUNTS}:
+    if not EMAIL.fullmatch(email) or email in {PATIENT, DOCTOR, *config.ALL_LOCAL_ACCOUNTS}:
         raise HTTPException(422, "Enter a valid email address available for registration.")
     if len(payload.password) < 12 or not payload.name.strip():
         raise HTTPException(422, "Enter your display name and a password of at least 12 characters.")

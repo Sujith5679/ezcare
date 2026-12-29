@@ -1,5 +1,9 @@
 # EzCare Simple roadmap
 
+## V0.4.1 Track B follow-through
+
+The browser-tested fictional journey and tool boundaries are recorded in the [Track B report](docs/TRACK_B_COMPLETION_REPORT.md). Next gates include a broader frozen multilingual intent set, clinical and translation evaluation, confirmable external service access, and device checks for voice. Restore the authorized Groq credential before rechecking the online route.
+
 ## V0.4 conversational workspace
 
 The local chat-first workspace covers in-app scheduling, consented records, symptom intake, clinical review and operator tools. The [tool matrix](docs/TOOL_REGISTRY.md) identifies supported actions and verification. Next validation work covers broader intent and multilingual paraphrases, representative handwritten and multi-page reports, operator-managed MedGemma, and independent clinical and accessibility review.

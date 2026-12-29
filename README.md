@@ -35,18 +35,20 @@ Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq projec
 
 Local chat uses an independently managed Ollama service. The launcher starts the web and API processes only. See [Model setup](MODEL_SETUP.md) for the optional installation, model selection and loopback endpoint.
 
-Text PDFs use direct extraction. Printed scans and images use Tesseract with optional PaddleOCR for uncertain pages. Run `scripts\setup_paddle.ps1` once after installing the asset bundle to enable PaddleOCR. Its recognizer is reused within a document. For bilingual pages, choose Hindi and English in the report form. The app supports PDFs up to six pages and 4 MiB. Compare values and units against the original before saving corrections. Handwritten entries require manual review.
+Text PDFs use direct extraction. Printed scans and images use Tesseract with optional PaddleOCR for uncertain pages. Upload up to three attachments totaling 8 MiB, with at most six pages per PDF. The worker checks the document type, resizes large phone photos within a pixel budget and preserves originals. The installed bundle supports English and Hindi OCR. Tamil chat and navigation are available, and Tamil document extraction needs installed Tamil Tesseract data. Handwritten entries require manual review.
 
 ## Local workflows
 
-- Guests can use general chat, medicine lookup, discovery, temporary reports and health tracking. The chat composer accepts up to three PDF, PNG or JPEG files totaling 4 MiB. Report files expire after one hour or when the guest session ends. To bring reviewed and pending guest reports and measurements into a new patient account, select the transfer consent box when registering.
+- Guests can use general chat, medicine lookup, discovery, temporary reports and health tracking. Report files expire after one hour or when the guest session ends. To bring reviewed and pending guest reports and measurements into a new patient account, select the transfer consent box when registering.
 - Patients can manage profiles and caregiver grants, track measurements and symptoms, review their timeline, search the registered doctor directory and confirm internal appointments. Select the record categories to share in each consultation. Profile exports and health-data erasure are on **Health timeline**.
 - Doctors submit each revised professional profile with evidence. Under **Professional verification**, the operator can review it, request clarification, reject or approve the displayed revision. Local approval applies to the EzCare profile. Public directory credentials and demo credentials remain unverified.
 - Doctors can view the authorized chart, compare report values with matching labels and units, and review private draft revisions. Patients can acknowledge approved items and record outcomes for scheduled follow-ups. The scheduler catches up on missed tasks on restart.
-- The language selector covers English and Hindi navigation, core entry points and chat preference. Further translation and accessibility validation are listed in the [gap analysis](GAP_ANALYSIS.md).
+- The language selector covers English, Hindi and Tamil entry points. The Track B suite exercises multilingual appointment paraphrases and Tamil emergency guidance. Further translation and accessibility validation are listed in the [gap analysis](GAP_ANALYSIS.md).
 - For an emergency in India, call **112**. [India's Emergency Response Support System](https://www.mha.gov.in/emergency-response-support-system-erss/)
 
 ## Local administration and recovery
+
+For the connected fictional Track B journey, run `.\.venv\Scripts\python.exe -m scripts.seed_track_b` with `EZCARE_LOCAL_DEVELOPMENT=1`. Sign in as `patient1@ezcare.test` or `doctor1@ezcare.test` using the passwords in your ignored `data/track-b-credentials.json`. [Track B report](docs/TRACK_B_COMPLETION_REPORT.md)
 
 Provision a local operator by running the command below from the repository directory. The script prompts for the password and stores a password hash. Sign in at the usual login page to use the admin workspace.
 

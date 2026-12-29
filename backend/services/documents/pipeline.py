@@ -1,6 +1,7 @@
 """Bounded parser dispatch; no document text in exceptions/logs and no provider access."""
 
 import asyncio
+import json
 import os
 import signal
 import subprocess
@@ -9,6 +10,7 @@ from pathlib import Path
 
 from .resources import MemoryJob, worker_environment
 from .contracts import Extraction
+from .limits import DocumentError
 from ... import config
 
 PROCESSING_SECONDS = 54
@@ -22,6 +24,8 @@ async def extract(path: Path, mime: str, *, language=None) -> Extraction:
         environment["EZCARE_TESSERACT_PATH"] = str(config.OCR)
     if language == "hi":
         environment.update(EZCARE_OCR_ENGINE="tesseract",EZCARE_OCR_LANGUAGES="eng+hin")
+    elif language == "ta":
+        environment.update(EZCARE_OCR_ENGINE="tesseract",EZCARE_OCR_LANGUAGES="eng+tam")
     process = subprocess.Popen(
         [sys.executable, "-m", "backend.services.documents.worker", str(path), mime],
         stdin=subprocess.PIPE,
@@ -39,8 +43,16 @@ async def extract(path: Path, mime: str, *, language=None) -> Extraction:
         # OCR children. The new session allows cancellation to retire the group.
         async with asyncio.timeout(PROCESSING_SECONDS):
             output, _ = await asyncio.to_thread(process.communicate, b"run\n")
-        if process.returncode or len(output) > 1_500_000:
-            raise ValueError("Extraction failed, limits exceeded or dependency unavailable")
+        if len(output) > 1_500_000:
+            raise DocumentError("output_limit")
+        if process.returncode:
+            code = "ocr_failure"
+            if len(output) <= 1024:
+                try:
+                    code = json.loads(output).get("error", code)
+                except (ValueError, AttributeError):
+                    pass
+            raise DocumentError(code if isinstance(code, str) else "ocr_failure")
         return Extraction.model_validate_json(output)
     finally:
         if job:
