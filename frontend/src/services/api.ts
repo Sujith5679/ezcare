@@ -9,7 +9,7 @@ export type Account = {
 }
 export type Status = { provider: 'groq' | 'ollama'; model: string; provider_notice: string | null; native_tools: boolean }
 export type Citation = { title: string; url: string; excerpt: string; locator: string; attribution: string
-  license_url: string; kind: string; published_on?: string | null; revised_on?: string | null }
+  license_url?: string; kind?: string; published_on?: string | null; revised_on?: string | null }
 export type Place = { key: string; title: string }
 export type Options = { places: Place[]; specialties: string[] }
 export type Listing = {

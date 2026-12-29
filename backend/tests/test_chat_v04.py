@@ -201,6 +201,7 @@ def test_simultaneous_model_contract_and_local_failure(monkeypatch):
         if request.url.host=="127.0.0.1":
             assert not request.headers.get("Authorization") and "tools" not in body
             assert body["options"]["num_gpu"]==0
+            assert body["keep_alive"] == 0
             assert "synthetic private row" in json.dumps(body)
             return httpx.Response(200,json={"done":True,"message":{"content":"0"}})
         assert request.headers.get("Authorization")=="Bearer mock-public-key"
@@ -258,12 +259,11 @@ def test_natural_chat_batches_and_session_replay(isolated, monkeypatch):
         assert outsider.post("/api/conversations/attachments", data={
             **data, "conversation": first["conversation"],
         }, files=attachments).status_code == 404
+        clarification = say(guest, "??", first["conversation"])
+        assert clarification["assistant"]["kind"] == "privacy"
         turn = say(guest, "What does that mean?", first["conversation"], cloud=True)
         assert any(item["title"] == "first.png" for item in turn["assistant"]["cards"])
-        assert say(guest, "My glucose was 145", cloud=True)["assistant"]["kind"] in {"privacy", "workspace"}
-        consent = say(guest, "Give me a title for a fictional book")
-        assert consent["conversation"] is None
-        assert consent["assistant"]["kind"] == "online_consent"
+        assert say(guest, "My glucose was 145", cloud=True)["assistant"]["kind"] == "private_health"
 
 
 def test_printed_prescription_literals_require_review():
@@ -282,3 +282,57 @@ def test_printed_prescription_literals_require_review():
     assert entries[0]["medicine"]["text"] == "Fictional Sample"
     assert entries[0]["strength"]["text"] == "5 mg"
     assert entries[0]["requires_confirmation"]
+
+
+def test_pressure_reading_and_private_followups_never_offer_online_assistance(isolated, monkeypatch):
+    online = []
+    local_questions = []
+
+    async def provider(messages, _):
+        online.extend(messages)
+        return {"role": "assistant", "content": "A fictional lighthouse stands on the coast."}
+
+    async def medical(messages, **_):
+        local_questions.append(json.loads(messages[-1]["content"])["question"])
+        return {"role": "assistant", "content": json.dumps(
+            {"explanation": "Feeling tired can have several causes, and a blood pressure reading alone cannot tell you why. "
+                            "If you feel well, sit quietly and recheck."}
+        )}
+
+    monkeypatch.setattr(chat, "generate", provider)
+    monkeypatch.setattr(config, "LOCAL_MEDICAL_MODEL", "medgemma2:e4b")
+    monkeypatch.setattr(chat, "local_medical", medical)
+    with local() as guest:
+        ok(guest.post("/api/guest"), 204)
+        first = say(guest, "my bp is 105/57 is this normal?")
+        conversation = first["conversation"]
+        assert first["assistant"]["kind"] == "private_health"
+        assert first["assistant"]["provider"] == "ollama"
+        assert "Feeling tired can have several causes" in first["assistant"]["text"]
+        assert "sit quietly and recheck." not in first["assistant"]["text"]
+        assert first["assistant"]["citations"]
+        assert say(guest, "is it normal?", conversation, cloud=True)["assistant"]["kind"] == "private_health"
+        assert say(guest, "I feel dizzy", conversation, cloud=True)["assistant"]["kind"] == "private_health"
+        assert say(guest, "no symptoms", conversation, cloud=True)["assistant"]["kind"] == "private_health"
+        assert len(local_questions) == 2
+        glucose = say(guest, "my blood sugar is 345 and hba1c is 9, is this normal?", conversation)
+        assert "seek emergency care now" in glucose["assistant"]["text"]
+        assert "HbA1c is 9%" in glucose["assistant"]["text"]
+        assert glucose["assistant"].get("provider") is None
+        followup = say(guest, "??", conversation)
+        assert "very high blood sugar" in followup["assistant"]["text"]
+        assert "seek emergency care now" in followup["assistant"]["text"]
+        assert len(local_questions) == 2
+        repeated = say(guest, "now 348 mg/dL", conversation)
+        assert "348" in repeated["assistant"]["text"] and repeated["assistant"].get("provider") is None
+        assert say(guest, "My pulse is 92", cloud=True)["assistant"]["kind"] == "privacy"
+        monkeypatch.setattr(config, "LOCAL_MEDICAL_MODEL", "")
+        local_only = say(guest, "Describe a fictional lighthouse", local_only=True, cloud=True)
+        assert local_only["assistant"]["kind"] == "scope"
+        assert "Chat privacy" in local_only["assistant"]["text"]
+        assert not online
+        assert all("105/57" not in str(row) for row in ok(guest.get("/api/conversations/" + conversation)))
+        general = say(guest, "Describe a fictional lighthouse", conversation)
+        assert general["assistant"]["provider"] == "groq"
+        assert say(guest, "Hey")["assistant"]["provider"] == "groq"
+        assert all("105/57" not in message["content"] and "345" not in message["content"] for message in online)

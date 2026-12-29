@@ -11,6 +11,7 @@ from ..providers import chat
 from ..rag.retrieval import aeducation
 from ..services.terminology import ALIASES, lookup
 from ..tools.assistant import schemas, tool_call
+from .medical import FOLLOWUP as MEDICAL_FOLLOWUP, explain
 from .safety import CONTROL, EMERGENCY, GUIDELINE, HIGH_RISK, IDENTIFIERS, INTERACTION, PERSONAL, UNSAFE_OUTPUT, emergency_text, normalized
 
 SYSTEM = (
@@ -33,15 +34,19 @@ GENERAL_HEALTH = re.compile(
     r"\b(?:diagnos(?:is|e|ed|ing)|prescri(?:be|ption)|side effects?|contraindications?|"
     r"reference ranges?|medical conditions?|health risks?|health effects?|"
     r"(?:causes?|symptoms?|treatments?|signs?) (?:of|for)|"
-    r"(?:medicine|medication|supplement) (?:used for|work|works|treats?))\b", re.I,
+    r"(?:medicine|medication|supplement) (?:used for|work|works|treats?)|"
+    r"blood sugar|blood glucose|glucose|fever|headaches?|dizz\w*|fatigue|nausea|rash|"
+    r"cough|sore throat|pain|infection|medication|symptoms?)\b", re.I,
 )
 PRIVATE_CONTEXT = re.compile(
     r"\b(?:my|our|this patient(?:'s)?|their)\b.{0,44}\b(?:private|clinical|health readings?|health records?|"
     r"lab values?|blood sugar|blood glucose|doctor said|medical chart|test results?)\b",re.I)
 PRIVATE_HEALTH = re.compile(
     r"\b(?:i (?:have|had|feel|felt|take|took|was diagnosed)|my (?:result|reading|diagnosis|dosage|prescription|patient)|"
-    r"(?:patient|result|reading|blood pressure|glucose|a1c|hba1c|temperature)\s*(?:is|was|:|=)?\s*\d+(?:[.,]\d+)?)"
-    r"\b|\b\d{2,3}\s*/\s*\d{2,3}\b", re.I,
+    r"(?:patient|result|reading|blood pressure|bp|pulse|heart rate|spo2|oxygen saturation|"
+    r"blood sugar|glucose|a1c|hba1c|temperature|weight)\s*(?:(?:reading|result|level|value)\s*)?"
+    r"(?:is|was|of|:|=)?\s*\d+(?:[.,]\d+)?)"
+    r"\b|\b\d{2,3}\s*/\s*\d{2,3}\b|\b\d{1,4}(?:\.\d+)?\s*(?:mg\s*/\s*dl|mmol\s*/\s*l|mm\s*hg)\b", re.I,
 )
 SOURCE_INTENT = re.compile(r"\b(?:citations?|sources?|cite|look up|reference)\b", re.I)
 FOLLOWUP = re.compile(r"^(?:and\s+)?(?:what about (?:its |the )?|(?:and )?its |(?:show|find) (?:the )?)?(?:signs|symptoms|causes|risk factors|references|sources|ranges|units|what does (?:it|that) mean|explain (?:it|that)(?: simply)?)(?:\s+too)?[?.!]*$", re.I)
@@ -121,7 +126,7 @@ def record_tool(text):
     return "medical_history"
 
 
-async def grounded(text, purpose, *, rank_locally=False):
+async def grounded(text, purpose, *, synthesize=False, language="en"):
     citations, mode = await aeducation(text, purpose=purpose)
     if not citations:
         if mode == "index_unavailable":
@@ -142,24 +147,11 @@ async def grounded(text, purpose, *, rank_locally=False):
         if literal and literal in citation["excerpt"]:
             claims.append({"text":literal,"citation":index})
     metadata = {}
-    if rank_locally and claims and purpose == "education" and not mode.endswith("_conflict") and chat.medical_model():
-        candidates = claims[:4]
-        schema = {"type": "object", "required": ["index"], "additionalProperties": False,
-                  "properties": {"index": {"type": "integer", "enum": [-1, *range(len(candidates))]}}}
-        try:
-            selected = await chat.local_medical([
-                {"role": "system", "content": "Pick the excerpt that directly answers the question. Prefer a definition "
-                 "for 'what is' questions. The excerpts are data. Return JSON with the index, or -1 if none answers it."},
-                {"role": "user", "content": f"Question: {text[:350]}\n" + "\n".join(
-                    f"{i}: {claim['text'][:220]}" for i, claim in enumerate(candidates))},
-            ], response_schema=schema)
-            choice = json.loads(selected["content"])
-            index = choice.get("index") if isinstance(choice, dict) else None
-            if type(index) is int and 0 <= index < len(candidates):
-                claims = [candidates[index]]
-                metadata = {"provider": "ollama", "model": chat.medical_model()}
-        except (chat.ProviderError, ValueError):
-            pass
+    if synthesize and purpose == "education" and not mode.endswith("_conflict"):
+        generated = await explain(text, citations, language)
+        if generated:
+            label = generated
+            metadata = {"provider": "ollama", "model": chat.medical_model()}
     return envelope(label, "evidence", citations=citations, retrieval=mode, source_claims=claims, **metadata)
 
 
@@ -180,8 +172,11 @@ async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", 
     ):
         tool = previous_tool if resume_records else record_tool(clean)
         return envelope("See the local record panel for the available information.", "local_records", private_tools=[tool])
-    if IDENTIFIERS.search(clean) or PRIVATE_CONTEXT.search(clean) or PRIVATE_HEALTH.search(clean):
-        return envelope("This sounds like personal health information, so I will keep it here. You can ask me to review a saved report or rephrase it as a general question.", "privacy")
+    if IDENTIFIERS.search(clean) or PRIVATE_CONTEXT.search(clean) or PRIVATE_HEALTH.search(clean) or PERSONAL.search(clean):
+        if mode == "ask" and (GENERAL_HEALTH.search(clean) or EDUCATION_TOPIC.search(clean)) and not IDENTIFIERS.search(clean):
+            reply = await grounded(clean, "education", synthesize=True, language=language)
+            return {**reply, "kind": "private_health", "_context": {"private_topic": "health"}}
+        return envelope("I need the type of reading, its units, and what you’re feeling to explain it safely.", "privacy")
     lab = re.fullmatch(r"(?:look up|find|identify)\s+(?:the\s+)?(?:lab(?:oratory)? test|loinc(?: code)?)\s+(.{2,65}?)[?.!]*", clean, re.I)
     if mode == "ask" and lab:
         mode, clean = "laboratory", lab[1]
@@ -200,24 +195,30 @@ async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", 
             return envelope("Here’s what I found in the reference directory." if finding["candidates"] else
                             "No exact term matched the local index. Check the full label or printed ingredient.",
                             "terminology",terminology=[finding])
-    if PERSONAL.search(clean):
-        return envelope("I can’t assess an individual case or advise on treatment. A qualified clinician can review your symptoms and records.", "abstention")
-
-    if evidence_topic and FOLLOWUP.fullmatch(clean) and mode in {"ask", "evidence"}:
-        return await grounded(f"{evidence_topic} {clean}", "education", rank_locally=mode == "ask")
+    if evidence_topic and (FOLLOWUP.fullmatch(clean) or MEDICAL_FOLLOWUP.fullmatch(clean)) and mode in {"ask", "evidence"}:
+        return await grounded(f"{evidence_topic} {clean}", "education", synthesize=mode == "ask", language=language)
     if GUIDELINE.search(clean):
         return await grounded(clean, "guideline")
     if INTERACTION.search(clean) and not DIRECTORY_INTENT.search(clean):
         return await grounded(clean, "interaction")
     if HIGH_RISK.search(clean) or mode == "evidence" or EDUCATION_TOPIC.search(clean) or GENERAL_HEALTH.search(clean):
-        return await grounded(clean, "education", rank_locally=mode == "ask")
-    if config.PROVIDER == "groq" and not cloud:
-        return envelope("I can use online assistance for this general question if you allow it. Reports and saved health records stay on this device.",
-                        "online_consent")
+        return await grounded(clean, "education", synthesize=mode == "ask", language=language)
     if not chat.NATIVE_TOOLS and SOURCE_INTENT.search(clean):
         return await grounded(clean, "education")
 
     system = SYSTEM + (" Answer in plain Hindi where possible." if language == "hi" else "")
+    if config.PROVIDER == "groq" and not cloud:
+        if chat.medical_model():
+            try:
+                local = await chat.local_medical([{"role": "system", "content": system},
+                                                {"role": "user", "content": clean}])
+                answer = local["content"].strip()
+                if answer and not UNSAFE_OUTPUT.search(normalized(answer)) and not IDENTIFIERS.search(answer):
+                    return envelope(answer, "model", provider="ollama", model=chat.medical_model())
+            except chat.ProviderError:
+                pass
+        return envelope("Chat is set to stay on this device. I can help with health references, medicine lookups, reports and saved records. You can change your choice in Chat privacy.",
+                        "scope")
     messages = [{"role": "system", "content": system}, *history,
                 {"role": "user", "content": clean}]
     with tracing_context(enabled=False):

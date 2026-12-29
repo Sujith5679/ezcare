@@ -3,6 +3,7 @@ import { DirectoryCards } from '../components/Directory'
 import { WorkspaceIcon } from '../components/Icon'
 import { api, errorText, safeLink, uploadWithProgress, type Account, type Conversation, type Message, type Status } from '../services/api'
 import { useLanguage } from '../services/Language'
+import { readChatPrivacy } from '../services/chatPrivacy'
 import { useLoad } from './WorkspaceSupport'
 import { AssistantCards, type Interact } from './AssistantCards'
 
@@ -21,7 +22,8 @@ function AssistantMessage({ message, busy, interact }: { message: Message; busy:
       <summary>{citation.title}</summary><p>{citation.excerpt}</p>
       <small>{citation.locator}{citation.revised_on ? ` · revised ${citation.revised_on}` :
         citation.published_on ? ` · published ${citation.published_on}` : ''} · {citation.attribution}</small>
-      <div className="text-links"><a href={safeLink(citation.url)} target="_blank" rel="noreferrer">Original source</a><a href={safeLink(citation.license_url)} target="_blank" rel="noreferrer">Licence</a></div>
+      <div className="text-links"><a href={safeLink(citation.url)} target="_blank" rel="noreferrer">Original source</a>
+        {citation.license_url && <a href={safeLink(citation.license_url)} target="_blank" rel="noreferrer">Licence</a>}</div>
     </details>)}</section> : null}
     {message.directories?.map((result, i) => <DirectoryCards key={i} result={result} />)}
     {message.terminology?.map(result => <section className="local-result" key={result.kind + result.title}>
@@ -60,7 +62,6 @@ type Submission = {
   files: File[]
   batch: string
   conversation?: string
-  online: boolean
 }
 type TurnResult = {
   conversation?: string
@@ -101,15 +102,12 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
   const [retry, setRetry] = useState<Submission>()
-  const [permission, setPermission] = useState<Submission>()
-  const [online, setOnline] = useState(false)
   const { value: notices } = useLoad<{id:string;body:string;read:number}[]>(account.authenticated ? '/workspace/notifications' : undefined)
   const fileInput = useRef<HTMLInputElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const sending = useRef<AbortController | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const mayAttach = account.role !== 'admin'
-  const lastButton = useRef<HTMLButtonElement>(null)
 
   async function history(signal?: AbortSignal) {
     setConversations(await api<Conversation[]>('/conversations', { signal }))
@@ -129,28 +127,25 @@ export function Assistant({ account, status, initialPrompt = '' }: {
     composer.current.style.height = Math.min(composer.current.scrollHeight + 2, 148) + 'px'
   }, [text])
   useEffect(() => {
-    if (messages.length || progress || permission) bottom.current?.scrollIntoView({
+    if (messages.length || progress) bottom.current?.scrollIntoView({
       block: 'nearest',
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     })
-  }, [messages, progress, permission])
-  useEffect(() => {
-    if (permission) lastButton.current?.focus({ preventScroll: true })
-  }, [permission])
+  }, [messages, progress])
 
   function clearDraft(next = '') {
-    setText(next); setFiles([]); setRetry(undefined); setPermission(undefined)
+    setText(next); setFiles([]); setRetry(undefined)
   }
   async function open(conversation: string) {
     setBusy(true); setError('')
     try {
       setMessages(await api<Message[]>('/conversations/' + conversation))
-      setId(conversation); setOnline(false); clearDraft()
+      setId(conversation); clearDraft()
     } catch (failure) { setError(errorText(failure)) }
     finally { setBusy(false) }
   }
   function reset() {
-    setId(undefined); setMessages([]); setError(''); setOnline(false); clearDraft()
+    setId(undefined); setMessages([]); setError(''); clearDraft()
   }
   async function remove() {
     if (!id || !window.confirm('Delete this conversation?')) return
@@ -158,7 +153,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
     catch (failure) { setError(errorText(failure)) }
   }
   function draft(value: string) {
-    setText(value); setRetry(undefined); setPermission(undefined); setError('')
+    setText(value); setRetry(undefined); setError('')
   }
   function queue(incoming: FileList | null) {
     if (!incoming) return
@@ -171,7 +166,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
       setError('Choose a PDF, PNG or JPEG file that contains data.')
       return
     }
-    setFiles(next); setRetry(undefined); setPermission(undefined); setError('')
+    setFiles(next); setRetry(undefined); setError('')
   }
   function suggest(question: string) {
     draft(question)
@@ -181,7 +176,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
     if (busy || sending.current) return
     const controller = new AbortController()
     sending.current = controller
-    setBusy(true); setError(''); setRetry(undefined); setPermission(undefined)
+    setBusy(true); setError(''); setRetry(undefined)
     setProgress(job.files.length ? 'Sending attachments…' : 'Preparing a reply…')
     try {
       if (!account.authenticated) await api('/guest', { method: 'POST', signal: controller.signal })
@@ -197,14 +192,12 @@ export function Assistant({ account, status, initialPrompt = '' }: {
           setProgress(job.files.length === 1 ? 'Reading your document…' : 'Reading your documents…')
         })
       } else {
+        const privacy = readChatPrivacy(account)
         result = await api<TurnResult>('/conversations/message', {
           method: 'POST', signal: controller.signal,
-          body: JSON.stringify({ conversation: job.conversation, text: job.text, cloud: job.online, language }),
+          body: JSON.stringify({ conversation: job.conversation, text: job.text,
+            cloud: privacy === 'online', local_only: privacy === 'local', language }),
         })
-      }
-      if (result.assistant?.kind === 'online_consent') {
-        setPermission(job)
-        return
       }
       const failed = result.failed_attachments ?? []
       const remaining = failed.flatMap(item => job.files[item.index] ? [job.files[item.index]] : [])
@@ -237,9 +230,9 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   }
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (permission || (!text.trim() && !files.length)) return
+    if (!text.trim() && !files.length) return
     void send(retry ?? {
-      conversation: id, text: text.trim(), files, batch: crypto.randomUUID().replaceAll('-', ''), online,
+      conversation: id, text: text.trim(), files, batch: crypto.randomUUID().replaceAll('-', ''),
     })
   }
   const interact: Interact = async (action, event, values) => {
@@ -261,7 +254,9 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   const title = account.role === 'doctor' ? 'Clinical assistant' : account.role === 'admin' ? 'Administration assistant' : 'Health assistant'
   return <section className="assistant-page">
     <header className="page-heading"><div><h1>{t(title)}</h1>
-      {account.role === 'guest' && <p>Ask without an account. Guest conversations are temporary.</p>}</div></header>
+      {account.role === 'guest' && <p>Ask without an account. Guest conversations are temporary.</p>}</div>
+      {status?.provider === 'groq' && <a href="#chat-privacy">Chat privacy</a>}
+    </header>
     <div className="chat-layout">
       <aside className="card chat-history">
         <button className="button secondary" disabled={busy} onClick={reset}><WorkspaceIcon name="message" /> {t('New conversation')}</button>
@@ -287,17 +282,6 @@ export function Assistant({ account, status, initialPrompt = '' }: {
             {notices?.some(row => !row.read) && <button className="chip" onClick={() => suggest('Show my notifications')}>Unread notifications</button>}
           </div>}
           {messages.map((message, index) => <AssistantMessage key={index} message={message} busy={busy} interact={interact} />)}
-          {permission && <section className="bubble assistant online-permission">
-            <p>Allow online assistance for general questions in this conversation? Reports and saved health records stay on this device.</p>
-            <div className="actions">
-              <button ref={lastButton} className="button secondary compact" type="button" onClick={() => {
-                setOnline(true); void send({ ...permission, online: true })
-              }}>Allow online assistance</button>
-              <button className="button secondary compact" type="button" onClick={() => {
-                setPermission(undefined); composer.current?.focus()
-              }}>Keep this question here</button>
-            </div>
-          </section>}
           {progress && <p role="status" className="chat-progress"><span />{progress}</p>}
           <div ref={bottom} />
         </div>
@@ -327,7 +311,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
               title="Stop generation" onClick={() => sending.current?.abort()}><WorkspaceIcon name="stop" /></button> :
               <button className={retry ? 'button retry-button' : 'button composer-icon'} type="submit"
                 aria-label={retry ? 'Retry' : t('Send')} title={retry ? 'Retry' : t('Send')}
-                disabled={busy || Boolean(permission) || (!text.trim() && !files.length)}>
+                disabled={busy || (!text.trim() && !files.length)}>
                 {retry ? 'Retry' : <WorkspaceIcon name="send" />}
               </button>}
           </div>

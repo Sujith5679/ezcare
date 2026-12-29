@@ -1,6 +1,6 @@
 # Model setup
 
-EzCare starts its own web and API services. Inference is a separate service. The default is Groq with `CHAT_PROVIDER=groq`. Set `GROQ_API_KEY` in the ignored `.env` and select a model available to the configured project. The default model is `openai/gpt-oss-20b`. General chat uses the sharing control in the conversation. Local evidence, record cards, terminology and OCR remain available when inference is unavailable.
+EzCare starts its own web and API services. Inference is a separate service. The default for general requests is Groq with `CHAT_PROVIDER=groq`. Set `GROQ_API_KEY` in the ignored `.env` and select a model available to the configured project. The default model is `openai/gpt-oss-20b`. Set `OLLAMA_MEDICAL_MODEL` to your installed MedGemma tag for medical explanations. EzCare starts local inference on demand and asks Ollama to unload the model after each call. The Chat privacy page can keep general questions local. Verified evidence, record cards, terminology and OCR remain available when inference is unavailable.
 
 ## Manually managed Ollama on Windows
 

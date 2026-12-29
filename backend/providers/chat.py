@@ -29,19 +29,20 @@ def medical_model():
     return config.LOCAL_MEDICAL_MODEL or (config.MODEL if config.PROVIDER == "ollama" else "")
 
 
-async def local_medical(messages, *, response_schema=None):
+async def local_medical(messages, *, response_schema=None, max_output_tokens=None):
     model = medical_model()
     if not model:
         raise ProviderError("No on-device medical model is configured.")
     try:
         async with asyncio.timeout(config.LOCAL_MEDICAL_TIMEOUT):
             return await generate_for(messages, [], provider="ollama", model=model,
-                                      timeout=config.LOCAL_MEDICAL_TIMEOUT, response_schema=response_schema)
+                                      timeout=config.LOCAL_MEDICAL_TIMEOUT, response_schema=response_schema,
+                                      max_output_tokens=max_output_tokens)
     except TimeoutError:
         raise ProviderError("The on-device model timed out.") from None
 
 
-async def generate_for(messages, tools, *, provider, model, timeout=None, response_schema=None):
+async def generate_for(messages, tools, *, provider, model, timeout=None, response_schema=None, max_output_tokens=None):
     if provider not in {"groq","ollama"}:
         raise ProviderError("Unknown inference provider.")
     groq = provider == "groq"
@@ -71,8 +72,10 @@ async def generate_for(messages, tools, *, provider, model, timeout=None, respon
                 row["tool_name"] = names[item["tool_call_id"]]
             local.append(row)
         medgemma = model.lower().startswith("medgemma")
-        payload.update(messages=local, keep_alive="2m",
-                       options={"num_predict": 96 if response_schema else 360, "num_ctx": 2048 if medgemma else 4096})
+        payload.update(messages=local, keep_alive=0, options={
+            "num_predict": max_output_tokens or (96 if response_schema else 360),
+            "num_ctx": 2048 if medgemma else 4096,
+        })
         if response_schema:
             payload["format"] = response_schema
         if medgemma:

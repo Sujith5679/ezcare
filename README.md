@@ -31,7 +31,7 @@ This checkout uses `data/assets`. Routine startup and operation require no sibli
 
 ## Inference and OCR
 
-Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq project. The default model is `openai/gpt-oss-20b`. The assistant asks for permission the first time a general question needs online help in the current chat. Saved records, reports and restricted reference text stay on the workstation.
+Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq project. The default model is `openai/gpt-oss-20b`. General conversations use Groq automatically. Chat privacy can keep general chat local for a browser account or guest. Medical explanations use the configured local MedGemma with verified references, and urgent readings get immediate safety guidance. Private health questions, saved records, and reports stay on the workstation.
 
 Local chat uses an independently managed Ollama service. The launcher starts the web and API processes only. See [Model setup](MODEL_SETUP.md) for the optional installation, model selection and loopback endpoint.
 

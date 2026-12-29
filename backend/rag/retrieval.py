@@ -239,11 +239,6 @@ ALIASES = {
 }
 
 
-@lru_cache(maxsize=32)
-def public_embedding(topic):
-    return embed(topic)
-
-
 PUBLIC_TOPICS = frozenset((*ALIASES, *ALIASES.values(), "asthma", "hypertension", "diabetes", "migraine", "anemia"))
 
 
@@ -402,7 +397,7 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
                 if cancelled() or time.monotonic() >= timeout:
                     break
                 name = variant.strip().casefold()
-                vector = public_embedding(name) if name in PUBLIC_TOPICS else embed(variant)
+                vector = embed(name if name in PUBLIC_TOPICS else variant)
                 path_wanted = token_set if purpose == "interaction" else set(terms(variant))
                 ranked = []
                 for generation, rows, matrix in snapshots:

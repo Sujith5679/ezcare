@@ -12,6 +12,8 @@ from ..agents.safety import EMERGENCY, HIGH_RISK, IDENTIFIERS, PERSONAL, normali
 from ..agents.workflow import EDUCATION_TOPIC, FOLLOWUP, PRIVATE_HEALTH, PRIVATE_INTENT, run
 from ..agents.care_chat import converse, report_view
 from ..agents.care_cards import card, table
+from ..agents.medical import FOLLOWUP as MEDICAL_FOLLOWUP, explain, glucose_reply
+from ..agents.pressure import pressure_reply
 from ..services.chat_actions import Interaction, expose_cards, interact
 from ..auth.session import get_actor
 from ..database import connect, identifier
@@ -24,6 +26,11 @@ from ..services.workspace import professional
 
 router = APIRouter(prefix="/conversations")
 pending = set()
+PRIVATE_FOLLOWUP = re.compile(
+    r"^(?:(?:is|was) (?:that|it|this) (?:normal|okay|ok|low|high|safe|bad|serious)|"
+    r"what (?:should|can) i do(?: now)?|should i worry|"
+    r"(?:(?:now|still|again)\s+)?\d{1,4}(?:\.\d+)?(?:\s+(?:is\s+)?(?:low|high|normal))?)[?.!]*$", re.I,
+)
 
 
 def actor_for(request):
@@ -76,7 +83,8 @@ class Message(BaseModel):
     conversation: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     mode: Literal["ask", "records", "evidence", "laboratory", "medication", "match"] = "ask"
     language: Literal["en", "hi"] = "en"
-    cloud: bool = False
+    cloud: bool = True
+    local_only: bool = False
     records: bool = False
     profile: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
@@ -140,6 +148,7 @@ async def message(payload: Message, request: Request):
                 history.append({"role": row["role"], "content": row["text"][:850]})
     if not critical:
         pending.add(actor.owner)
+    cloud_allowed = payload.cloud and not payload.local_only
     previous_context = previous.get("_context", {})
     if payload.profile and previous_context.get("profile") and payload.profile != previous_context["profile"]:
         previous_context = {}
@@ -147,18 +156,32 @@ async def message(payload: Message, request: Request):
     async def answer():
         reply = None
         if payload.mode == "ask" and not critical:
-            if previous_context.get("document") and re.fullmatch(
+            reply = glucose_reply(payload.text, previous_context) or pressure_reply(
+                payload.text, previous_context, payload.language,
+            )
+            if reply and reply.get("_guidance"):
+                generated = await explain(payload.text, reply["citations"], payload.language,
+                                          observed=reply.get("_observed", ""), personal=True)
+                if generated:
+                    reply.update(text=f"{generated}\n\n{reply['_guidance']}", provider="ollama", model=config.LOCAL_MEDICAL_MODEL or config.MODEL)
+            if reply is None and previous_context.get("document") and re.fullmatch(
                     r"(?:what does (?:that|it) mean|explain (?:that|it|this|the report)(?: simply)?|show me more|what about that)[?.!]*",
                     normalized(payload.text), re.I):
                 reply = await report_view(request, actor, {"report": previous_context["document"], "explain": True})
-            else:
+            elif reply is None:
                 reply = await converse(payload.text,request,actor,profile,previous_context)
         if reply is None:
             # An ambiguous follow-up to a private turn cannot be sent online.
-            if previous_context and FOLLOWUP.fullmatch(normalized(payload.text)) and not previous.get("_topic"):
-                return {"kind": "workspace", "text": "Which part would you like me to explain? You can name the report or ask a general question."}, [], []
+            clean = normalized(payload.text)
+            private_context = previous_context or previous.get("kind") in {"privacy", "private_health", "local_records", "emergency"}
+            if private_context and not previous.get("_topic") and (
+                    FOLLOWUP.fullmatch(clean) or PRIVATE_FOLLOWUP.fullmatch(clean) or MEDICAL_FOLLOWUP.fullmatch(clean)):
+                return {"kind": "privacy", "text": "Which reading or symptom do you mean? You can describe it here.",
+                        "_context": previous_context}, [], []
+            if not any(character.isalnum() for character in clean):
+                return {"kind": "scope", "text": "Which part would you like me to clarify?"}, [], []
             reply = await run(payload.text, history, actor, mode=payload.mode,
-                          cloud=payload.cloud, records=payload.records,
+                          cloud=cloud_allowed, records=payload.records,
                           evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"),language=payload.language)
         tools = reply.pop("private_tools", [])
         return reply, tools, [await private_result(name, actor, profile) for name in tools]
@@ -173,19 +196,17 @@ async def message(payload: Message, request: Request):
         if not critical:
             pending.discard(actor.owner)
 
-    if reply["kind"] == "online_consent":
-        return {"conversation": payload.conversation, "assistant": {"role": "assistant", **reply}}
-
-    # Only model turns with explicitly shared, non-sensitive text participate in later context.
+    # Only general turns that used the primary provider can be included in its later context.
     shareable = int(reply["kind"] in {"model", "evidence", "directory"} and reply.get("provider") == config.PROVIDER
-                    and (config.PROVIDER != "groq" or payload.cloud)
+                    and (config.PROVIDER != "groq" or cloud_allowed)
                     and not (PRIVATE_INTENT.search(payload.text) or HIGH_RISK.search(payload.text)
                              or IDENTIFIERS.search(payload.text) or PERSONAL.search(payload.text) or PRIVATE_HEALTH.search(payload.text)))
     text = reply["text"]
-    metadata = {key: value for key, value in reply.items() if key not in {"text","cards"}}
-    if reply["kind"] == "workspace":
+    metadata = {key: value for key, value in reply.items() if key not in {"text","cards","_guidance","_observed"}}
+    if reply["kind"] in {"workspace", "private_health"}:
         # The transcript stores topic/selection continuity without chart or form values.
-        metadata["_context"] = {**previous_context,**metadata.get("_context",{})}
+        metadata["_context"] = {key: value for key, value in previous_context.items() if key != "private_topic"}
+        metadata["_context"].update(reply.get("_context", {}))
         if profile:
             metadata["_context"]["profile"] = profile
     if used_tools:
@@ -197,7 +218,7 @@ async def message(payload: Message, request: Request):
         supported = [topic for topic in topics if topic in excerpts]
         if supported:
             metadata["_topic"] = " and ".join(supported[:2])
-    private = used_tools or reply["kind"] in {"workspace","privacy","emergency","local_records"}
+    private = used_tools or reply["kind"] in {"workspace","privacy","private_health","emergency","local_records"}
     saved_prompt = "Local workspace request" if private else payload.text
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -214,8 +235,9 @@ async def message(payload: Message, request: Request):
             raise HTTPException(409, "This conversation changed. Reload it and try again.")
         db.execute("INSERT INTO messages(conversation,role,text,shareable) VALUES(?,'user',?,?)",
                    (conversation, saved_prompt, shareable))
+        stored_text = {"workspace": "Workspace result displayed.", "private_health": "Local health guidance displayed."}.get(reply["kind"], text)
         db.execute("INSERT INTO messages(conversation,role,text,metadata,shareable) VALUES(?,'assistant',?,?,?)",
-                   (conversation, "Workspace result displayed." if reply["kind"]=="workspace" else text, json.dumps(metadata), shareable))
+                   (conversation, stored_text, json.dumps(metadata), shareable))
         visual = expose_cards(db,actor,conversation,(revision or 0)+1,reply) if "cards" in reply else {
             key:value for key,value in reply.items() if not key.startswith("_")}
     return {"conversation": conversation, "assistant": {"role": "assistant", **visual, "local": local_cards}}

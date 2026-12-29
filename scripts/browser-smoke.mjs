@@ -156,7 +156,47 @@ try {
     await screen(temporary ? 'temporary-report' : 'report')
   }
 
-  if (process.env.EZCARE_V04_BROWSER === '1') {
+  if (process.env.EZCARE_CHAT_PRIVACY_BROWSER === '1') {
+    const composer = 'textarea[aria-label=Message]'
+    const general = 'Write one short sentence about a fictional lighthouse.'
+    async function ask(question) {
+      await formValue(composer, question)
+      await submit('Send')
+    }
+    async function reply() {
+      await until(() => evaluate("Boolean(document.querySelector('.bubble.assistant p'))"), 'assistant reply')
+      assert.equal(await evaluate("document.querySelectorAll('.online-permission').length"), 0)
+    }
+    await waitText('What would you like to know?')
+    await ask(general)
+    await reply()
+    await submit('New conversation')
+    await ask(general)
+    await reply()
+    await cdp('Page.reload')
+    await waitText('What would you like to know?')
+    await ask(general)
+    await reply()
+    await ask('My bp is 105/57, is this normal?')
+    await waitText('Home blood pressure monitoring')
+    assert.equal(await evaluate("document.querySelectorAll('.online-permission').length"), 0)
+    await navigate('chat-privacy', 'General questions use online assistance automatically')
+    await submit('Keep chat local')
+    await waitText('Chat is set to local only for this browser.')
+    await navigate('assistant', 'What would you like to know?')
+    await evaluate(`(() => {
+      const original = window.fetch
+      window.fetch = (url, options) => {
+        if (url.endsWith('/conversations/message')) window.localOnlyRequest = JSON.parse(options.body)
+        return original(url, options)
+      }
+    })()`)
+    await ask(general)
+    await reply()
+    assert.equal(await evaluate('window.localOnlyRequest.local_only'), true)
+    assert.equal(await evaluate('window.localOnlyRequest.cloud'), false)
+    console.log('Chat privacy persists across new conversations and reloads; private questions stay local.')
+  } else if (process.env.EZCARE_V04_BROWSER === '1') {
     const operator = JSON.parse(process.env.EZCARE_V03_ADMIN)
     const confirmation = 'Review this change before confirming.'
     const stamp = (hours = 0) => {

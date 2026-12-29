@@ -9,6 +9,7 @@ import { Admin } from './pages/Admin'
 import { RegisteredDoctors } from './pages/RegisteredDoctors'
 import { LanguagePicker, LanguageProvider, useLanguage } from './services/Language'
 import { AccountSettings } from './pages/AccountSettings'
+import { ChatPrivacy } from './pages/ChatPrivacy'
 import { Reports } from './pages/Reports'
 import { Workspace, doctorPages, patientPages } from './pages/Workspace'
 import { GuestTracking } from './pages/GuestTracking'
@@ -57,6 +58,7 @@ function App() {
     case 'recover': page = <Recovery />; break
     case 'assistant': page = <Assistant key={route + (account.email ?? 'guest')} account={account} status={status}
       initialPrompt={options.get('ask') ?? (options.get('topic') === 'medication' ? 'Look up the medicine ' : '')} />; break
+    case 'chat-privacy': page = <ChatPrivacy key={account.email ?? 'guest'} account={account} />; break
     case 'discovery': page = options.get('view') === 'registered' ? <RegisteredDoctors account={account} /> : <Discovery />; break
     case 'dashboard': page = account.authenticated
       ? <Dashboard key={account.email} account={account} />
@@ -80,7 +82,7 @@ function App() {
           <a className="button" href={account.authenticated ? '#dashboard' : '#assistant'}>Continue</a></section>
   }
   if (account.role === 'admin') {
-    page = section === 'assistant' ? page : section === 'settings' ? <section className="stack"><h1>Administrator account</h1><AccountSettings account={account} refresh={refresh} /></section>
+    page = section === 'assistant' || section === 'chat-privacy' ? page : section === 'settings' ? <section className="stack"><h1>Administrator account</h1><AccountSettings account={account} refresh={refresh} /></section>
       : <Admin route={section.startsWith('admin-') ? section : 'dashboard'} key={section} />
   }
   const main = <main id="content" tabIndex={-1} className="container">
