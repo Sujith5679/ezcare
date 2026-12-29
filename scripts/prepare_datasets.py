@@ -5,12 +5,12 @@ import re
 import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from backend import config
 from backend.agents.safety import IDENTIFIERS
 from backend.sources import digest, file_hash
+from scripts.publish_dataset import staging_directory
 
 TASKS = {
     "continued_pretraining", "supervised_fine_tuning", "instruction_following", "medical_qa",
@@ -264,9 +264,7 @@ def main():
         tokenizer = Tokenizer.from_file(str(args.tokenizer))
     report, tables = prepare(manifest, base / "raw", frozen, tokenizer)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix="prepare-", dir=destination.parent) as temporary:
-        stage = Path(temporary) / "dataset"
-        stage.mkdir()
+    with staging_directory(destination) as stage:
         for name, records in tables.items():
             (stage / f"{name}.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records),
                                                encoding="utf-8")

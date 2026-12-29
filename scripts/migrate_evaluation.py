@@ -3,10 +3,10 @@ import argparse
 import json
 from pathlib import Path, PurePosixPath
 from shutil import copyfile
-from tempfile import TemporaryDirectory
 
 from backend import config
 from backend.sources import file_hash
+from scripts.publish_dataset import staging_directory
 
 
 def legal_relative(name):
@@ -27,8 +27,7 @@ def migrate(workspace, manifest, destination):
         verify(destination, packet)
         return False
     roots = {"Core": workspace / "ezcare core", "Model": workspace / "ezcare model"}
-    with TemporaryDirectory(prefix="fixture-stage-", dir=destination.parent) as stage:
-        target = Path(stage) / "fixtures"
+    with staging_directory(destination) as target:
         for row in packet["files"]:
             root = roots[row["origin"]].resolve(strict=True)
             source = (root / legal_relative(row["source"])).resolve(strict=True)

@@ -10,6 +10,8 @@ The existing `data/assets` bundle provides general evidence, maps, terminology, 
 
 The first command is a one-time import from the owner’s reference checkouts. The other two commands run inside Simple. The preparation command expects user-supplied inputs and reviewed rights. It performs no downloads.
 
+For the verified local installation, `--verify` is sufficient. The [Core retirement references](docs/reference/core/INDEX.md) carry historical datasets offline and preserve their existing holds. Only individually approved inputs belong in `data/datasets/raw`.
+
 ## Manifest and input contract
 
 The manifest contains `version: 1` and a `sources` array. Each entry specifies `id`, a stable `family` grouping exact versions and related source material, a path relative to `data/datasets/raw`, the source file SHA-256, `license`, `license_url`, a `review_ref`, a `task` and an `operation`. Include the original `source_url` for web publications so URL aliases can share a split. The `permissions` object records decisions separately for `training`, `evaluation` and `retrieval`. A source enters the requested operation only if its permission is `approved`, privacy is `reviewed_clear`, quality is `reviewed`, and `clinical_review` is `reviewed` or `synthetic_nonclinical`. These values are owner and reviewer decisions. Preserve the written decision behind each reference. For each external evaluation pack, carry its known family IDs into `frozen-families.json`, a JSON array of strings. The migrated Model family file already uses that shape.

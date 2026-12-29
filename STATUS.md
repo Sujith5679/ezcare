@@ -1,5 +1,9 @@
 # EzCare Simple verification
 
+## Core retirement
+
+The [retirement report](CORE_RETIREMENT_REPORT.md) records the verified private Core Git bundle, historical references, research archive and Wikimedia copies on E:. The archived registry retained all 85,669 metadata entries. Privacy-held payloads and unresolved rights items are listed separately. Simple's four-role Edge journey, live Groq, local RAG and OCR, and dataset preparation passed with Python and Node file access to Core blocked.
+
 ## V0.3 local product integration
 
 Implemented loopback administration, revision-bound credential review, consented guest transfer, account recovery, registered doctor filters, consultation clarification/reassignment/closure, profile timelines, private draft history, scheduled care tasks and local backup/restore. Source and medical records remain in the existing standalone architecture.

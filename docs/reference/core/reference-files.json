@@ -1,0 +1,1220 @@
+[
+  {
+    "source": "AGENTS.md",
+    "destination": "docs/reference/core/AGENTS.md",
+    "bytes": 2174,
+    "sha256": "41f1df39060f9f55d3da274a02a26fc8fd4eed00be8145f15c87a571785880aa",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "PLAN.md",
+    "destination": "docs/reference/core/PLAN.md",
+    "bytes": 109152,
+    "sha256": "785ba3c3efd0d38058fa798f0b61153b61ea581917b15775aac5c5cac988fcc9",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "README.md",
+    "destination": "docs/reference/core/README.md",
+    "bytes": 49222,
+    "sha256": "1bef32fdc647d62e0628fc680decea0fd5e2cb06d6577fdd4ce86777cae854c6",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "STATUS.md",
+    "destination": "docs/reference/core/STATUS.md",
+    "bytes": 169018,
+    "sha256": "72ae0a8f12af5807c5a2284f9784eb1e8c7b7bd82c5f363fefbf745fff1c8e82",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/README.md",
+    "destination": "docs/reference/core/data/README.md",
+    "bytes": 3188,
+    "sha256": "9594bddd2c8118c53e551988006e36e27a1269fcd2952286fa7dc1f908e5b114",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/cdc/README.md",
+    "destination": "docs/reference/core/data/datasets/cdc/README.md",
+    "bytes": 292,
+    "sha256": "ba845f0078f659a9abd874b2ebec97d12300302ed98231009c33fe4e8f091488",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/europe_pmc/README.md",
+    "destination": "docs/reference/core/data/datasets/europe_pmc/README.md",
+    "bytes": 367,
+    "sha256": "0d4267d87d8b8fc71ab241e720493cb0ea5fe6b5a45d8a53916658ab073fd1e6",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/icmr/clinical_guidelines/README.md",
+    "destination": "docs/reference/core/data/datasets/icmr/clinical_guidelines/README.md",
+    "bytes": 196,
+    "sha256": "b0538e0322835aa60fe106caa2aac256920daf41e5334441695fb13997d9ba13",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/icmr/treatment_workflows/README.md",
+    "destination": "docs/reference/core/data/datasets/icmr/treatment_workflows/README.md",
+    "bytes": 201,
+    "sha256": "555ee6f24078e08f573650cd4838083e223c8e03f8c69ed799dbd9f262a9160b",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/medlineplus/genetics/README.md",
+    "destination": "docs/reference/core/data/datasets/medlineplus/genetics/README.md",
+    "bytes": 488,
+    "sha256": "972ca06e5dc04838f4a7994be8809abaf38866b4bc323d853916e0dd98242de5",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/medlineplus/health_topics/README.md",
+    "destination": "docs/reference/core/data/datasets/medlineplus/health_topics/README.md",
+    "bytes": 1148,
+    "sha256": "db087fb75bae95f69a59a400c6d92c9202c000256f372bd1276c6caf81b57aa7",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/medlineplus/medical_tests/README.md",
+    "destination": "docs/reference/core/data/datasets/medlineplus/medical_tests/README.md",
+    "bytes": 385,
+    "sha256": "8aba062398ee95cd42b7dcc8b06473971fe308e0ccdadb1af02b1e02cc143b72",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/mohfw/README.md",
+    "destination": "docs/reference/core/data/datasets/mohfw/README.md",
+    "bytes": 184,
+    "sha256": "a7c58920dc19d51d2fd0ceb72d8cf9f9ba0bca1bba17dec605607dde6bce39cd",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/ncvbdc/README.md",
+    "destination": "docs/reference/core/data/datasets/ncvbdc/README.md",
+    "bytes": 380,
+    "sha256": "e7033e035383caef8d409f36da7a93eec0e4e095092594c8fbcec4cc27d98075",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/nhm/README.md",
+    "destination": "docs/reference/core/data/datasets/nhm/README.md",
+    "bytes": 340,
+    "sha256": "061aefeebfe4c710c5e774954d760c20e7e66cc6343c8fcb0e22444f42cd60dd",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/pubmed_central/README.md",
+    "destination": "docs/reference/core/data/datasets/pubmed_central/README.md",
+    "bytes": 510,
+    "sha256": "36b8cfb5123ad577e5238783e255f56181132e5c804c6bb43f562402a69e4fd8",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/datasets/who/README.md",
+    "destination": "docs/reference/core/data/datasets/who/README.md",
+    "bytes": 382,
+    "sha256": "216e487d275526d0ae7e28a3bd387ee4e9160ef03f6aabe3a9a03d45c0c46be0",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/README.md",
+    "destination": "docs/reference/core/data/evaluation/README.md",
+    "bytes": 316,
+    "sha256": "b32bb5d6fbd8f51fd5ec376fbd1b153764f700a80b257505fb3644fcc546339e",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/answer_quality/README.md",
+    "destination": "docs/reference/core/data/evaluation/answer_quality/README.md",
+    "bytes": 131,
+    "sha256": "4f6e5702e8d400eaf42b0a175cc64c37106109ed3d378dbef5fc64a4b3ce746e",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/benchmarks/README.md",
+    "destination": "docs/reference/core/data/evaluation/benchmarks/README.md",
+    "bytes": 378,
+    "sha256": "b4f7297bc07e6792518390fe820c8d35953ef2e33c427c41f65257f45566e509",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/e4/dataset-audit.json",
+    "destination": "docs/reference/core/data/evaluation/e4/dataset-audit.json",
+    "bytes": 278495,
+    "sha256": "6cacb1480f201e2624877a86951c67396494f9bab2c44962edd8e5c6b696523b",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/e4/e31-reference.json",
+    "destination": "docs/reference/core/data/evaluation/e4/e31-reference.json",
+    "bytes": 47828,
+    "sha256": "1b3644c5f9097da6b1fb55e65b8e13dc5ad34256d0aa8af5ef08ebd9725398d2",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/e4/engineering-cases.json",
+    "destination": "docs/reference/core/data/evaluation/e4/engineering-cases.json",
+    "bytes": 69290,
+    "sha256": "cbab0bd6dbd6f4c50ec9b2a44289199e8381843980938d3f91966e861ca27383",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/e4/query-candidates.json",
+    "destination": "docs/reference/core/data/evaluation/e4/query-candidates.json",
+    "bytes": 44701,
+    "sha256": "8c8c4bf161cc6164b14692657fff30570418f38e0991528077d57e0d2b5e8ea9",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/retrieval/README.md",
+    "destination": "docs/reference/core/data/evaluation/retrieval/README.md",
+    "bytes": 120,
+    "sha256": "7efc74f4d71236150cd71b4df0300ab5c045842e4d8ab6e1504de0c7f7cecdd8",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/retrieval/b11-source-review.json",
+    "destination": "docs/reference/core/data/evaluation/retrieval/b11-source-review.json",
+    "bytes": 7744,
+    "sha256": "1c6652449d87b4376413b6564b159326ee471ccd0a2eed31112ceb1c55edc07b",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/retrieval/c-fixed-judgments.json",
+    "destination": "docs/reference/core/data/evaluation/retrieval/c-fixed-judgments.json",
+    "bytes": 16672,
+    "sha256": "2b952a52a868e94b412ded6dbbce1bd36ce2714780f46724d7cb51ddb87cda85",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/retrieval/d-fixed-judgments.json",
+    "destination": "docs/reference/core/data/evaluation/retrieval/d-fixed-judgments.json",
+    "bytes": 18777,
+    "sha256": "eba7c1cefb85f5b4a8f69f2cfbfa80a5b8ece23d0fbfcf8a9a03c094dacff05e",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/safety/README.md",
+    "destination": "docs/reference/core/data/evaluation/safety/README.md",
+    "bytes": 116,
+    "sha256": "17a98dcd09ad5fe54f8b92316c6fc1533ddadb5cbd48cfc2e3f80838ba597b5b",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/selection/e3-proposed-judgments.json",
+    "destination": "docs/reference/core/data/evaluation/selection/e3-proposed-judgments.json",
+    "bytes": 13835,
+    "sha256": "901aa13d1a9a6c2abc3544da0ad262898e22708434fd1ea81e620a980456b659",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/selection/e3-suite.json",
+    "destination": "docs/reference/core/data/evaluation/selection/e3-suite.json",
+    "bytes": 398485,
+    "sha256": "90e7867acd2af46b347b637e1c2ce1b48d9a91540176add9d52b3ae1c2cf95d6",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/evaluation/structured/e2-proposed-judgments.json",
+    "destination": "docs/reference/core/data/evaluation/structured/e2-proposed-judgments.json",
+    "bytes": 19978,
+    "sha256": "d95adfb678ab60fb8a518817cf7c4d0d622fb771ca9bf9fe9706a4f6ca99667e",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/books.json",
+    "destination": "docs/reference/core/data/registry/books.json",
+    "bytes": 1677,
+    "sha256": "4ec55c8a71e2a83f74d9559fa60725dcd5c8e5e6e8ddce7c1d1aec0867988473",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/curated-items.json",
+    "destination": "docs/reference/core/data/registry/curated-items.json",
+    "bytes": 56449,
+    "sha256": "a89763be9e75485aedcfcef3c250e886b05190daf25fd58d5f8dd1736571af56",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/embedding-models.json",
+    "destination": "docs/reference/core/data/registry/embedding-models.json",
+    "bytes": 5967,
+    "sha256": "103ee36b780b6f25859d72a281ce950cbcf18e79d266daf30962b0976a8b0b66",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/knowledge-pilot.json",
+    "destination": "docs/reference/core/data/registry/knowledge-pilot.json",
+    "bytes": 7016,
+    "sha256": "30fab5990386158f41e3424c9bf511111bfb8080daa249c60d3ed635102ac9d3",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/medical-topics.json",
+    "destination": "docs/reference/core/data/registry/medical-topics.json",
+    "bytes": 68648,
+    "sha256": "3ad09ea6a8fd1e1620ecb5b6f883bbc3431c6e0e56dcc15eb07d8e0df80c10a3",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/patient-acquisition-receipt.json",
+    "destination": "docs/reference/core/data/registry/patient-acquisition-receipt.json",
+    "bytes": 12471,
+    "sha256": "b41652b954404725e4882270868e5f90b59dcfa7cf770876e13fd7bd29f48646",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/patient-government-batch.json",
+    "destination": "docs/reference/core/data/registry/patient-government-batch.json",
+    "bytes": 8416,
+    "sha256": "7043985a2fe9ae0c47c1dbb28b78d509696c52f384fa1b22007d533093f418aa",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/patient-rights.json",
+    "destination": "docs/reference/core/data/registry/patient-rights.json",
+    "bytes": 34108,
+    "sha256": "4acbe857cf1ed4094763c517d89653471cd3c3f7a3e64903f72c2294cffef515",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/patient-source-proposals.json",
+    "destination": "docs/reference/core/data/registry/patient-source-proposals.json",
+    "bytes": 18837,
+    "sha256": "f6ba139fed2b56f0fe878cccb1ceb067e1afa3cb0180087ed2ffa37454eecc27",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/patient-wayne-batch.json",
+    "destination": "docs/reference/core/data/registry/patient-wayne-batch.json",
+    "bytes": 1146,
+    "sha256": "20782b87924b2cef742cca5dd8cb68dbbd378614c8c8e1ca90ca34d8e3454012",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/recovery-focus.json",
+    "destination": "docs/reference/core/data/registry/recovery-focus.json",
+    "bytes": 5758,
+    "sha256": "3e1ca5d959849c45b79063215bf261bdc9b16a01a17dfcbe5018e848801d08f5",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/snapshots.json",
+    "destination": "docs/reference/core/data/registry/snapshots.json",
+    "bytes": 1076,
+    "sha256": "c2b7abdac5a155fe6fe5af7b1ecf8d28ba3535c46adf0998cb3a792dbe5f5a41",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/registry/sources.json",
+    "destination": "docs/reference/core/data/registry/sources.json",
+    "bytes": 21289,
+    "sha256": "089940e8d7bd510ab6516a4215d02f25c64070643f1488ae147cc50f245d102d",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "data/reports/README.md",
+    "destination": "docs/reference/core/data/reports/README.md",
+    "bytes": 760,
+    "sha256": "0a115e2c2e22076894cb6ea82d50ee724882a3be2a33b54faf3f1f485f9cc1d5",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/CLEAN_APPLICATION_SETUP.md",
+    "destination": "docs/reference/core/docs/CLEAN_APPLICATION_SETUP.md",
+    "bytes": 11478,
+    "sha256": "44550d1ebf285082e5eeb664f1d0f1d066851c6046479e45edd2984705aae476",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/CONSTITUTION.md",
+    "destination": "docs/reference/core/docs/CONSTITUTION.md",
+    "bytes": 5051,
+    "sha256": "54340bbc896bb750ddd2ede35986b9cce3da7c80e3c1b53b5e9558a7d7e6e101",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/DATABASE_DESIGN.md",
+    "destination": "docs/reference/core/docs/DATABASE_DESIGN.md",
+    "bytes": 32396,
+    "sha256": "08597992af42b28cf71a13c7b7b4ab987f92e501e7d501e842dc2be4bbf1f3e1",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/FINAL_APPLICATION.md",
+    "destination": "docs/reference/core/docs/FINAL_APPLICATION.md",
+    "bytes": 9686,
+    "sha256": "07615832a795ea884c8cc4a7ea28b085499b7f6ff0d1bb491c45fd03f7c00022",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/IMPLEMENTATION.md",
+    "destination": "docs/reference/core/docs/IMPLEMENTATION.md",
+    "bytes": 61851,
+    "sha256": "1d3a635c217c2234fa28e6d65ce5a4141c2ad41062918289fad672c73bb8d835",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/INTEGRATED_APPLICATION.md",
+    "destination": "docs/reference/core/docs/INTEGRATED_APPLICATION.md",
+    "bytes": 14918,
+    "sha256": "c5ad7c41f8cd360f7f7d6c0b8c1b35ba014e7367ac54ef220b97f07c8fa1dda2",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/PHASE_B.md",
+    "destination": "docs/reference/core/docs/PHASE_B.md",
+    "bytes": 9384,
+    "sha256": "46826a48655e68509fd4a458fa87f96e5f2fe55ebbea5defa27ee68f89434e10",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/PHASE_C.md",
+    "destination": "docs/reference/core/docs/PHASE_C.md",
+    "bytes": 15520,
+    "sha256": "3fde5d63b2b4c77a7cf2dba3d553884f7a8270d8a87cbb92043949e4c32c763b",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/PHASE_D.md",
+    "destination": "docs/reference/core/docs/PHASE_D.md",
+    "bytes": 15001,
+    "sha256": "a3ea0d52d17a1d4ab19ede1c364ffc7dd5b7aafccfd70c142f9b1959c25d1ac0",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/PHASE_E.md",
+    "destination": "docs/reference/core/docs/PHASE_E.md",
+    "bytes": 18740,
+    "sha256": "96c2320278b000ff547d1a9da650a7097b77ad6012909ad92ab2eb2800324ad8",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/PHASE_F.md",
+    "destination": "docs/reference/core/docs/PHASE_F.md",
+    "bytes": 5396,
+    "sha256": "5cbededaf91a6761d24135dc7a1a54ea78cf01823f29778303635dce8aa27843",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/PRD.md",
+    "destination": "docs/reference/core/docs/PRD.md",
+    "bytes": 7557,
+    "sha256": "ea0c10529a52fa16525f5ae63cfc5dcace08157fc92ba0c2217a324fb5a9ee14",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/PRETRAINING_ENGINEERING.md",
+    "destination": "docs/reference/core/docs/PRETRAINING_ENGINEERING.md",
+    "bytes": 10189,
+    "sha256": "cefdb3541b7becdb3daf210a6b7bea981e78a9aeaaa0b625a480a8dcb6d6b73e",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/PRODUCT_INTEGRATION.md",
+    "destination": "docs/reference/core/docs/PRODUCT_INTEGRATION.md",
+    "bytes": 9344,
+    "sha256": "8054d662b8118b94fe66f035e349f4adb583380797f8d9439730ccdefca1d4d2",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/REPOSITORY_CLEANUP.md",
+    "destination": "docs/reference/core/docs/REPOSITORY_CLEANUP.md",
+    "bytes": 1814,
+    "sha256": "cd4f00a7e15c762ee8f4b2ac31725e9dc00690cac92e8788e62617dc58e4c09c",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/ROADMAP.md",
+    "destination": "docs/reference/core/docs/ROADMAP.md",
+    "bytes": 16337,
+    "sha256": "4b5d1bf00721a42ec684d5631d29c689daacc0ffe69e16be23083bfb663bf554",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/SDD.md",
+    "destination": "docs/reference/core/docs/SDD.md",
+    "bytes": 14008,
+    "sha256": "b4f7f59d71f4ee4e66e7a0397208ad10359e2f2db6bcdb12e1f44ca956e8b9e3",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/THREAT_MODEL.md",
+    "destination": "docs/reference/core/docs/THREAT_MODEL.md",
+    "bytes": 35049,
+    "sha256": "fc44109522bfc771e7f361e00c0c0dbfb43e6a6fbfa589d3d63be27bec0b57a5",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0.1-BOUNDARIES.md",
+    "destination": "docs/reference/core/docs/V0.1-BOUNDARIES.md",
+    "bytes": 6123,
+    "sha256": "644c3025682badc20e5177ffece8203c809df50b56bd7e60f1015a3d0dc7cb54",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_3_3.md",
+    "destination": "docs/reference/core/docs/V0_3_3.md",
+    "bytes": 12601,
+    "sha256": "3ce4f6cda50db94a95bea8753bc5b9a653789db0c69bb1d1cb1b2b6d33396353",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_3_4.md",
+    "destination": "docs/reference/core/docs/V0_3_4.md",
+    "bytes": 10102,
+    "sha256": "e0caadf53d0c12912d7d852051ce89186d83bcdf8fee1d87b1de469280e66f3e",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_4_1.md",
+    "destination": "docs/reference/core/docs/V0_4_1.md",
+    "bytes": 9632,
+    "sha256": "795aa6a5ed0c22769be2a10c4c756b0d4549ee77ea123c74436af7ff2e24a926",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_4_2.md",
+    "destination": "docs/reference/core/docs/V0_4_2.md",
+    "bytes": 9281,
+    "sha256": "783271e260edc95a8455684f37a498ca0d58476040fc8310e461eb763221acb3",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_4_3.md",
+    "destination": "docs/reference/core/docs/V0_4_3.md",
+    "bytes": 9432,
+    "sha256": "f5083ff5ebadf2a6b5623051d3d648a75efec8ea691de1745c77e62a1c1dcd66",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_5_1.md",
+    "destination": "docs/reference/core/docs/V0_5_1.md",
+    "bytes": 10689,
+    "sha256": "9cf9b660b02f9f6c94530faec9bd8061e7967ff08de859312bb0ef93af8b06b7",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_5_2.md",
+    "destination": "docs/reference/core/docs/V0_5_2.md",
+    "bytes": 10399,
+    "sha256": "1ae63ec63cd0865053a10e58add51e6ecbd18bdeb6edea0fcdd3e7a65c3bce08",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_6_1.md",
+    "destination": "docs/reference/core/docs/V0_6_1.md",
+    "bytes": 11293,
+    "sha256": "c32e165ddd89bf9c6eeb9acb747d3d69cc94718ebb69fa5964cb4ecc16540394",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_6_2.md",
+    "destination": "docs/reference/core/docs/V0_6_2.md",
+    "bytes": 9195,
+    "sha256": "31ff4fb88a379784a7a22f857373b03392835d5078893f2e17fef2377db160d9",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/V0_6_3.md",
+    "destination": "docs/reference/core/docs/V0_6_3.md",
+    "bytes": 7404,
+    "sha256": "5980eb0bec6477c5af3038e88b14648668485e2d41fab801bd333d4e79e38264",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/WORKSPACE_REDESIGN.md",
+    "destination": "docs/reference/core/docs/WORKSPACE_REDESIGN.md",
+    "bytes": 7285,
+    "sha256": "79349effcf709945ed8834089fbcd1e8f4c3cd48374b624510cb583424746f9d",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/application-knowledge-002.json",
+    "destination": "docs/reference/core/docs/application-knowledge-002.json",
+    "bytes": 851,
+    "sha256": "465f65d4ad5838277b046fac9e00845cc5367cd15ca60184068cc4ee5915e4f0",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/evaluation/PHASE_F_FINDINGS.md",
+    "destination": "docs/reference/core/docs/evaluation/PHASE_F_FINDINGS.md",
+    "bytes": 18820,
+    "sha256": "295b7eaf2c4b05b9b70f7f7fe431d72151e22c3b9abcde1fd56387c7f70d51ef",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/evaluation/phase-f-results.json",
+    "destination": "docs/reference/core/docs/evaluation/phase-f-results.json",
+    "bytes": 7760,
+    "sha256": "e39867a14664dcdac0a45fa677164751542054524f50c8f1ef67b6a00f3650d4",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/images/phase-e-landing-desktop.png",
+    "destination": "docs/reference/core/docs/images/phase-e-landing-desktop.png",
+    "bytes": 103113,
+    "sha256": "9f185bb9f256408252126e3cc07a3e928dbbe81967c1226d72834626bd925929",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/images/phase-e-landing-mobile.png",
+    "destination": "docs/reference/core/docs/images/phase-e-landing-mobile.png",
+    "bytes": 47677,
+    "sha256": "391e0d44ed1a92410e8e82c6ec64ef5f55c73122dc44b25cf0dc6aeda50b2546",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/integrated-execution-001.json",
+    "destination": "docs/reference/core/docs/integrated-execution-001.json",
+    "bytes": 2510,
+    "sha256": "dc1803e26aeee3013664ec0a8e03807db2fc6cb766f760c488f8b6329091ba5e",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/ADAPTIVE_RETRIEVAL.md",
+    "destination": "docs/reference/core/docs/knowledge/ADAPTIVE_RETRIEVAL.md",
+    "bytes": 1574,
+    "sha256": "e60744d6bc1461a16713bc8199e230262e117ea61fc148124d3e6cd80857bb2d",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/AGENTIC_RAG_ARCHITECTURE.md",
+    "destination": "docs/reference/core/docs/knowledge/AGENTIC_RAG_ARCHITECTURE.md",
+    "bytes": 2602,
+    "sha256": "8bdf7294ce9b4bc491e408ab709bc0a13f9fc015f832fafc414174cf75802d68",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/AGENTIC_RAG_EVALUATION.md",
+    "destination": "docs/reference/core/docs/knowledge/AGENTIC_RAG_EVALUATION.md",
+    "bytes": 13379,
+    "sha256": "8f4e2d4d4529a9176cfe44fde1d98e78f13d90cfdfcb41f286e953777e30229d",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/AGENTIC_RAG_STATE.md",
+    "destination": "docs/reference/core/docs/knowledge/AGENTIC_RAG_STATE.md",
+    "bytes": 1807,
+    "sha256": "efed54abe1f1286d2cdec647acb5d173faca1b75b453b78c5de733a942644833",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/BENCHMARK_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/BENCHMARK_RESULTS.md",
+    "bytes": 21792,
+    "sha256": "5fada76dac0f3ae9753b1c073dd658cd14dbec579499cc72ee192e1cd11ab5a1",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/CANDIDATE_REVIEW_WORKFLOW.md",
+    "destination": "docs/reference/core/docs/knowledge/CANDIDATE_REVIEW_WORKFLOW.md",
+    "bytes": 1833,
+    "sha256": "b45d0e8cbb980112e22d03578fad11a808f21c92c36327bb7a050804faa397c9",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/CHUNKING_BENCHMARK.md",
+    "destination": "docs/reference/core/docs/knowledge/CHUNKING_BENCHMARK.md",
+    "bytes": 3821,
+    "sha256": "d33a9ab12045d003127f5a927864903e14d5beaae15851cd81d4259d04932d04",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/CLEANING_PIPELINE.md",
+    "destination": "docs/reference/core/docs/knowledge/CLEANING_PIPELINE.md",
+    "bytes": 5484,
+    "sha256": "bba3cc39269ff6b6c4326fff72714e868ac5b497012429084463cf1760e713ed",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/CORPUS_QUALITY_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/CORPUS_QUALITY_RESULTS.md",
+    "bytes": 9364,
+    "sha256": "e67c07b59b893a04f40ab1a19595d2e32ab1e2484e39b1f98a2af018faeb8998",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/CORPUS_RECOVERY.md",
+    "destination": "docs/reference/core/docs/knowledge/CORPUS_RECOVERY.md",
+    "bytes": 7727,
+    "sha256": "12cd479e3cde79827eced1bb19dda9f064dd98c790e941d092bead263c54fb50",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/CORPUS_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/CORPUS_RESULTS.md",
+    "bytes": 27144,
+    "sha256": "69311cb0aac70c679ed652feb1f32b298a42fed3518d7019a708ba8e6f0028f9",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/CORRECTIVE_RETRIEVAL.md",
+    "destination": "docs/reference/core/docs/knowledge/CORRECTIVE_RETRIEVAL.md",
+    "bytes": 2019,
+    "sha256": "fc514d2e099b1c5967b92cdc79dd95e86ebd0eb140e5039f5108c63960268feb",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/DATASET_COMPLETION.md",
+    "destination": "docs/reference/core/docs/knowledge/DATASET_COMPLETION.md",
+    "bytes": 5452,
+    "sha256": "9d987f8604d74f96e9b14315f4ec48433397f67c15054bf49316566b55c6f0d2",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/DATASET_INVENTORY.md",
+    "destination": "docs/reference/core/docs/knowledge/DATASET_INVENTORY.md",
+    "bytes": 33169,
+    "sha256": "4076d3087f19650eb462df3dd5f3912a28463d912e3dd6904b54617c9910f754",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/DATASET_RIGHTS_MATRIX.md",
+    "destination": "docs/reference/core/docs/knowledge/DATASET_RIGHTS_MATRIX.md",
+    "bytes": 8863,
+    "sha256": "1063f042d38f161c0817d23bd2bdfcf3f4902793b9955154616448ba8a30fa67",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/DATASET_STRUCTURE.md",
+    "destination": "docs/reference/core/docs/knowledge/DATASET_STRUCTURE.md",
+    "bytes": 8188,
+    "sha256": "fdd71dfbe1357a661ad57b1465cf571d888c3ccce57adbe1f43b602c90f00046",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/DATA_EXPANSION.md",
+    "destination": "docs/reference/core/docs/knowledge/DATA_EXPANSION.md",
+    "bytes": 6592,
+    "sha256": "2cf75adbf7dcebda38cbaeeb8c30601058cf8bb4706db980a4d9c79ce3a11b14",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/DATA_QUALITY_AUDIT.md",
+    "destination": "docs/reference/core/docs/knowledge/DATA_QUALITY_AUDIT.md",
+    "bytes": 4996,
+    "sha256": "85a8e0f07da12f14845dde1f5b4e1c3f13afa64a947f6a05f1e90159f8690b92",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/E4_EVALUATION_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/E4_EVALUATION_RESULTS.md",
+    "bytes": 35563,
+    "sha256": "4b223b060c28b4e5212fe45b97b47225f508971da5a41887b0f3e2ed22255c76",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/E4_INDEPENDENT_REVIEW.md",
+    "destination": "docs/reference/core/docs/knowledge/E4_INDEPENDENT_REVIEW.md",
+    "bytes": 35691,
+    "sha256": "8be1d7c52f438496ad56ef8f0e720fab7695c56b4f83880976bcbae423aec3c6",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/E5_RETRIEVAL_SERVICE.md",
+    "destination": "docs/reference/core/docs/knowledge/E5_RETRIEVAL_SERVICE.md",
+    "bytes": 3757,
+    "sha256": "f85c4a23e8db6eb4490890c868787273838aac502880701ae93da2b4d08592ea",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/EMBEDDING_BENCHMARK.md",
+    "destination": "docs/reference/core/docs/knowledge/EMBEDDING_BENCHMARK.md",
+    "bytes": 5117,
+    "sha256": "c5ada55d34ad930313e5c131f64627d77d7e6e93c1b85c8573da0436173b6c36",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/EMBEDDING_MODEL_DECISION.md",
+    "destination": "docs/reference/core/docs/knowledge/EMBEDDING_MODEL_DECISION.md",
+    "bytes": 8484,
+    "sha256": "4ce1c9033aa2ecdc59972b223083dd648e740265c7cb8067498dd42aeaa2e948",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/EVIDENCE_RELEVANCE_ASSESSMENT.md",
+    "destination": "docs/reference/core/docs/knowledge/EVIDENCE_RELEVANCE_ASSESSMENT.md",
+    "bytes": 6284,
+    "sha256": "78c94e4035e378a9fa8585eaf7d33ef6cb927cb0be45ab60d1cfb2cfac6616ce",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/EXISTING_CORPUS_RECOVERY_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/EXISTING_CORPUS_RECOVERY_RESULTS.md",
+    "bytes": 14940,
+    "sha256": "0e0005823c224b452c43e54376e691f2219260c9fe03ed033833051712f13f66",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/EXTENDED_RETRIEVAL_BENCHMARK.md",
+    "destination": "docs/reference/core/docs/knowledge/EXTENDED_RETRIEVAL_BENCHMARK.md",
+    "bytes": 12443,
+    "sha256": "3569c7bc8fb5feaa9198933f4503240f4bf3672a0880a46f29fc5aac51b6014d",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/F_GROUNDED_ANSWERS.md",
+    "destination": "docs/reference/core/docs/knowledge/F_GROUNDED_ANSWERS.md",
+    "bytes": 4480,
+    "sha256": "766aafedd4b8a478f2750e11864b9da8e63c269920a5bb448a6d87685534ccc3",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/G_CHATBOT_INTEGRATION.md",
+    "destination": "docs/reference/core/docs/knowledge/G_CHATBOT_INTEGRATION.md",
+    "bytes": 5392,
+    "sha256": "2d2fd56ffa8e31d47c96757e85444a5dd647bbc6b39e9b0e38e7e99509a48288",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/HYBRID_BENCHMARK_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/HYBRID_BENCHMARK_RESULTS.md",
+    "bytes": 28849,
+    "sha256": "e86f0f2309558527467fffdf08e830e31eaddbc3bd42ea15b72646dadd2090fc",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/HYBRID_RETRIEVAL_ARCHITECTURE.md",
+    "destination": "docs/reference/core/docs/knowledge/HYBRID_RETRIEVAL_ARCHITECTURE.md",
+    "bytes": 4128,
+    "sha256": "9fee3e2bc594ff4f90f136f77e03a847bc7d6d3e3a0966ddacead45026733a25",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/HYBRID_RETRIEVAL_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/HYBRID_RETRIEVAL_RESULTS.md",
+    "bytes": 13373,
+    "sha256": "60b7e1d657b01701c7213828cb7b7ef6c8fb89b6f02ec7d1f7a86c161e1e575a",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/INDIA_SOURCE_PROPOSALS.md",
+    "destination": "docs/reference/core/docs/knowledge/INDIA_SOURCE_PROPOSALS.md",
+    "bytes": 3552,
+    "sha256": "a4ebcc6483bbbb916434105d37004ed27135993c956c0daf4cfb4426a1e198cb",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/INFERENCE_OPTIMIZATION.md",
+    "destination": "docs/reference/core/docs/knowledge/INFERENCE_OPTIMIZATION.md",
+    "bytes": 14283,
+    "sha256": "6efbe9be7fc875cb837237b91b1eb9ddd72d81d042b90976f7a338f3c3ae199f",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/INGESTION.md",
+    "destination": "docs/reference/core/docs/knowledge/INGESTION.md",
+    "bytes": 26574,
+    "sha256": "d34df76101af0a9156e5cc0d40cd754aabff6989b6a5526c383820ef4ea05da8",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/KNOWLEDGE_ACQUISITION_AGENT.md",
+    "destination": "docs/reference/core/docs/knowledge/KNOWLEDGE_ACQUISITION_AGENT.md",
+    "bytes": 2517,
+    "sha256": "2e911edb2bc91dbdce203ba562d72add7b900a1dc50d5d8cd9946c78a60635e7",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/KNOWLEDGE_ACQUISITION_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/KNOWLEDGE_ACQUISITION_RESULTS.md",
+    "bytes": 7450,
+    "sha256": "668d8b47779a271f23606b2ccdb9026220b7491bb404cf777b6bb259c85f9de3",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/KNOWLEDGE_DATABASE.md",
+    "destination": "docs/reference/core/docs/knowledge/KNOWLEDGE_DATABASE.md",
+    "bytes": 7163,
+    "sha256": "4fc9859c9e6128269e4a2df08b450887c11ac75128c98c213b3331bd3180840c",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/KNOWLEDGE_GAP_REGISTRY.md",
+    "destination": "docs/reference/core/docs/knowledge/KNOWLEDGE_GAP_REGISTRY.md",
+    "bytes": 1650,
+    "sha256": "a38445e4e4bd30beb988def3615b86cba0a589ae7ee56dc771978de4fc9d930d",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/KNOWLEDGE_PILOT_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/KNOWLEDGE_PILOT_RESULTS.md",
+    "bytes": 10728,
+    "sha256": "78315a8ebafb457135f27bbaadd58a29d5821ade9541841d10ee07213da879a6",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/KNOWLEDGE_SELECTION_POLICY.md",
+    "destination": "docs/reference/core/docs/knowledge/KNOWLEDGE_SELECTION_POLICY.md",
+    "bytes": 5468,
+    "sha256": "ba5c1a5c0d2807b424bc24c4f8c94d4f207a8754ebb6eefa7dc2b3fe26fcf6fd",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/MANUAL_ACQUISITION.md",
+    "destination": "docs/reference/core/docs/knowledge/MANUAL_ACQUISITION.md",
+    "bytes": 8264,
+    "sha256": "c842ae090ea0fd754656d7558b5832bf3d6ee98d4d742fa4434fb33a1d0676cd",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/MEDICAL_EVIDENCE_CONTRACT.md",
+    "destination": "docs/reference/core/docs/knowledge/MEDICAL_EVIDENCE_CONTRACT.md",
+    "bytes": 6227,
+    "sha256": "1608b77a61b2f01dd450228d5dc66390a037f52bde5ebd8d044f49f89f31e9e6",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/MEDICAL_RETRIEVAL_BENCHMARK.md",
+    "destination": "docs/reference/core/docs/knowledge/MEDICAL_RETRIEVAL_BENCHMARK.md",
+    "bytes": 13138,
+    "sha256": "2888af38a0303630bbcbbf3dcb4dbdf54f278165a0a8461bf66dd674bff558d7",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/MEDICAL_TERMINOLOGY.md",
+    "destination": "docs/reference/core/docs/knowledge/MEDICAL_TERMINOLOGY.md",
+    "bytes": 1668,
+    "sha256": "921bc2ac60f43dbf987bf8be28fae64c793ff9a750f0f0ab4c23749548d3cb6b",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/MEDICAL_TOPIC_CATALOGUE.md",
+    "destination": "docs/reference/core/docs/knowledge/MEDICAL_TOPIC_CATALOGUE.md",
+    "bytes": 1286,
+    "sha256": "d69bd3867a86e4aea59dc2003c26b82afa1bcd3de25eacb897d6a0bcafc28968",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/NLM_PERMISSION_REQUEST.md",
+    "destination": "docs/reference/core/docs/knowledge/NLM_PERMISSION_REQUEST.md",
+    "bytes": 3126,
+    "sha256": "173caa5524662741af7faa5a512e84412748b983eec308310072045a7fc2b371",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md",
+    "bytes": 15825,
+    "sha256": "a8d5ce2b52956228b013450211dbde514e7bef6cc129cd4a04764691c5d70410",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/PATIENT_CENTRIC_DATASET.md",
+    "destination": "docs/reference/core/docs/knowledge/PATIENT_CENTRIC_DATASET.md",
+    "bytes": 2590,
+    "sha256": "fbf052cfe9ba64826fa50214a0d512a7f462dae50f17055b08a09276c6cccd1b",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/PATIENT_EDUCATION_COVERAGE.md",
+    "destination": "docs/reference/core/docs/knowledge/PATIENT_EDUCATION_COVERAGE.md",
+    "bytes": 2497,
+    "sha256": "c5ef98fe2d97c67a857fc58a35c4ba3e0eca702f7838ba25ce1b942ccc59f24f",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/PHASE_A2_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/PHASE_A2_RESULTS.md",
+    "bytes": 11978,
+    "sha256": "e2fe85196d14c6cd8127dddb58f88261bd647177b738173c75db2b5c9c01c6f0",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/PHASE_A_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/PHASE_A_RESULTS.md",
+    "bytes": 13075,
+    "sha256": "cad03ed99e7bbd89589cf15324eec5cbefc9e85d5eeb07afe45bf8b09f0e3f5f",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/PHASE_D_SOURCES.json",
+    "destination": "docs/reference/core/docs/knowledge/PHASE_D_SOURCES.json",
+    "bytes": 964,
+    "sha256": "b06f5d581c3ee1d4054ed33a68e320677df76ab1de67f23997259513687a7247",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/PUBLISHER_CLARIFICATION_DRAFTS.md",
+    "destination": "docs/reference/core/docs/knowledge/PUBLISHER_CLARIFICATION_DRAFTS.md",
+    "bytes": 9399,
+    "sha256": "f187fe2bf90d4de9fc68d5194cfeff1874d4f01beafbb3fdc8208f66b3dcad54",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/RERANKING_STRATEGY.md",
+    "destination": "docs/reference/core/docs/knowledge/RERANKING_STRATEGY.md",
+    "bytes": 1490,
+    "sha256": "247c72ee12492094822309ba904afab4cfc781820b11bf7134dd97f7081aa360",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/RETRIEVAL_CONTRACT.md",
+    "destination": "docs/reference/core/docs/knowledge/RETRIEVAL_CONTRACT.md",
+    "bytes": 3077,
+    "sha256": "d17ae99a70e225eca44d7abac45ceafd297416bde6846b03a9381668d6fb23f1",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/RETRIEVAL_ELIGIBILITY.md",
+    "destination": "docs/reference/core/docs/knowledge/RETRIEVAL_ELIGIBILITY.md",
+    "bytes": 4596,
+    "sha256": "e24ec207e69d7c0decea7d05330445f3c2439815ce53e93d5ea1a0ee988a4853",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/RETRIEVAL_EVALUATION.md",
+    "destination": "docs/reference/core/docs/knowledge/RETRIEVAL_EVALUATION.md",
+    "bytes": 4253,
+    "sha256": "a1885ccddb523cd65811599241f36244566436cc263c77c076d46a6ca7c2c350",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/RETRIEVAL_EVALUATION_ARCHITECTURE.md",
+    "destination": "docs/reference/core/docs/knowledge/RETRIEVAL_EVALUATION_ARCHITECTURE.md",
+    "bytes": 8797,
+    "sha256": "475fa9cc9f4d688d692f27984b9548785f9ba66810d8cc93efbeda3c0342f688",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/RETRIEVAL_FAILURE_ANALYSIS.md",
+    "destination": "docs/reference/core/docs/knowledge/RETRIEVAL_FAILURE_ANALYSIS.md",
+    "bytes": 6467,
+    "sha256": "9f21f797f6f8def41490771691be7aba1b52c78b3159c03598ffc07fd79449de",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/RETRIEVAL_JUDGMENT_REVIEW.md",
+    "destination": "docs/reference/core/docs/knowledge/RETRIEVAL_JUDGMENT_REVIEW.md",
+    "bytes": 6106,
+    "sha256": "a845a9d6d5b98666f9419183b2fc6f16284b08506388520c3700807ab0b3e3d3",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/SELECTIVE_INDEXING_ARCHITECTURE.md",
+    "destination": "docs/reference/core/docs/knowledge/SELECTIVE_INDEXING_ARCHITECTURE.md",
+    "bytes": 6114,
+    "sha256": "19fb61df824b3aabb4ea88ece23f9f2c14387559db68dab6d0bf53943a3e9673",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/SELECTIVE_INDEXING_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/SELECTIVE_INDEXING_RESULTS.md",
+    "bytes": 11329,
+    "sha256": "0dd1f2de79893861e63298a506cb2040ab771a13046bd75f680b29fd245611ef",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md",
+    "bytes": 35403,
+    "sha256": "0e21fcbeafb06fe72d131cb28b557b76a3b0bca370c5b6909302226b1a4884e2",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/SOURCES.md",
+    "destination": "docs/reference/core/docs/knowledge/SOURCES.md",
+    "bytes": 13905,
+    "sha256": "8287fcd26eb81db6aca0bb57127b4a51a04b14e7acef597f1ff31a7b022f02b6",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/SOURCE_DIVERSIFICATION.md",
+    "destination": "docs/reference/core/docs/knowledge/SOURCE_DIVERSIFICATION.md",
+    "bytes": 11987,
+    "sha256": "2e45e4008d2e33dd372268084496671125579e4f7dfbbebab9d74a34a9a3fe73",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/SOURCE_SELECTION_POLICY.md",
+    "destination": "docs/reference/core/docs/knowledge/SOURCE_SELECTION_POLICY.md",
+    "bytes": 2360,
+    "sha256": "9970903af7807e6d931f70e4937fdfa96971897e84da65c68499cdcec190ec9f",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/STRUCTURED_KNOWLEDGE_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/STRUCTURED_KNOWLEDGE_RESULTS.md",
+    "bytes": 13867,
+    "sha256": "c57badaa25a26891d9b39c86644e2d2b34661c54011146d3015452188bcbe85e",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/STRUCTURED_MEDICAL_KNOWLEDGE.md",
+    "destination": "docs/reference/core/docs/knowledge/STRUCTURED_MEDICAL_KNOWLEDGE.md",
+    "bytes": 5964,
+    "sha256": "5e6f748de3153b0580099751653af72f1b62bcdc8844f6e70b9d3d79e6c7d38a",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/TOPIC_COVERAGE_RESULTS.md",
+    "destination": "docs/reference/core/docs/knowledge/TOPIC_COVERAGE_RESULTS.md",
+    "bytes": 5432,
+    "sha256": "6a66214d73363bbb2deaadbf4bf4ed17b90cd5c7707d3ccc7b49dc836a1a0de9",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/TOPIC_LOOKUP_ARCHITECTURE.md",
+    "destination": "docs/reference/core/docs/knowledge/TOPIC_LOOKUP_ARCHITECTURE.md",
+    "bytes": 5244,
+    "sha256": "a0d1f9a9a734031cbb3d6b4362f47237db0f6e7a6b3615d77fe663f94032a373",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/UNIFIED_EVIDENCE_ELIGIBILITY.md",
+    "destination": "docs/reference/core/docs/knowledge/UNIFIED_EVIDENCE_ELIGIBILITY.md",
+    "bytes": 3752,
+    "sha256": "fa9323073008bf41a917bc6df76316db4209648d418dd3b794f1cae3cfb597e4",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/V0_2_3_MEDICATIONS.md",
+    "destination": "docs/reference/core/docs/knowledge/V0_2_3_MEDICATIONS.md",
+    "bytes": 8538,
+    "sha256": "5583b9b09d2efe9a0dba36752d2b2fe039348cafb960baeb54bd56c674ad952e",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/V0_2_4_REPORTS.md",
+    "destination": "docs/reference/core/docs/knowledge/V0_2_4_REPORTS.md",
+    "bytes": 10244,
+    "sha256": "5fa02552aa574b3c87a3c82039a98f63201e7d401d48e5d6db208e9dbc4f9895",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/WIKIPEDIA_ACQUISITION.md",
+    "destination": "docs/reference/core/docs/knowledge/WIKIPEDIA_ACQUISITION.md",
+    "bytes": 8299,
+    "sha256": "2657c0d2c0cff3565bd3cfdac6e8244db475d41fe0bbb30baa397e2e6c47cb24",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/data-expansion-001.json",
+    "destination": "docs/reference/core/docs/knowledge/data-expansion-001.json",
+    "bytes": 5030,
+    "sha256": "83ac9caad270ecfba07658b85e487be56a448c61b1bd2ef252516c66b0b694b2",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/phase-a-oer-001.json",
+    "destination": "docs/reference/core/docs/knowledge/phase-a-oer-001.json",
+    "bytes": 6412,
+    "sha256": "e91bfcc3090b1a5f264c443dccb1bc7cf88a14d64e70666f6e7ab64d593d5750",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/phase-a-oer-002.json",
+    "destination": "docs/reference/core/docs/knowledge/phase-a-oer-002.json",
+    "bytes": 3910,
+    "sha256": "696130adba75b6f6c733c4bb47e7f3a96c6ed721bc0493c75f0a7346dc65ac2a",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/phase-a-source-catalogue.json",
+    "destination": "docs/reference/core/docs/knowledge/phase-a-source-catalogue.json",
+    "bytes": 19942,
+    "sha256": "126843aa18e86a4d30790b9de83ac4b7096d7d3cbc2be221d38f19d3fb840ec0",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/phase-a2-collections.json",
+    "destination": "docs/reference/core/docs/knowledge/phase-a2-collections.json",
+    "bytes": 3736,
+    "sha256": "a4d89e2106c7834d8eeb2259f54458d275ffd6cea1ffc2fd9e39a2cc8e4b0a25",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/phase-a2-diversification-001.json",
+    "destination": "docs/reference/core/docs/knowledge/phase-a2-diversification-001.json",
+    "bytes": 6233,
+    "sha256": "99a8bb0c6303fc50609549f50e32f0e2a662aa50dff8c2d68d4a0104164fe723",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/phase-a2-diversification-002.json",
+    "destination": "docs/reference/core/docs/knowledge/phase-a2-diversification-002.json",
+    "bytes": 2105,
+    "sha256": "6b10e7f5dd620a1df1d668d68cd4da167d7e86e1dbc92efd09c9136f2d9f51c6",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/knowledge/pmc-checkpoint-001.json",
+    "destination": "docs/reference/core/docs/knowledge/pmc-checkpoint-001.json",
+    "bytes": 1405,
+    "sha256": "d46cdf337c0944fb429c4a599a0cf82379b02ec22a7d4deb8be6c2f6bb916d98",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/phase-c-live-001.json",
+    "destination": "docs/reference/core/docs/phase-c-live-001.json",
+    "bytes": 1699,
+    "sha256": "c5245b9a74de10369ce26f672e391fadbb20d4902a8118b0f338d2e3ffe64edf",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/phase-d-functional-001.json",
+    "destination": "docs/reference/core/docs/phase-d-functional-001.json",
+    "bytes": 3058,
+    "sha256": "be45b8d6251a3c0c8824e75107f08960cd7ad34365eec7ab039ade4fbb067b95",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/phase-e-live-001.json",
+    "destination": "docs/reference/core/docs/phase-e-live-001.json",
+    "bytes": 1582,
+    "sha256": "45bdc1d5875c17fbb8d964e857c97da13696df32d364f46378160dda59bbf7cf",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/phase-f-evaluation-001.json",
+    "destination": "docs/reference/core/docs/phase-f-evaluation-001.json",
+    "bytes": 5246,
+    "sha256": "0c275e5bdaea69ca4659296dc5c6be6b9654f042d7772091d498e3ec2eae0e5b",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/pre-v07-data-continuation-001.json",
+    "destination": "docs/reference/core/docs/pre-v07-data-continuation-001.json",
+    "bytes": 3442,
+    "sha256": "05bfb89a52a5b2caeb567f21384d3e0e178589eaa0a5ca0331061f216184c5b5",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/pre-v07-data-continuation-002.json",
+    "destination": "docs/reference/core/docs/pre-v07-data-continuation-002.json",
+    "bytes": 3107,
+    "sha256": "f6c4b17dfc8c50104b5ec83fbb8ccb5abfa7d33406f6bae7475d987cafc41b2c",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/pre-v07-execution-001.json",
+    "destination": "docs/reference/core/docs/pre-v07-execution-001.json",
+    "bytes": 7094,
+    "sha256": "a928c2789acf2fcce2c789c36869aac48c9681488a5278e45e68dab814370cf8",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/pretraining-education-001.json",
+    "destination": "docs/reference/core/docs/pretraining-education-001.json",
+    "bytes": 854,
+    "sha256": "5dff6909213ca25cb4d366f9a44b1446fa37a848f3b249288fbbb063012cd6b7",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/product-integration-001.json",
+    "destination": "docs/reference/core/docs/product-integration-001.json",
+    "bytes": 2136,
+    "sha256": "29d891cb2d6322edc7820abaaeadc0820e844dd1aaf4accb185b7953aa05a75d",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  },
+  {
+    "source": "docs/workspace-redesign-001.json",
+    "destination": "docs/reference/core/docs/workspace-redesign-001.json",
+    "bytes": 2418,
+    "sha256": "a3f118eeb5ac0a2401fe3ada74e075e04c0a7cb4a01554c4109f0384f76c4e1f",
+    "basis": "tracked Core reference at 97db1fe7cd51e3693989b2c5b146235e58e2e315"
+  }
+]

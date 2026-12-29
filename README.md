@@ -21,7 +21,7 @@ For the optional local development accounts, set `EZCARE_LOCAL_DEVELOPMENT=true`
 This checkout uses `data/assets`. Routine startup and operation require no sibling repositories. Large files and source-specific projections stay outside Git.
 
 - For a clean clone, put an authorized export at `data/ezcare-assets.zip` and run the launcher. The installer verifies the receipt, file sizes and SHA-256 fingerprints.
-- On a workstation that owns the approved Core snapshots, prepare an asset bundle with `.venv\Scripts\python.exe -m scripts.setup_assets --from-core <core-path>`. This is an optional one-time import of application reference assets. The current importer skips the historical Ollama entries in older bundles.
+- For transfers, export the current verified Simple bundle. `scripts.setup_assets --from-core <core-path>` is a historical one-time importer for a workstation that still has the authorized original sources.
 - Use `python -m scripts.setup_assets --verify` from the local virtual environment to verify an installation. Use `--export <private.zip>` to make an offline transfer for authorized workstations. Compare the ZIP digest with the sender through a trusted channel. The included receipt checks integrity within the selected export.
 - A code-only checkout can start without a bundle. It includes reviewed reference cards for A1C and kidney-test terminology. Asset-based evidence, terminology and offline map search report unavailability until installation. The installation details and source terms are in [Migration notes](MIGRATION_NOTES.md).
 
@@ -72,3 +72,5 @@ npm.cmd --prefix frontend run build
 See the [end-to-end test report](docs/END_TO_END_TEST_REPORT.md) for the Edge workflow, live provider checks and engineering comparisons. The [product checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) maps the current and original requirements.
 
 The [dataset inventory](DATASET_INVENTORY.md) and [migration report](DATASET_MIGRATION_REPORT.md) record the asset scope and reference provenance. [Dataset preparation](DATASET_PREPARATION.md) covers local processing and held-out isolation. The [model plan](MODEL_TRAINING_PLAN.md) and [gap analysis](GAP_ANALYSIS.md) describe the remaining gates.
+
+The [Core retirement report](CORE_RETIREMENT_REPORT.md) and [historical reference index](docs/reference/core/INDEX.md) locate the recovered Core history, offline datasets, exact archive manifests and verification evidence.
