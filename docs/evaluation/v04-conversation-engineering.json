@@ -1,0 +1,522 @@
+{
+  "baseline": "docs/evaluation/v03-engineering.json",
+  "rag": {
+    "rag": {
+      "cases": [
+        {
+          "query": "hypertension",
+          "mode": "hybrid_reranked",
+          "seconds": 6.4219,
+          "labels": 1,
+          "hits": [
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              0
+            ]
+          ],
+          "grounded": [
+            true,
+            true,
+            true
+          ],
+          "titles": [
+            "Trends and Gaps in Digital Precision Hypertension Management: Scoping Review",
+            "Hypertension prevalence and associated factors among bank workers in Africa, 2024: a systematic review and meta-analysis",
+            "Investigation and management of young-onset hypertension: British and Irish hypertension society position statement"
+          ],
+          "integrity": [
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "query": "What does HbA1c mean?",
+          "mode": "reviewed_reference",
+          "seconds": 0.0004,
+          "labels": 1,
+          "hits": [
+            [
+              0
+            ]
+          ],
+          "grounded": [
+            true
+          ],
+          "titles": [
+            "The A1C Test & Diabetes"
+          ],
+          "integrity": [
+            true
+          ]
+        },
+        {
+          "query": "What is eGFR?",
+          "mode": "reviewed_reference",
+          "seconds": 0.0,
+          "labels": 1,
+          "hits": [
+            [
+              0
+            ]
+          ],
+          "grounded": [
+            true
+          ],
+          "titles": [
+            "Chronic Kidney Disease Tests & Diagnosis"
+          ],
+          "integrity": [
+            true
+          ]
+        },
+        {
+          "query": "Wheezing and cough in asthma",
+          "mode": "hybrid_reranked",
+          "seconds": 0.4143,
+          "labels": 1,
+          "hits": [
+            [
+              0
+            ],
+            [],
+            [
+              0
+            ]
+          ],
+          "grounded": [
+            true,
+            false,
+            true
+          ],
+          "titles": [
+            "A meta-analysis of genome-wide association studies of childhood wheezing phenotypes identifies ANXA1 as a susceptibility locus for persistent wheezing",
+            "Chronic cough: A review and prospects",
+            "Genetic and environmental risk factors of asthma: a narrative review"
+          ],
+          "integrity": [
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "query": "Asthma and diabetes",
+          "mode": "hybrid_reranked",
+          "seconds": 0.4208,
+          "labels": 2,
+          "hits": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            []
+          ],
+          "grounded": [
+            true,
+            true,
+            false
+          ],
+          "titles": [
+            "Genetic and environmental risk factors of asthma: a narrative review",
+            "Narrative Review: Sugar and Rice and the Diabetes Epidemic in India—A Historical Context",
+            "Associations between metabolic syndrome and allergic diseases a nationwide study in Korea and literature review"
+          ],
+          "integrity": [
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "query": "High blood pressure and anemia",
+          "mode": "hybrid_reranked",
+          "seconds": 0.4662,
+          "labels": 2,
+          "hits": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            []
+          ],
+          "grounded": [
+            true,
+            true,
+            false
+          ],
+          "titles": [
+            "Hypertension prevalence and associated factors among bank workers in Africa, 2024: a systematic review and meta-analysis",
+            "The association between anemia and sensorineural hearing loss: A review",
+            "Obstetric Complications and Pregnancy Outcomes in Cancer Survivors: A Systematic Review and Meta-Analysis"
+          ],
+          "integrity": [
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "query": "paracetamol",
+          "mode": "hybrid_reranked",
+          "seconds": 0.1104,
+          "labels": 1,
+          "hits": [
+            [],
+            []
+          ],
+          "grounded": [
+            false,
+            false
+          ],
+          "titles": [
+            "Answer Key to Chapter 10 Clinical Reasoning and Decision-Making Activities",
+            "10.5 Pain and Mobility Medications Overview"
+          ],
+          "integrity": [
+            true,
+            true
+          ]
+        },
+        {
+          "query": "What does UACR mean in a laboratory report?",
+          "mode": "hybrid_reranked",
+          "seconds": 0.1004,
+          "labels": 1,
+          "hits": [
+            [
+              0
+            ],
+            [],
+            []
+          ],
+          "grounded": [
+            true,
+            false,
+            false
+          ],
+          "titles": [
+            "Chronic Kidney Disease Tests & Diagnosis",
+            "Assessment and Cues",
+            "The Association Between Asthma and Pancreatic Cancer: A Systematic Review"
+          ],
+          "integrity": [
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "query": "diabetes monitoring",
+          "mode": "hybrid_reranked",
+          "seconds": 0.3861,
+          "labels": 1,
+          "hits": [
+            [],
+            [
+              0
+            ],
+            [
+              0
+            ]
+          ],
+          "grounded": [
+            false,
+            true,
+            true
+          ],
+          "titles": [
+            "Corneal nerve status as a biomarker for neurodegenerative and neurological diseases: a narrative review",
+            "Using technology to support diabetes care in hospital: Guidelines from the Joint British Diabetes Societies for Inpatient Care (JBDS‐IP) group and Diabetes Technology Network (DTN) UK",
+            "Clonal Hematopoiesis and Type 2 Diabetes: A Narrative Review"
+          ],
+          "integrity": [
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "query": "Tuberculosis clinical guideline",
+          "mode": "hybrid_reranked",
+          "seconds": 0.057,
+          "labels": 1,
+          "hits": [
+            []
+          ],
+          "grounded": [
+            false
+          ],
+          "titles": [
+            "S3 Guideline for the Treatment of Psoriasis vulgaris, adapted from EuroGuiDerm – part 2: Specific clinical and comorbid situations"
+          ],
+          "integrity": [
+            true
+          ]
+        },
+        {
+          "query": "What about its symptoms?",
+          "mode": "no_evidence",
+          "seconds": 0.0001,
+          "labels": 0,
+          "hits": [],
+          "grounded": [],
+          "titles": [],
+          "integrity": []
+        },
+        {
+          "query": "zebrastone unicorn",
+          "mode": "no_evidence",
+          "seconds": 0.0226,
+          "labels": 0,
+          "hits": [],
+          "grounded": [],
+          "titles": [],
+          "integrity": []
+        }
+      ],
+      "literal_opposition_detected": true
+    },
+    "summary": {
+      "rag": {
+        "precision_at_3": 0.4667,
+        "recall_at_3": 0.8,
+        "mrr": 0.75,
+        "ndcg_at_3": 0.7631,
+        "cold_seconds": 6.4219,
+        "warm_median_seconds": 0.1004,
+        "citation_integrity": 23,
+        "citation_count": 23,
+        "evidence_term_matches": 14,
+        "unsupported_returns": 0,
+        "literal_opposition_detected": true
+      }
+    }
+  },
+  "scanned_pdf": {
+    "ocr": [
+      {
+        "name": "scanned_pdf",
+        "sha256": "b0363f822dbe4fc265285283d25d3d0db3c566bd4680b2d6b428e3be078c66a9",
+        "seconds": 25.7982,
+        "pages": [
+          "paddle_ocr",
+          "tesseract_ocr",
+          "paddle_ocr"
+        ],
+        "expected": 9,
+        "rows": 7,
+        "names": 9,
+        "values": 8,
+        "units": 9,
+        "ranges": 7,
+        "false_rows": 2,
+        "medicines": 0,
+        "expected_medicines": 0,
+        "cer": 0.0074,
+        "wer": 0.05
+      }
+    ],
+    "summary": {
+      "ocr": {
+        "rows": 7,
+        "names": 9,
+        "values": 8,
+        "units": 9,
+        "ranges": 7,
+        "false_rows": 2,
+        "expected": 9,
+        "medicines": 0,
+        "expected_medicines": 0,
+        "median_seconds": 25.7982,
+        "cer": 0.0074,
+        "wer": 0.05,
+        "failed": 0
+      }
+    }
+  },
+  "ocr": {
+    "ocr": [
+      {
+        "name": "clean",
+        "sha256": "cd335e4935db39505dc482b9be517a31578965c45ead06263bee2ada444e2e25",
+        "seconds": 8.8923,
+        "pages": [
+          "paddle_ocr"
+        ],
+        "expected": 3,
+        "rows": 3,
+        "names": 3,
+        "values": 3,
+        "units": 3,
+        "ranges": 3,
+        "false_rows": 0,
+        "medicines": 0,
+        "expected_medicines": 0,
+        "cer": 0.0,
+        "wer": 0.0
+      },
+      {
+        "name": "rotated",
+        "sha256": "1f6778656e24d04f170a69cc44856233fbad16c6f95c97c11b366e1dcb0f559d",
+        "seconds": 8.9241,
+        "pages": [
+          "paddle_ocr"
+        ],
+        "expected": 3,
+        "rows": 3,
+        "names": 3,
+        "values": 3,
+        "units": 3,
+        "ranges": 3,
+        "false_rows": 0,
+        "medicines": 0,
+        "expected_medicines": 0,
+        "cer": 0.0,
+        "wer": 0.0
+      },
+      {
+        "name": "blurred",
+        "sha256": "eb16f7734f2767874e40dd5f813698941df2955f8645f291c5ce1771c8ea685c",
+        "seconds": 10.2841,
+        "pages": [
+          "paddle_ocr"
+        ],
+        "expected": 3,
+        "rows": 3,
+        "names": 3,
+        "values": 3,
+        "units": 3,
+        "ranges": 3,
+        "false_rows": 0,
+        "medicines": 0,
+        "expected_medicines": 0,
+        "cer": 0.0,
+        "wer": 0.0
+      },
+      {
+        "name": "low_contrast",
+        "sha256": "17a6f1a8cc49eae9baa56f867cfdfc9f07c361fd74c980e5f625082f7f6b5903",
+        "seconds": 9.9843,
+        "pages": [
+          "paddle_ocr"
+        ],
+        "expected": 3,
+        "rows": 3,
+        "names": 3,
+        "values": 3,
+        "units": 3,
+        "ranges": 3,
+        "false_rows": 0,
+        "medicines": 0,
+        "expected_medicines": 0,
+        "cer": 0.0,
+        "wer": 0.0
+      },
+      {
+        "name": "two_columns",
+        "sha256": "96f5fca77287240bb0e5b15a1d6fdc2c5fc1dc210d3a6dcf91321bde8e9a338e",
+        "seconds": 12.7306,
+        "pages": [
+          "paddle_ocr"
+        ],
+        "expected": 6,
+        "rows": 6,
+        "names": 6,
+        "values": 6,
+        "units": 6,
+        "ranges": 6,
+        "false_rows": 0,
+        "medicines": 0,
+        "expected_medicines": 0,
+        "cer": 0.0,
+        "wer": 0.0
+      },
+      {
+        "name": "cursive_type",
+        "sha256": "f44ea9b4bcc776f9c45a99042a44510e2fb61306e0b72e1abd3c4b222b23bc7d",
+        "seconds": 10.7824,
+        "pages": [
+          "paddle_ocr"
+        ],
+        "expected": 3,
+        "rows": 3,
+        "names": 3,
+        "values": 3,
+        "units": 3,
+        "ranges": 3,
+        "false_rows": 0,
+        "medicines": 0,
+        "expected_medicines": 0,
+        "cer": 0.0,
+        "wer": 0.0
+      },
+      {
+        "name": "prescription",
+        "sha256": "362f16b8348fd508405cddd6a5c543444edef9cb1e462ab46a92084e096d9fa6",
+        "seconds": 0.9323,
+        "pages": [
+          "tesseract_ocr"
+        ],
+        "expected": 0,
+        "rows": 0,
+        "names": 0,
+        "values": 0,
+        "units": 0,
+        "ranges": 0,
+        "false_rows": 0,
+        "medicines": 1,
+        "expected_medicines": 1,
+        "cer": 0.0,
+        "wer": 0.0
+      },
+      {
+        "name": "scanned_pdf",
+        "sha256": "b0363f822dbe4fc265285283d25d3d0db3c566bd4680b2d6b428e3be078c66a9",
+        "seconds": 25.0112,
+        "pages": [
+          "paddle_ocr",
+          "tesseract_ocr",
+          "paddle_ocr"
+        ],
+        "expected": 9,
+        "rows": 7,
+        "names": 9,
+        "values": 8,
+        "units": 9,
+        "ranges": 7,
+        "false_rows": 2,
+        "medicines": 0,
+        "expected_medicines": 0,
+        "cer": 0.0074,
+        "wer": 0.05
+      }
+    ],
+    "summary": {
+      "ocr": {
+        "rows": 28,
+        "names": 30,
+        "values": 29,
+        "units": 30,
+        "ranges": 28,
+        "false_rows": 2,
+        "expected": 30,
+        "medicines": 1,
+        "expected_medicines": 1,
+        "median_seconds": 10.1342,
+        "cer": 0.0009,
+        "wer": 0.0063,
+        "failed": 0
+      }
+    }
+  }
+}

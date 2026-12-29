@@ -47,7 +47,7 @@ export function Authentication({ register, signedIn }: { register: boolean; sign
         register ? '/register' : '/login', { method: 'POST', body: JSON.stringify(register ? { ...data, transfer_guest: transfer_guest === 'yes' } : data) },
       )
       await signedIn()
-      location.hash = register && created ? (created.role === 'doctor' ? 'professional' : 'settings') : 'dashboard'
+      location.hash = register && created ? (created.role === 'doctor' ? 'professional' : 'settings') : 'assistant'
     } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
   }
   return <section className="auth card">

@@ -24,6 +24,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(demo, "CREDENTIALS", tmp_path / "demo.json")
     monkeypatch.setattr(config, "GROQ_KEY", "")
     monkeypatch.setattr(config, "PROVIDER", "groq")
+    monkeypatch.setattr(config, "LOCAL_MEDICAL_MODEL", "")
     monkeypatch.setattr(config, "LOCAL_DEVELOPMENT", False)
     monkeypatch.setattr(accounts, "attempts", defaultdict(list))
     # TestClient's temporary directory is intentionally outside the app root.

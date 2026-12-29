@@ -25,6 +25,13 @@ class Task(Input):
     title: str = Field(min_length=1,max_length=100)
     due: datetime
     kind: Literal["goal","check_in","medication","follow_up"]
+    repeat: Literal["once","daily","weekly"] = "once"
+
+
+class SchedulePreferences(Confirm):
+    enabled: bool
+    quiet_start: int = Field(ge=0,le=23)
+    quiet_end: int = Field(ge=0,le=23)
 
 
 class Outcome(Confirm):
@@ -119,7 +126,51 @@ def add_task(profile: str, payload: Task, request: Request):
         key = identifier()
         db.execute("INSERT INTO care_tasks(id,profile,kind,title,due) VALUES(?,?,?,?,?)",
                    (key,view["id"],payload.kind,payload.title,due))
+        if payload.repeat!="once":
+            interval=86400 if payload.repeat=="daily" else 604800
+            db.execute("INSERT INTO recurring_care_tasks VALUES(?,?,?,?,?,?)",
+                       (key,view["id"],payload.title,payload.kind,interval,due+interval))
     return {"id":key}
+
+
+@router.get("/{profile}/recurring")
+def recurring(profile: str, request: Request):
+    actor=require(request,"patient")
+    with connect() as db:
+        view=subject(db,actor,profile,owner=True)
+        return [dict(row) for row in db.execute(
+            "SELECT * FROM recurring_care_tasks WHERE profile=? ORDER BY next_due LIMIT 50",(view["id"],))]
+
+
+@router.put("/{profile}/recurring/{series}/cancel",status_code=204)
+def stop_series(profile: str, series: str, payload: Confirm, request: Request):
+    actor=require(request,"patient")
+    confirmed(payload.confirmed)
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        view=subject(db,actor,profile,owner=True,records=False)
+        if not db.execute("DELETE FROM recurring_care_tasks WHERE id=? AND profile=?",(series,view["id"])).rowcount:
+            fail(404,"Recurring schedule not found.")
+
+
+@router.get("/{profile}/notification-preferences")
+def schedule_preferences(profile: str, request: Request):
+    actor=require(request,"patient")
+    with connect() as db:
+        subject(db,actor,profile,owner=True,records=False)
+        row=db.execute("SELECT enabled,quiet_start,quiet_end FROM scheduling_preferences WHERE owner=?",(actor.id,)).fetchone()
+        return dict(row) if row else {"enabled":True,"quiet_start":0,"quiet_end":0}
+
+
+@router.put("/{profile}/notification-preferences",status_code=204)
+def set_schedule_preferences(profile: str, payload: SchedulePreferences, request: Request):
+    actor=require(request,"patient")
+    confirmed(payload.confirmed)
+    with connect() as db:
+        subject(db,actor,profile,owner=True,records=False)
+        db.execute("""INSERT INTO scheduling_preferences VALUES(?,?,?,?) ON CONFLICT(owner) DO UPDATE SET
+                      enabled=excluded.enabled,quiet_start=excluded.quiet_start,quiet_end=excluded.quiet_end""",
+                   (actor.id,payload.enabled,payload.quiet_start,payload.quiet_end))
 
 
 @router.put("/{profile}/tasks/{task}/outcome",status_code=204)
@@ -174,6 +225,7 @@ def export_profile(profile: str, request: Request):
             item["original_url"] = "/api/reports/" + item["id"] + "/original"
         payload = {"profile":dict(view),"timeline":timeline(db,view,SCOPES,own_notes=True),"reports":rows,
                    "tasks":[dict(row) for row in db.execute("SELECT * FROM care_tasks WHERE profile=?", (key,))],
+                   "recurring_tasks":[dict(row) for row in db.execute("SELECT * FROM recurring_care_tasks WHERE profile=?",(key,))],
                    "measurements":[dict(row) for row in db.execute("SELECT * FROM tracked_health WHERE profile=?", (key,))],
                    "health_records":[{"id":row["id"],"kind":row["kind"],**json.loads(row["payload"])}
                      for row in db.execute("SELECT id,kind,payload FROM records WHERE coalesce(profile,patient)=?",(key,))],
@@ -202,8 +254,10 @@ def erase_profile_data(profile: str, payload: Purge, request: Request):
         password = db.execute("SELECT password FROM users WHERE id=?",(actor.id,)).fetchone()[0]
         if not verify_password(payload.password,password):
             fail(403,"Current password is incorrect.")
+        db.execute("""UPDATE conversation_actions SET state='cancelled',grant_json='{}' WHERE state='ready'
+            AND conversation IN (SELECT id FROM conversations WHERE owner=?)""",(actor.owner,))
         key = view["id"]
-        for table in ("care_tasks","tracked_health","symptom_intakes","memory_notes","reminders","caregiver_grants"):
+        for table in ("care_tasks","recurring_care_tasks","tracked_health","symptom_intakes","memory_notes","reminders","caregiver_grants"):
             db.execute(f"DELETE FROM {table} WHERE profile=?", (key,))
         for table in ("clinical_drafts","booked_visits"):
             db.execute(f"DELETE FROM {table} WHERE care IN (SELECT id FROM care_requests WHERE profile=?)",(key,))

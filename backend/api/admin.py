@@ -166,6 +166,10 @@ def submission(request: Request):
 
 @credentials.post("/{revision}/documents", status_code=201)
 async def attach(revision: int, request: Request, file: UploadFile = File(...)):
+    return await attach_evidence(revision, request, file)
+
+
+async def attach_evidence(revision, request, file, *, receipt=None):
     actor = require(request, "doctor")
     body = await file.read(2_000_001)
     file_type = FILE_TYPES.get(file.content_type or "")
@@ -177,11 +181,20 @@ async def attach(revision: int, request: Request, file: UploadFile = File(...)):
         live = db.execute("SELECT 1 FROM sessions WHERE id=? AND expires>unixepoch()", (actor.session,)).fetchone()
         if not live or not row or row["revision"] != revision or row["status"] != "pending" or not row["registration"]:
             fail(409, "Save your professional details and attach evidence to the current pending revision.")
+        if receipt:
+            previous = db.execute("""SELECT d.id FROM chat_attachment_files f JOIN credential_documents d ON d.id=f.report
+                WHERE f.session=? AND f.batch=? AND f.position=? AND d.doctor=? AND d.revision=?""",
+                (actor.session, *receipt, actor.id, revision)).fetchone()
+            if previous:
+                return {"id": previous["id"]}
         if db.execute("SELECT count(*) FROM credential_documents WHERE doctor=? AND revision=?", (actor.id,revision)).fetchone()[0] >= 4:
             fail(409, "Only four files can be attached to a revision.")
         key = identifier()
         db.execute("INSERT INTO credential_documents(id,doctor,revision,label,mime,body) VALUES(?,?,?,?,?,?)",
                    (key,actor.id,revision,"Credential evidence" + file_type[0],file.content_type,body))
+        if receipt:
+            db.execute("INSERT INTO chat_attachment_files(session,batch,position,report) VALUES(?,?,?,?)",
+                       (actor.session, *receipt, key))
         audit(db,actor.id,"credential_document_attached",actor.id)
     return {"id":key}
 

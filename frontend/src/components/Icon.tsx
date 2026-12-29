@@ -20,6 +20,8 @@ const strokes = {
   shield: 'M12 2l8 4v6c0 5-8 10-8 10s-8-5-8-10V6z M9 12l2 2 4-4',
   attach: 'M8 13l6-6a2 2 0 013 3l-8 8a4 4 0 01-6-6l9-9a6 6 0 018 8l-9 9',
   send: 'M3 3l18 9-18 9 3-9z M6 12h15',
+  close: 'M6 6l12 12M18 6L6 18',
+  stop: 'M6 6h12v12H6z',
 }
 
 export type IconName = keyof typeof strokes

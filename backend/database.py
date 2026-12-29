@@ -100,6 +100,7 @@ def initialize():
              JOIN users d ON d.id=c.grantee AND d.demo=1
             WHERE c.scope='doctor' AND c.granted=1""")
         db.executescript((services / "product_schema.sql").read_text(encoding="utf-8"))
+        db.executescript((services / "chat_schema.sql").read_text(encoding="utf-8"))
         db.execute("""INSERT INTO draft_history(draft,revision,kind,origin,body,state,due,note)
             SELECT d.id,d.revision,d.kind,d.origin,d.body,d.state,d.due,d.review_note FROM clinical_drafts d
             WHERE NOT EXISTS (SELECT 1 FROM draft_history h WHERE h.draft=d.id)""")

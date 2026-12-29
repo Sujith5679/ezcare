@@ -6,7 +6,7 @@ import { LanguagePicker, useLanguage } from '../services/Language'
 type Link = [string, string, IconName]
 const overview: Link[] = [['dashboard', 'Overview', 'home'], ['assistant', 'Health assistant', 'sparkles']]
 export const groups: Record<'patient' | 'doctor' | 'admin', { title: string; links: Link[] }[]> = {
-  admin: [{ title: 'Administration', links: [['dashboard','Overview','home'],['admin-users','Accounts','users'],
+  admin: [{ title: 'Administration', links: [['assistant','Health assistant','message'],['dashboard','Overview','home'],['admin-users','Accounts','users'],
     ['admin-credentials','Professional verification','shield'],['admin-activity','Activity and oversight','clipboard'],
     ['admin-system','System status','activity'],['settings','Settings','settings']] }],
   patient: [
@@ -18,7 +18,9 @@ export const groups: Record<'patient' | 'doctor' | 'admin', { title: string; lin
     { title: 'Account', links: [['notifications', 'Notifications', 'bell'], ['settings', 'Settings & privacy', 'settings']] },
   ],
   doctor: [
-    { title: 'Clinical workspace', links: [...overview, ['patients', 'Assigned patients', 'users'],
+    { title: 'Clinical workspace', links: [['dashboard', 'Clinical overview', 'home'], ['assistant', 'Clinical assistant', 'sparkles'],
+      ['patients', 'Assigned patients', 'users'], ['patient-timelines', 'Patient timelines', 'activity'],
+      ['shared-reports', 'Medical records', 'folder'],
       ['consultations', 'Consultation requests', 'message'], ['appointments', 'Appointment calendar', 'calendar'],
       ['clinical-drafts', 'Clinical draft review', 'clipboard'], ['care-plans', 'Care plans & follow-ups', 'clock']] },
     { title: 'Practice', links: [['availability', 'Availability', 'calendar'], ['discovery', 'Find care', 'pin']] },
@@ -47,12 +49,14 @@ export function WorkspaceShell({ account, section, signOut, children }: {
   const {t} = useLanguage()
   useEffect(() => { setOpen(false) }, [section])
   const areas = groups[account.role === 'guest' ? 'patient' : account.role]
+  const portal = account.role === 'admin' ? 'Administration' : account.role === 'doctor' ? 'Clinical portal' : 'Patient portal'
+  const current = areas.flatMap(area => area.links).find(([route]) => route === section)?.[1] ?? portal
   const initials = account.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
   return <div className="workspace-shell" onKeyDown={event => {
     if (event.key === 'Escape' && open) { setOpen(false); document.getElementById('workspace-toggle')?.focus() }
   }}>
     <aside className={`workspace-sidebar ${open ? 'is-open' : ''}`} id="workspace-sidebar">
-      <div className="sidebar-brand"><Brand workspace /><small>{t(account.role === 'admin' ? 'Administration' : account.role === 'doctor' ? 'Doctor workspace' : 'Patient workspace')}</small></div>
+      <div className="sidebar-brand"><Brand workspace /><small>{t(portal)}</small></div>
       <nav aria-label={t('Workspace')}>
         {areas.map(area => <div className="navigation-area" key={area.title}><p>{t(area.title)}</p>
           {area.links.map(([route, label, icon]) => <a key={route} href={`#${route}`}
@@ -63,6 +67,7 @@ export function WorkspaceShell({ account, section, signOut, children }: {
     </aside>
     <div className="workspace-body">
       <header className="workspace-top">
+        <div className="workspace-location"><span>{t(portal)}</span><WorkspaceIcon name="chevron" /><strong>{t(current)}</strong></div>
         <div className="mobile-workspace"><button id="workspace-toggle" type="button" className="button secondary compact"
           aria-expanded={open} aria-controls="workspace-sidebar" onClick={() => setOpen(value => !value)}>
           <WorkspaceIcon name="menu" /> {t('Menu')}

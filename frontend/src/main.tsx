@@ -20,7 +20,7 @@ const guest: Account = { authenticated: false, role: 'guest', name: 'Guest', ema
 
 function App() {
   const { t } = useLanguage()
-  const [route, setRoute] = useState(location.hash.slice(1) || 'home')
+  const [route, setRoute] = useState(location.hash.slice(1) || 'assistant')
   const [account, setAccount] = useState(guest)
   const [status, setStatus] = useState<Status>()
   const [loading, setLoading] = useState(true)
@@ -30,7 +30,7 @@ function App() {
   async function refresh() { setAccount(await api<Account>('/session')) }
   useEffect(() => {
     function change() {
-      setRoute(location.hash.slice(1) || 'home')
+      setRoute(location.hash.slice(1) || 'assistant')
       scrollTo(0, 0)
       requestAnimationFrame(() => document.getElementById('content')?.focus({preventScroll: true}))
     }
@@ -43,7 +43,7 @@ function App() {
     try {
       await api('/logout', { method: 'POST' })
       setAccount(guest)
-      location.hash = 'home'
+      location.hash = 'assistant'
     } catch (failure) { setError(errorText(failure)) }
   }
   const roles = account.role === 'doctor' ? doctorPages : patientPages
@@ -56,7 +56,7 @@ function App() {
       break
     case 'recover': page = <Recovery />; break
     case 'assistant': page = <Assistant key={route + (account.email ?? 'guest')} account={account} status={status}
-      startingMode={options.get('topic') === 'medication' ? 'medication' : 'ask'} />; break
+      initialPrompt={options.get('ask') ?? (options.get('topic') === 'medication' ? 'Look up the medicine ' : '')} />; break
     case 'discovery': page = options.get('view') === 'registered' ? <RegisteredDoctors account={account} /> : <Discovery />; break
     case 'dashboard': page = account.authenticated
       ? <Dashboard key={account.email} account={account} />
@@ -80,7 +80,7 @@ function App() {
           <a className="button" href={account.authenticated ? '#dashboard' : '#assistant'}>Continue</a></section>
   }
   if (account.role === 'admin') {
-    page = section === 'settings' ? <section className="stack"><h1>Administrator account</h1><AccountSettings account={account} refresh={refresh} /></section>
+    page = section === 'assistant' ? page : section === 'settings' ? <section className="stack"><h1>Administrator account</h1><AccountSettings account={account} refresh={refresh} /></section>
       : <Admin route={section.startsWith('admin-') ? section : 'dashboard'} key={section} />
   }
   const main = <main id="content" tabIndex={-1} className="container">

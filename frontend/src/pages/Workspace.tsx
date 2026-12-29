@@ -206,7 +206,7 @@ function ProfessionalForm({ profile, reload }: { profile: Professional; reload: 
     ['location','City or locality'],['languages','Languages, separated by commas'],
   ]
   return <section className="card stack"><h2>{profile.name}</h2>
-    <p role="status">{profile.status === 'demo' ? 'Sample practitioner · credentials are unverified' :
+    <p role="status">{profile.status === 'demo' ? 'Fictional profile · credentials unverified' :
       profile.status === 'verified' ? 'Professional profile reviewed locally' : ['clarification','rejected'].includes(profile.status) ? 'Changes requested' : 'Credentials pending review'}</p>
     {profile.status !== 'demo' && <small>Profile version {profile.revision}</small>}
     {profile.review_note && <p>{profile.review_note}</p>}

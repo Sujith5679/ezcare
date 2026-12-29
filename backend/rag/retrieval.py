@@ -299,8 +299,11 @@ def opposing_pair(sources, wanted):
     for source in sources:
         for raw in re.split(r"[.!?;]", source["excerpt"]):
             statement = " ".join(raw.casefold().split()).strip(" ,:")
-            negatives = re.findall(r"\b(?:do not|does not|did not|not)\b", statement)
-            key = re.sub(r"\s+(?:do not|does not|did not|not)\s+", " ", statement)
+            statement = re.sub(r"\b(does|do|did|is|are|was|were|has|have|can|could|should)n['’]t\b",
+                               r"\1 not",statement)
+            statement = re.sub(r"\bcannot\b","can not",statement)
+            negatives = re.findall(r"\b(?:do not|does not|did not|not|never)\b", statement)
+            key = re.sub(r"\s+(?:do not|does not|did not|not|never)\s+", " ", statement)
             if len(negatives) > 1 or len(key.split()) < 5 or not wanted.intersection(terms(key)):
                 continue
             direction = bool(negatives)

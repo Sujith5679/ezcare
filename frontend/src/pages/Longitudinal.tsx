@@ -65,7 +65,8 @@ export function PatientTimeline({ base, owned }: {base:string; owned:boolean}) {
 
 export function CareTasks({base}:{base:string}) {
   const source = useLoad<CareTask[]>(base+'/tasks')
-  const action = useAction(source.refresh)
+  const schedules = useLoad<{id:string;title:string;next_due:number}[]>(base+'/recurring')
+  const action = useAction(() => { source.refresh(); schedules.refresh() })
   return <div className="stack"><h3>Goals, schedules and check-ins</h3><LoadError message={source.error} /><ActionStatus state={action} />
     {source.value?.length===0 && <p>No scheduled care tasks.</p>}
     {source.value?.map(item=><article key={item.id} className="care-row"><strong>{item.title}</strong>
@@ -79,14 +80,24 @@ export function CareTasks({base}:{base:string}) {
     {source.value && <form className="form" onSubmit={event=>{
       event.preventDefault()
       const form=event.currentTarget,data=new FormData(form)
-      void action.act(()=>api(base+'/tasks',jsonRequest('POST',{title:data.get('title'),kind:data.get('kind'),due:iso(data,'due')})),
+      void action.act(()=>api(base+'/tasks',jsonRequest('POST',{title:data.get('title'),kind:data.get('kind'),due:iso(data,'due'),repeat:data.get('repeat')})),
                       'Care task scheduled.').then(ok=>{if(ok)form.reset()})
     }}><label>Task type<select name="kind"><option value="goal">Care plan goal</option><option value="check_in">Check-in</option>
       <option value="medication">Reminder for an existing medicine schedule</option><option value="follow_up">Follow-up</option></select></label>
       <label>Task or goal<input name="title" required maxLength={100} /></label>
       <label>Due date<input name="due" required type="datetime-local" /></label>
+      <label>Repeat<select name="repeat"><option value="once">Once</option><option value="daily">Daily</option>
+        <option value="weekly">Weekly</option></select></label>
       <button className="button" disabled={action.busy}>Schedule care task</button>
     </form>}
+    <LoadError message={schedules.error} />
+    {schedules.value?.map(item=><article className="care-row" key={item.id}>
+      <strong>{item.title}</strong><p>Next occurrence {dateLabel(item.next_due)}</p>
+      <button className="button secondary compact" disabled={action.busy} onClick={() => {
+        if (window.confirm('Stop future occurrences of this task?')) void action.act(() => api(
+          base + '/recurring/' + item.id + '/cancel', jsonRequest('PUT', confirmation)), 'Recurring schedule stopped.')
+      }}>Stop future occurrences</button>
+    </article>)}
   </div>
 }
 

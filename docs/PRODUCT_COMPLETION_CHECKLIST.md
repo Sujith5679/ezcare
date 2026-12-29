@@ -1,5 +1,7 @@
 # V0.3 product completion checklist
 
+V0.4 extends these workflows through the chat-first [feature and tool matrix](TOOL_REGISTRY.md). The [conversational verification report](CONVERSATIONAL_E2E_TEST_REPORT.md) records the tested paths and open limits. Earlier product and engineering requirements remain below.
+
 Baseline is Simple commit `4a7484d`. The original Core PRD, SDD, Constitution v1.1.0 and roadmap informed the scope. Their release gates still apply to any future shared or clinical deployment. This checklist describes the standalone fictional-data Windows PoC.
 
 “Covered” means the implemented scope was exercised through backend, browser or engineering checks. “Partial” identifies a requirement with a narrower local workflow or incomplete verification. [Test evidence](END_TO_END_TEST_REPORT.md) identifies the checks and their results.

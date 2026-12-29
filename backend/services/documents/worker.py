@@ -63,7 +63,14 @@ def uncertain_table(page):
 def review_fallback(path, kind, pages):
     uncertain = [page for page in pages if len(page["lines"]) < 2
                  or (page.get("confidence") is not None and page["confidence"] < .78)
-                 or uncertain_table(page)][:2]
+                 or uncertain_table(page)]
+    # Check the most recoverable table layouts first. With a bounded three-page
+    # scanned table, one recognizer can cross-check all pages in the same worker.
+    tabular_bundle = kind == "pdf" and len(pages) <= 3 and all(looks_tabular(page) for page in pages)
+    if kind == "pdf":
+        uncertain.sort(key=lambda page: (looks_tabular(page),table_rows(page)[0]) if "method" in page else (False,0),
+                       reverse=True)
+    uncertain = uncertain[:3 if tabular_bundle else 2]
     if not uncertain:
         return
     try:

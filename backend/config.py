@@ -27,6 +27,8 @@ GROQ_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 if GROQ_KEY == "your_groq_api_key_here":
     GROQ_KEY = ""
 OLLAMA = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+LOCAL_MEDICAL_MODEL = os.environ.get("OLLAMA_MEDICAL_MODEL", "").strip()
+LOCAL_MEDICAL_TIMEOUT = int(os.environ.get("OLLAMA_MEDICAL_TIMEOUT", "14"))
 KNOWLEDGE = path("KNOWLEDGE_DATA_PATH", "data/assets")
 ASSET_MANIFEST = "bundle.json"
 DATA = ROOT / "data"
@@ -56,6 +58,8 @@ def validate():
         raise ValueError("Use distinct local frontend and API ports between 1024 and 65535.")
     if PROVIDER not in {"groq", "ollama"}:
         raise ValueError("CHAT_PROVIDER must be groq or ollama.")
+    if not 2 <= LOCAL_MEDICAL_TIMEOUT <= 40:
+        raise ValueError("OLLAMA_MEDICAL_TIMEOUT must be between 2 and 40 seconds.")
     origin = urlsplit(OLLAMA)
     if (
         origin.scheme != "http" or origin.hostname not in {"127.0.0.1", "localhost", "::1"}

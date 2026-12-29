@@ -22,6 +22,13 @@ ACCEPT = {"application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg"}
 CORRECTION_KEY = re.compile(r"^(\d{1,2})\.(test_name|value|unit|reference_range|report_flag)$")
 DATE_KEY = re.compile(r"^date\.(\d{1,2})$")
 PRESCRIPTION_KEY = re.compile(r"^rx\.(\d{1,2})\.(medicine|strength)$")
+PRESCRIPTION_HEADING = re.compile(r"^\s*(?:(?:printed|medical)\s+)?(?:prescription(?:\s+form)?|rx|℞)\s*:?\s*$", re.I)
+LABELLED_MEDICINE = re.compile(r"^\s*(?:medicine|medication|drug)\s*:\s*([^;]+)(?:;\s*strength\s*:\s*([^;]+))?", re.I)
+PRINTED_MEDICINE = re.compile(
+    r"^\s*(?:\d+[.)]\s*[-–]?\s*)?(?:tab(?:let)?\.?|cap(?:sule)?\.?|syrup)\s+"
+    r"([^\W\d_][\w ()-]{1,65}?)\s+(\d{1,5}(?:[.,]\d{1,3})?\s*(?:mg|mcg|µg|g)(?:\s*/\s*\d{1,3}\s*mL)?)(?=\s|$|[,;])",
+    re.I,
+)
 
 
 def permitted(db, patient):
@@ -55,17 +62,18 @@ def details(row):
 def render(extraction: Extraction):
     findings, headings, dates, _ = analysis.fields(extraction)
     prescription_entries = []
+    prescription = any(PRESCRIPTION_HEADING.fullmatch(line.text) for page in extraction.pages for line in page.lines)
     for page in extraction.pages:
         for line_number, line in enumerate(page.lines):
-            match = re.match(r"^\s*(?:medicine|medication|drug)\s*:\s*([^;]+)(?:;\s*strength\s*:\s*([^;]+))?",
-                             line.text, re.I)
+            labelled = LABELLED_MEDICINE.match(line.text)
+            match = labelled or (PRINTED_MEDICINE.match(line.text) if prescription else None)
             if match and len(prescription_entries) < 25:
                 entry = analysis.locate(page.number, line_number, line.text, *match.span(1))
                 strength = analysis.locate(page.number, line_number, line.text, *match.span(2)) if match[2] else None
                 scores = [word.confidence for word in line.words if word.confidence is not None]
                 prescription_entries.append({"medicine": entry.model_dump(mode="json") if entry else None,
                     "strength": strength.model_dump(mode="json") if strength else None,
-                    "requires_confirmation": page.method != "embedded_pdf_text",
+                    "requires_confirmation": not labelled or page.method != "embedded_pdf_text",
                     "engine_score": min(scores) if scores else None})
     return {
         "sha256": extraction.sha256,
@@ -127,28 +135,57 @@ def reports(request: Request, profile: str | None = None):
 @router.post("", status_code=201)
 async def upload(request: Request, file: Annotated[UploadFile, File()], profile: str | None = None,
                  language: Literal["en","hi"] = "en"):
+    return await upload_report(request, file, profile, language)
+
+
+async def read_document(file):
+    body = await file.read(LIMIT + 1)
+    mime = file.content_type
+    label = re.sub(r"[\x00-\x1f\x7f]", "", (file.filename or "Document").replace("\\", "/").rsplit("/", 1)[-1])[:120]
+    if mime not in ACCEPT or not body:
+        raise HTTPException(415, "Select a PDF, PNG or JPEG file.")
+    if len(body) > LIMIT:
+        raise HTTPException(413, "The file exceeds 4 MiB.")
+    return body, mime, label or "Document"
+
+
+async def extract_document(body, mime, language):
+    try:
+        extracted = await extract_upload(body, mime, language if language == "hi" else None)
+    except (TimeoutError, ValueError, OSError, RuntimeError, ArithmeticError):
+        raise HTTPException(422, "I couldn’t read this file. Try a clear printed PDF or image within the page limit.") from None
+    if not any(line["text"].strip() for page in extracted["pages"] for line in page["lines"]):
+        extracted["manual_review_needed"] = True
+    return extracted
+
+
+def attachment_report(db, actor, receipt, profile):
+    row = db.execute("SELECT report FROM chat_attachment_files WHERE session=? AND batch=? AND position=?",
+                     (actor.session, *receipt)).fetchone() if receipt else None
+    if row is None:
+        return None
+    if actor.role == "guest":
+        return guest_details(guest_report(db, actor.session, row["report"]))
+    view = subject(db, actor, profile, write=True)
+    return details(find(db, view["id"], row["report"]))
+
+
+async def upload_report(request, file, profile=None, language="en", *, receipt=None):
     actor = report_actor(request)
     rate_limit(f"reports:{actor.owner}", 6, 60)
     rate_limit("reports_global", 30, 60)
     with connect() as db:
         if actor.role == "patient":
             subject(db, actor, profile, write=True)
+        existing = attachment_report(db, actor, receipt, profile)
+    if existing is not None:
+        await file.close()
+        return existing
     try:
-        body = await file.read(LIMIT + 1)
-        mime = file.content_type
-        label = re.sub(r"[\x00-\x1f\x7f]", "", (file.filename or "Report").replace("\\", "/").rsplit("/", 1)[-1])[:120]
+        body, mime, label = await read_document(file)
     finally:
         await file.close()
-    if mime not in ACCEPT or not body:
-        raise HTTPException(415, "Select a PDF, PNG or JPEG file.")
-    if len(body) > LIMIT:
-        raise HTTPException(413, "The file exceeds 4 MiB.")
-    try:
-        extracted = await extract_upload(body, mime, language if language == "hi" else None)
-    except (TimeoutError, ValueError, OSError, RuntimeError, ArithmeticError):
-        raise HTTPException(422, "Extraction failed. Use a clear printed PDF or image within the page limits and check OCR installation.") from None
-    if not any(line["text"].strip() for page in extracted["pages"] for line in page["lines"]):
-        raise HTTPException(422, "No readable text was extracted. Try a clearer printed copy.")
+    extracted = await extract_document(body, mime, language)
     if await request.is_disconnected():
         raise HTTPException(499, "Upload was cancelled.")
     report = identifier()
@@ -157,6 +194,12 @@ async def upload(request: Request, file: Annotated[UploadFile, File()], profile:
         if not db.execute("SELECT 1 FROM sessions WHERE id=? AND user_id IS ? AND expires>unixepoch()",
                           (actor.session, actor.id)).fetchone():
             raise HTTPException(401, "Sign in to continue.")
+        existing = attachment_report(db, actor, receipt, profile)
+        if existing is not None:
+            return existing
+        if receipt:
+            db.execute("INSERT INTO chat_attachment_files(session,batch,position,report) VALUES(?,?,?,?)",
+                       (actor.session, *receipt, report))
         if actor.role == "guest":
             db.execute("DELETE FROM guest_reports WHERE expires<=unixepoch()")
             if db.execute("SELECT count(*) FROM guest_reports WHERE session=?", (actor.session,)).fetchone()[0] >= 3:
@@ -203,6 +246,7 @@ Correction = Annotated[str, StringConstraints(max_length=180, strip_whitespace=T
 
 class Review(BaseModel):
     corrections: dict[str, Correction] = Field(default_factory=dict, max_length=500)
+    manual_transcription: str | None = Field(default=None, max_length=2400)
     confirmed: bool
 
 
@@ -215,6 +259,11 @@ def review(payload: Review, report: str, request: Request):
         db.execute("BEGIN IMMEDIATE")
         row = guest_report(db, actor.session, report) if actor.role == "guest" else own_report(db, actor, report, write=True)
         extracted = json.loads(row["extraction"])
+        prior = extracted.get("corrections", {}) if actor.role=="guest" else json.loads(row["corrections"])
+        manual=(payload.manual_transcription.strip() if payload.manual_transcription is not None
+                else prior.get("manual_transcription",""))
+        if extracted.get("manual_review_needed") and not manual:
+            raise HTTPException(422,"Enter a manual transcription before marking this report reviewed.")
         number = len(extracted["findings"])
         for key in payload.corrections:
             match = CORRECTION_KEY.fullmatch(key)
@@ -224,12 +273,15 @@ def review(payload: Review, report: str, request: Request):
                     or (prescription and int(prescription[1]) < len(extracted.get("prescription_entries", ())))):
                 continue
             raise HTTPException(422, "A correction refers to an unknown field.")
+        corrections = dict(payload.corrections)
+        if manual:
+            corrections["manual_transcription"]=manual
         if actor.role == "guest":
-            extracted["corrections"] = payload.corrections
+            extracted["corrections"] = corrections
             db.execute("UPDATE guest_reports SET extraction=? WHERE id=? AND session=?",
                        (json.dumps(extracted), report, actor.session))
             return guest_details(guest_report(db, actor.session, report))
-        db.execute("UPDATE reports SET corrections=?,saved=1 WHERE id=?", (json.dumps(payload.corrections), report))
+        db.execute("UPDATE reports SET corrections=?,saved=1 WHERE id=?", (json.dumps(corrections), report))
         return details(own_report(db, actor, report))
 
 

@@ -39,7 +39,7 @@ export function RegisteredDoctors({account}:{account:Account}) {
     {results.value?.length===0 && <section className="card"><p>No registered doctors match these filters.</p><a href="#discovery">{t('Public directory')}</a></section>}
     <div className="workspace-grid">{results.value?.map(doctor=><article className="card stack" key={doctor.id}>
       <div><h2>{doctor.name}</h2><p>{doctor.specialty} · {doctor.qualification}</p>
-      <small>{doctor.status==='demo' ? 'Sample practitioner · credentials unverified' : 'Professional profile reviewed locally'}</small></div>
+      <small>{doctor.status==='demo' ? 'Fictional profile · credentials unverified' : 'Professional profile reviewed locally'}</small></div>
       <p>{[doctor.affiliation,doctor.location,doctor.languages].filter(Boolean).join(' · ')}</p>
       {doctor.bio && <p>{doctor.bio}</p>}
       {doctor.experience != null && <p>{doctor.experience} years of reported experience</p>}

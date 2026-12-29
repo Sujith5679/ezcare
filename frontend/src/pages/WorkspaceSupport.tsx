@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, errorText, type RecordItem } from '../services/api'
 
 export type ProfileOption = { id: string; name: string; relationship: string; owned: boolean; permission?: string }
@@ -30,6 +30,7 @@ export const patientPages = [
 ]
 export const doctorPages = [
   ['patients', 'Assigned patients'], ['consultations', 'Consultations'], ['appointments', 'Appointments'],
+  ['patient-timelines', 'Patient timelines'], ['shared-reports', 'Medical records'],
   ['availability', 'Availability'], ['clinical-drafts', 'Clinical drafts'], ['care-plans', 'Care plans and follow-ups'],
   ['notifications', 'Notifications'], ['professional', 'Professional profile'], ['settings', 'Settings & privacy'],
 ]
@@ -47,6 +48,7 @@ export function useLoad<T>(url?: string) {
   const [response, setResponse] = useState<{ url: string; value: T }>()
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
+  const refresh = useCallback(() => setRevision(current => current + 1), [])
   useEffect(() => {
     setError('')
     if (!url) return
@@ -59,7 +61,7 @@ export function useLoad<T>(url?: string) {
     return () => controller.abort()
   }, [url, revision])
   return { value: response?.url === url && response ? response.value : undefined,
-    error, refresh: () => setRevision(revision => revision + 1) }
+    error, refresh }
 }
 
 export function useAction(refresh: () => void) {

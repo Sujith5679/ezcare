@@ -1,5 +1,9 @@
 # EzCare Simple plan
 
+## V0.4 conversational integration
+
+Start from the existing application handlers and run the principal guest, patient, clinician and operator workflows through chat. Verify session-bound confirmations, consent at execution and synchronization with the dashboard. Preserve the V0.3 engineering baselines. [Tool matrix](docs/TOOL_REGISTRY.md) · [Verification](docs/CONVERSATIONAL_E2E_TEST_REPORT.md)
+
 ## V0.3 local product integration
 
 Follow the [product completion checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) in order. Preserve the existing application database, provider adapters and installed RAG/OCR reference assets. Keep private clinical content behind the existing profile and consent boundary. Admin review is local and handles credential evidence and operational metadata.

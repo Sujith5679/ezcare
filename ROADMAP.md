@@ -1,5 +1,9 @@
 # EzCare Simple roadmap
 
+## V0.4 conversational workspace
+
+The local chat-first workspace covers in-app scheduling, consented records, symptom intake, clinical review and operator tools. The [tool matrix](docs/TOOL_REGISTRY.md) identifies supported actions and verification. Next validation work covers broader intent and multilingual paraphrases, representative handwritten and multi-page reports, operator-managed MedGemma, and independent clinical and accessibility review.
+
 ## V0.3 local PoC
 
 - The standalone Windows launcher uses Simple's own database and approved asset bundle. The archived benchmarks and reference repositories remain available as historical sources.

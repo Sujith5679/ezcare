@@ -23,7 +23,7 @@ def verified(path, stamp, receipt_bytes):
 def lookup(kind, text):
     home = config.KNOWLEDGE / "local-data/integrated-execution-001"
     path = home / "terminology.sqlite3"
-    term = " ".join(text.casefold().split())
+    term = " ".join(text.casefold().translate(str.maketrans({"®":"","™":"","–":"-"})).strip(" .?!").split())
     try:
         receipt = verified(path, path.stat().st_mtime_ns, (home / "terminology.json").read_bytes())
         with readonly(path) as db:
@@ -47,7 +47,8 @@ def lookup(kind, text):
                 candidates.append({"code":code,"name":name,"type":kind_,
                                    "brand":brand[1] if brand else None,
                                    "printed_composition":name[:brand.start()].strip() if brand else name})
-            exact = [item for item in candidates if item["name"].casefold() == term or item["code"] == term]
+            alias = ALIASES.get(term)
+            exact = [item for item in candidates if item["name"].casefold() in {term,alias} or item["code"] == term]
             return {"title": text, "version": receipt["rxnorm_version"], "kind": kind,
                     "source": "https://lhncbc.nlm.nih.gov/RxNav/APIs/RxNormAPIs.html",
                     "alias":ALIASES.get(term),"ambiguous":len(exact)!=1 and bool(candidates),

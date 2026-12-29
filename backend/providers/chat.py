@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from uuid import uuid4
@@ -21,18 +22,40 @@ async def generate(messages, tools):
     error = configured()
     if error:
         raise ProviderError(error)
-    groq = config.PROVIDER == "groq"
+    return await generate_for(messages,tools,provider=config.PROVIDER,model=config.MODEL)
+
+
+def medical_model():
+    return config.LOCAL_MEDICAL_MODEL or (config.MODEL if config.PROVIDER == "ollama" else "")
+
+
+async def local_medical(messages, *, response_schema=None):
+    model = medical_model()
+    if not model:
+        raise ProviderError("No on-device medical model is configured.")
+    try:
+        async with asyncio.timeout(config.LOCAL_MEDICAL_TIMEOUT):
+            return await generate_for(messages, [], provider="ollama", model=model,
+                                      timeout=config.LOCAL_MEDICAL_TIMEOUT, response_schema=response_schema)
+    except TimeoutError:
+        raise ProviderError("The on-device model timed out.") from None
+
+
+async def generate_for(messages, tools, *, provider, model, timeout=None, response_schema=None):
+    if provider not in {"groq","ollama"}:
+        raise ProviderError("Unknown inference provider.")
+    groq = provider == "groq"
     endpoint = "https://api.groq.com/openai/v1/chat/completions" if groq else config.OLLAMA + "/api/chat"
     headers = {"Authorization": f"Bearer {config.GROQ_KEY}"} if groq else {}
-    payload = {"model": config.MODEL, "stream": False}
+    payload = {"model": model, "stream": False}
     if groq:
         payload.update(messages=messages, max_completion_tokens=800)
-        if config.MODEL.startswith("openai/gpt-oss-"):
+        if model.startswith("openai/gpt-oss-"):
             payload["reasoning_effort"] = "low"
         if tools:
             payload.update(tools=tools, parallel_tool_calls=False, tool_choice="auto")
     else:
-        if re.search(r"(?:^|[-:])cloud(?:$|[-:])", config.MODEL, re.I):
+        if re.search(r"(?:^|[-:])cloud(?:$|[-:])", model, re.I):
             raise ProviderError("Choose a locally installed Ollama model.")
         local = []
         names = {}
@@ -47,16 +70,18 @@ async def generate(messages, tools):
             if item["role"] == "tool":
                 row["tool_name"] = names[item["tool_call_id"]]
             local.append(row)
-        medgemma = config.MODEL.lower().startswith("medgemma")
+        medgemma = model.lower().startswith("medgemma")
         payload.update(messages=local, keep_alive="2m",
-                       options={"num_predict": 360, "num_ctx": 2048 if medgemma else 4096})
+                       options={"num_predict": 96 if response_schema else 360, "num_ctx": 2048 if medgemma else 4096})
+        if response_schema:
+            payload["format"] = response_schema
         if medgemma:
             payload.update(think=False)
             payload["options"]["num_gpu"] = 0
         if tools:
             payload["tools"] = tools
     try:
-        async with httpx.AsyncClient(timeout=24 if groq else 75, trust_env=False, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=timeout or (24 if groq else 75), trust_env=False, follow_redirects=False) as client:
             async with client.stream("POST", endpoint, headers=headers, json=payload) as response:
                 if response.status_code in {401, 403}:
                     raise ProviderError("The inference provider rejected access. Check the configured key and endpoint.")

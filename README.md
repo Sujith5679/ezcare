@@ -2,6 +2,10 @@
 
 EzCare Simple is a local, fictional-data healthcare PoC. It runs a React interface and FastAPI backend with its own SQLite database, approved reference assets and optional local AI models.
 
+Chat is the first view for guests and patients. Ask to review a report, record a measurement, find a registered doctor, manage an EzCare appointment or schedule a follow-up. Chat and the dashboards use the same records. Doctors and administrators also have a role-specific assistant.
+
+For simultaneous Groq general chat and on-device medical assistance, set `OLLAMA_MEDICAL_MODEL` to the name of an existing operator-managed model in the ignored `.env`. [Tool registry](docs/TOOL_REGISTRY.md) · [Model routing](docs/MODEL_ROUTING.md) · [V0.4 verification](docs/CONVERSATIONAL_E2E_TEST_REPORT.md)
+
 ## Start
 
 Use 64-bit Python 3.13 and Node 24.15 LTS or Node 26+. Run this command from the repository.
@@ -27,7 +31,7 @@ This checkout uses `data/assets`. Routine startup and operation require no sibli
 
 ## Inference and OCR
 
-Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq project. The default model is `openai/gpt-oss-20b`. General chat uses native tools selectively after the sharing checkbox is enabled. Saved records, reports and restricted reference text stay on the workstation.
+Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq project. The default model is `openai/gpt-oss-20b`. The assistant asks for permission the first time a general question needs online help in the current chat. Saved records, reports and restricted reference text stay on the workstation.
 
 Local chat uses an independently managed Ollama service. The launcher starts the web and API processes only. See [Model setup](MODEL_SETUP.md) for the optional installation, model selection and loopback endpoint.
 
@@ -35,7 +39,7 @@ Text PDFs use direct extraction. Printed scans and images use Tesseract with opt
 
 ## Local workflows
 
-- Guests can use general chat, medicine lookup, discovery, temporary reports and health tracking. Report files expire after one hour or when the guest session ends. To bring reviewed and pending guest reports and measurements into a new patient account, select the transfer consent box when registering.
+- Guests can use general chat, medicine lookup, discovery, temporary reports and health tracking. The chat composer accepts up to three PDF, PNG or JPEG files totaling 4 MiB. Report files expire after one hour or when the guest session ends. To bring reviewed and pending guest reports and measurements into a new patient account, select the transfer consent box when registering.
 - Patients can manage profiles and caregiver grants, track measurements and symptoms, review their timeline, search the registered doctor directory and confirm internal appointments. Select the record categories to share in each consultation. Profile exports and health-data erasure are on **Health timeline**.
 - Doctors submit each revised professional profile with evidence. Under **Professional verification**, the operator can review it, request clarification, reject or approve the displayed revision. Local approval applies to the EzCare profile. Public directory credentials and demo credentials remain unverified.
 - Doctors can view the authorized chart, compare report values with matching labels and units, and review private draft revisions. Patients can acknowledge approved items and record outcomes for scheduled follow-ups. The scheduler catches up on missed tasks on restart.

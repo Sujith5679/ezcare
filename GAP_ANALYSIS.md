@@ -1,5 +1,16 @@
 # EzCare Simple product gap analysis
 
+## V0.4 follow-through
+
+| Area | Current implementation | Remaining evidence or scope |
+| --- | --- | --- |
+| Chat workflows | Structured cards and explicit confirmations cover the principal local journeys. | Rare paraphrases and long mixed-context turns need more coverage. Report sharing is category-based. Complex record editing, passwords and erasure stay in dedicated forms. |
+| Medical model and evidence | A separate loopback adapter can choose existing chart or report lines and approved intake questions. Verified evidence quotes stay linked to their source. | The operator-managed MedGemma listener was unavailable. Claim entailment, broader contradictions and clinician assessment remain unvalidated. Medicine resolution is bounded by the approved snapshot and known aliases. |
+| Monitoring and multilingual UI | Daily and weekly tasks, quiet intervals and in-app appointment alerts. New primary controls have Hindi translations. | Full Hindi copy, assistive-technology testing and recurrence across time-zone changes remain open. |
+| Reports | Manual transcription retains the original attachment. The frozen three-page OCR fixture improved from six to seven exact rows. | Two exact rows still fail on that fixture. Representative Hindi values and handwriting recognition have no validated benchmark. |
+
+See the [tool matrix](docs/TOOL_REGISTRY.md) and [verification report](docs/CONVERSATIONAL_E2E_TEST_REPORT.md). The V0.3 analysis below remains as a comparison.
+
 V0.3 builds on `4a7484d`. The Core PRD, SDD, Constitution v1.1.0 and roadmap, and the earlier Gateway and Model contracts, are read-only references. [The product checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) maps the original journey IDs and current brief to implementation and verification. [The test report](docs/END_TO_END_TEST_REPORT.md) reports the observed engineering results.
 
 | Area | V0.3 local capability | Open gap |

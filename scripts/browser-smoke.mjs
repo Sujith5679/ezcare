@@ -12,8 +12,8 @@ const home = await mkdtemp(resolve('data/browser-checks/run-'))
 const profile = join(home, 'profile')
 const credentials = JSON.parse(await readFile('data/demo-credentials.json', 'utf8'))
 const localAccounts = process.env.EZCARE_SMOKE_ACCOUNTS ? JSON.parse(process.env.EZCARE_SMOKE_ACCOUNTS) : undefined
-const patient = localAccounts ? ['patient@ezcare.test', 'Leena Menon', 'Saline nasal spray'] : ['patient2@ezcare.test', 'Aarav Demo', 'Fictional medication record']
-const doctor = localAccounts ? ['doctor@ezcare.test', 'Dr. Nikhil Rao'] : ['doctor2@ezcare.test', 'Dr. Meera Demo']
+const patient = localAccounts ? ['patient@ezcare.test', 'Leena Menon', 'Saline nasal spray'] : ['patient2@ezcare.test', 'Aarav Kulkarni', 'Saline nasal spray']
+const doctor = localAccounts ? ['doctor@ezcare.test', 'Dr. Nikhil Rao'] : ['doctor2@ezcare.test', 'Dr. Meera Iyer']
 const browser = spawn(EDGE, [
   '--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', '--disable-background-networking',
   '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1365,920', base,
@@ -85,7 +85,8 @@ try {
   }
   async function submit(label) {
     await until(() => evaluate(`(() => {
-      const button = Array.from(document.querySelectorAll('button')).find(item => item.textContent.trim() === ${JSON.stringify(label)})
+      const button = Array.from(document.querySelectorAll('button')).find(item =>
+        item.textContent.trim() === ${JSON.stringify(label)} || item.getAttribute('aria-label') === ${JSON.stringify(label)})
       if (!button || button.disabled) return false
       button.click()
       return true
@@ -123,14 +124,15 @@ try {
     ['health-profile', 'Health profile'], ['tracking', 'Health tracking'], ['symptoms', 'Symptom intake'], ['medications', 'Medications'],
     ['appointments', 'Appointments'], ['my-doctors', 'My doctors'], ['care-plans', 'Care plans'], ['family', 'Family members'],
     ['notifications', 'Notifications'], ['settings', 'Settings'], ['discovery', 'Find care']]
-  const doctorPages = [['dashboard', doctor[1]], ['assistant', 'Health assistant'], ['patients', 'Assigned patients'],
+  const doctorPages = [['dashboard', doctor[1]], ['assistant', 'Clinical assistant'], ['patients', 'Assigned patients'],
     ['consultations', 'Consultations'], ['appointments', 'Appointments'], ['availability', 'Availability'],
     ['clinical-drafts', 'Clinical drafts'], ['care-plans', 'Care plans'], ['notifications', 'Notifications'],
     ['professional', 'Professional profile'], ['settings', 'Settings']]
   async function signOut() {
     await evaluate("document.querySelector('.account-menu summary').click()")
     await submit('Sign out')
-    await waitText('Health information, with sources.')
+    await until(() => evaluate("!document.querySelector('#workspace-sidebar') && document.querySelector('main h1')?.textContent === 'Health assistant'"), 'signed-out assistant')
+    await navigate('home', 'Health information, with sources.')
   }
   async function logMeasurement(value) {
     await navigate('tracking', 'Log a measurement')
@@ -154,7 +156,137 @@ try {
     await screen(temporary ? 'temporary-report' : 'report')
   }
 
-  if (process.env.EZCARE_V03_BROWSER === '1') {
+  if (process.env.EZCARE_V04_BROWSER === '1') {
+    const operator = JSON.parse(process.env.EZCARE_V03_ADMIN)
+    const confirmation = 'Review this change before confirming.'
+    const stamp = (hours = 0) => {
+      const time = new Date(Date.now() + hours * 3600_000)
+      return new Date(time.getTime() - time.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    }
+    async function ask(text) {
+      await formValue('textarea[aria-label=Message]', text)
+      await submit('Send')
+    }
+    async function control(label, values = {}) {
+      await submit(label)
+      for (const [key, value] of Object.entries(values)) await formValue(`.chat-cards form [name=${key}]`, value)
+      if (Object.keys(values).length) await submit('Continue')
+      await waitText(confirmation)
+    }
+    await waitText('Health assistant')
+    assert.equal(await evaluate("document.querySelector('main h1').textContent"), 'Health assistant')
+    assert.equal(await evaluate("document.querySelectorAll('.composer select,.composer input[type=checkbox]').length"), 0)
+    await formValue('textarea[aria-label=Message]', 'Record my weight')
+    await evaluate("document.querySelector('textarea[aria-label=Message]').focus()")
+    await cdp('Input.dispatchKeyEvent', {
+      type:'keyDown', key:'Enter', code:'Enter', modifiers:8, text:'\r', unmodifiedText:'\r',
+      windowsVirtualKeyCode:13, nativeVirtualKeyCode:13,
+    })
+    await cdp('Input.dispatchKeyEvent', { type:'keyUp', key:'Enter', code:'Enter', modifiers:8 })
+    await until(() => evaluate("document.querySelector('textarea[aria-label=Message]').value === 'Record my weight\\n'"),
+      'Shift+Enter to insert a newline')
+    await cdp('Input.dispatchKeyEvent', { type:'keyDown', key:'Enter', code:'Enter', windowsVirtualKeyCode:13 })
+    await cdp('Input.dispatchKeyEvent', { type:'keyUp', key:'Enter', code:'Enter', windowsVirtualKeyCode:13 })
+    await control('Review measurement', { value: '72.42', unit: 'kg', observed: stamp(-1) })
+    await submit('Confirm')
+    await waitText('72.42 kg')
+    await navigate('tracking','Log a measurement')
+    await waitText('72.42 kg')
+    await navigate('assistant','What would you like to know?')
+    const { root } = await cdp('DOM.getDocument')
+    const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' })
+    const secondReport = join(home, 'second-fictional-report.png')
+    const removedReport = join(home, 'removed-fictional-report.png')
+    const reportBytes = await readFile(fixture)
+    await writeFile(secondReport, reportBytes)
+    await writeFile(removedReport, reportBytes)
+    await cdp('DOM.setFileInputFiles', { nodeId, files: [resolve(fixture), secondReport, removedReport] })
+    await until(() => evaluate("document.querySelectorAll('.composer-files li').length === 3"), 'attachment previews')
+    await submit('Remove removed-fictional-report.png')
+    assert.equal(await evaluate("document.querySelectorAll('.composer-files li').length"), 2)
+    await ask('Compare these two reports')
+    await submit('Stop generation')
+    await waitText('Response stopped.')
+    await pause(500)
+    await submit('Retry')
+    await waitText('Printed values across documents')
+    await waitText('Extracted fields')
+    await cdp('Emulation.setDeviceMetricsOverride',mobile)
+    await screen('v04-guest-report-mobile')
+    await cdp('Emulation.setDeviceMetricsOverride',desktop)
+    await ask("I can't breathe")
+    await until(() => evaluate("Boolean(document.querySelector('.urgent p')?.textContent.includes('112'))"), 'deterministic emergency')
+
+    await signIn(doctor[0], doctor[1])
+    await navigate('dashboard','Clinical review queue')
+    await screen('v04-doctor-dashboard')
+    await navigate('patient-timelines','Patient timelines')
+    await waitText('Authorized patient timeline')
+    await navigate('shared-reports','Medical records')
+    await waitText('Shared reports')
+    await navigate('assistant','Clinical assistant')
+    await ask('Publish my availability')
+    await control('Review new slot', { starts: stamp(48), ends: stamp(48.5), mode: 'phone' })
+    await submit('Confirm')
+    await waitText('Availability published.')
+    await navigate('availability','Published slots')
+    await waitText('phone')
+    await signOut()
+
+    await signIn(patient[0], 'Health assistant')
+    await ask('I have been having a headache for three days')
+    await waitText('When did it start, and how much is it bothering you?')
+    await waitText('Review symptom details')
+    await ask('Book an appointment')
+    await control('Review booking')
+    await submit('Confirm')
+    await waitText('Appointment booked in EzCare.')
+    await screen('v04-patient-booking')
+    await navigate('appointments','Appointments')
+    await waitText('booked · phone')
+    await navigate('dashboard','Upcoming appointments')
+    await waitText(doctor[1])
+    await cdp('Emulation.setDeviceMetricsOverride',mobile)
+    await screen('v04-patient-dashboard-mobile')
+    await cdp('Emulation.setDeviceMetricsOverride',desktop)
+    await navigate('assistant','Health assistant')
+    await ask('Remind me about my upcoming appointment')
+    await control('Review reminder', { due:stamp(47) })
+    await submit('Confirm')
+    await waitText('Reminder scheduled.')
+    await ask('Show my upcoming appointments and show my notifications')
+    await waitText('Booked in EzCare')
+    await cdp('Emulation.setDeviceMetricsOverride',mobile)
+    await screen('v04-patient-synced-mobile')
+    await cdp('Emulation.setDeviceMetricsOverride',desktop)
+    await signOut()
+
+    await signIn(doctor[0], doctor[1])
+    await navigate('assistant','Clinical assistant')
+    await ask('Prepare a follow-up draft')
+    await control('Review private draft',{kind:'followup',body:'Fictional browser follow-up',due:stamp(72)})
+    await submit('Confirm')
+    await waitText('Private draft saved.')
+    await ask('Show my clinical drafts')
+    await waitText('Fictional browser follow-up')
+    await control('Approve and release',{note:'Reviewed during the fictional browser test.'})
+    await submit('Confirm')
+    await waitText('Draft decision recorded.')
+    await screen('v04-doctor-approval')
+    await signOut()
+
+    await signIn(patient[0], 'Health assistant')
+    await navigate('care-plans','Reviewed care plans and follow-ups')
+    await waitText('Fictional browser follow-up')
+    await signOut()
+    await signIn(operator.email,'Administration',operator.password)
+    await navigate('assistant','Administration assistant')
+    await ask('Show system status')
+    await waitText('Local operational data')
+    await screen('v04-admin-operations')
+    await signOut()
+    console.log('V0.4 chat and dashboard synchronization passed in Edge. Local screenshots:', home)
+  } else if (process.env.EZCARE_V03_BROWSER === '1') {
     assert(fixture, 'Set EZCARE_SMOKE_OCR to a fictional PNG fixture.')
     const operator = JSON.parse(process.env.EZCARE_V03_ADMIN)
     const run = randomBytes(4).toString('hex')
@@ -216,11 +348,12 @@ try {
       const time = new Date(Date.now() + hours * 3600_000)
       return new Date(time.getTime() - time.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
     }
-    await waitText('Health information, with sources.')
+    await waitText('Health assistant')
+    await navigate('home','Health information, with sources.')
     await evaluate('window.confirm = () => true')
     await screen('v03-guest-desktop')
     await navigate('assistant', 'What would you like to know?')
-    await submit('Find local evidence')
+    await submit('Ask about a condition')
     await submit('Send')
     await until(() => evaluate("Boolean(document.querySelector('.cited details'))"), 'cited answer')
     await cdp('Emulation.setDeviceMetricsOverride', mobile)
@@ -329,20 +462,22 @@ try {
     await signOut()
     console.log('V0.3 Edge workflow passed for guest, patient, doctor and admin. Local screenshots:', home)
   } else {
-  await waitText('Health information, with sources.')
+  await waitText('Health assistant')
+  await navigate('home','Health information, with sources.')
   await screen('landing')
   await logMeasurement('71.15')
   await navigate('assistant?topic=medication', 'Health assistant')
-  assert(await evaluate("document.querySelector('.composer select').value === 'medication'"))
-  await formValue('textarea[aria-label=Message]', 'acetaminophen')
+  assert(await evaluate("document.querySelector('.composer textarea').value === 'Look up the medicine '"))
+  await formValue('textarea[aria-label=Message]', 'Look up the medicine acetaminophen')
   await submit('Send')
-  await waitText('Review the matching terminology below.')
+  await waitText('Medicine reference')
   if (fixture) await reviewReport(true)
   await walk('guest-desktop', guestPages)
   await cdp('Emulation.setDeviceMetricsOverride', mobile)
   await walk('guest-mobile', guestPages)
   await cdp('Emulation.setDeviceMetricsOverride', desktop)
   await signIn(patient[0], patient[1])
+  await navigate('dashboard',patient[1])
   await waitText('Upcoming appointments')
   await screen('patient')
   if (process.env.EZCARE_WORKSPACE_SMOKE === '1') {
@@ -353,7 +488,7 @@ try {
     await screen('workspace')
   }
   await navigate('assistant', 'What would you like to know?')
-  await submit('Find local evidence')
+  await submit('Ask about a condition')
   await submit('Send')
   await until(() => evaluate("Boolean(document.querySelector('.cited details'))"), 'cited response')
   await evaluate("document.querySelector('.cited details').open = true")

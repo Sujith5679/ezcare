@@ -1,3 +1,5 @@
+import type { ChatCard } from '../pages/AssistantCards'
+
 export type Account = {
   authenticated: boolean
   role: 'guest' | 'patient' | 'doctor' | 'admin'
@@ -30,6 +32,9 @@ export type LocalCard = {
     findings?: Finding[]; corrections?: Record<string, string>; pages?: { number: number; method: string; text: string }[] }[]
 }
 export type Message = {
+  card_version?: number; cards?: ChatCard[]
+  clear_workspace?: boolean
+  source_claims?: { text: string; citation: number }[]
   role: 'user' | 'assistant'; text: string; kind?: string; provider?: string; model?: string
   tool_calls?: string[]; citations?: Citation[]; directories?: Directory[]; local?: LocalCard[]
   terminology?: { title: string; version: string; kind: string; source: string; license?: string
@@ -39,6 +44,7 @@ export type Message = {
 export type Conversation = { id: string; title: string; updated: number }
 export type ReportSummary = { id: string; label: string; saved: boolean; created: number }
 export type Report = ReportSummary & {
+  manual_review_needed?: boolean
   findings: Finding[]; corrections: Record<string, string>; dates?: Located[]
   prescription_entries?: { medicine: Located | null; strength: Located | null; requires_confirmation: boolean; engine_score: number | null }[]
   pages: {
@@ -59,11 +65,40 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   if (response.status === 204) return undefined as T
   const body = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const validation = Array.isArray(body.detail) ? body.detail.map((item: { msg?: string }) => item.msg).filter(Boolean).join(' ') : ''
-    throw new Error(typeof body.detail === 'string' ? body.detail : validation || 'The request could not be completed.')
+  if (path === '/conversations/message' && response.status === 503) {
+    throw new Error('I couldn’t connect to chat. Try again, or ask for a local health reference.')
   }
+  if (!response.ok) throw responseError(body)
   return body as T
+}
+
+function responseError(body: { detail?: string | { msg?: string }[] } | null) {
+  const detail = body?.detail
+  const validation = Array.isArray(detail) ? detail.map(item => item.msg).filter(Boolean).join(' ') : ''
+  return new Error(typeof detail === 'string' ? detail : validation || 'The request could not be completed.')
+}
+
+export function uploadWithProgress<T>(path: string, body: FormData, signal: AbortSignal, uploaded: () => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    const abort = () => request.abort()
+    if (signal.aborted) {
+      reject(new DOMException('Request stopped.', 'AbortError'))
+      return
+    }
+    request.open('POST', '/api' + path)
+    request.responseType = 'json'
+    request.upload.addEventListener('load', uploaded, { once: true })
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) resolve(request.response as T)
+      else reject(responseError(request.response))
+    }
+    request.onerror = () => reject(new Error('Could not reach EzCare. Check that the local server is running.'))
+    request.onabort = () => reject(new DOMException('Request stopped.', 'AbortError'))
+    request.onloadend = () => signal.removeEventListener('abort', abort)
+    signal.addEventListener('abort', abort, { once: true })
+    request.send(body)
+  })
 }
 
 export function errorText(error: unknown) {

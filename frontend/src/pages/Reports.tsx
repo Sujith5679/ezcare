@@ -62,7 +62,8 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
     if (!selected) return
     setBusy(true); setError(''); setNotice('')
     try {
-      show(await api<Report>('/reports/' + selected.id, { method: 'PUT', body: JSON.stringify({ corrections: edits, confirmed }) }))
+      const { manual_transcription, ...corrections } = edits
+      show(await api<Report>('/reports/' + selected.id, { method: 'PUT', body: JSON.stringify({ corrections, manual_transcription, confirmed }) }))
       setNotice(temporary ? 'Corrections saved for this guest session.' : 'Reviewed transcription saved.')
       await load()
     } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
@@ -141,6 +142,11 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
               <pre>{page.lines.map(line => line.text).join('\n')}</pre>
               {page.alternate_lines?.length ? <details><summary>Alternative OCR transcription</summary><pre>{page.alternate_lines.join('\n')}</pre></details> : null}
             </details>)}</div>
+            <label>{t('Manual transcription from the original')}
+              <textarea maxLength={2400} required={selected.manual_review_needed} value={edits.manual_transcription || ''}
+                onChange={event => { setEdits(current => ({...current,manual_transcription:event.target.value}));setConfirmed(false) }} />
+              {selected.manual_review_needed && <small>{t('No readable OCR text was found. Enter only what you can read in the original.')}</small>}
+            </label>
             <label className="check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> {t('I reviewed this transcription against the original.')}</label>
             <div className="actions"><button className="button" disabled={!confirmed || busy}>{t(temporary ? 'Save temporary corrections' : 'Save reviewed report')}</button>
               <button className="button danger" type="button" disabled={busy} onClick={() => void remove(selected.id)}>Delete report</button></div>

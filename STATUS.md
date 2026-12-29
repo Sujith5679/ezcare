@@ -1,5 +1,17 @@
 # EzCare Simple verification
 
+## V0.4 chat and portal refinement
+
+The default chat accepts natural-language requests and batches of PDF, PNG and JPEG files. It asks for online assistance consent only when needed. Private charts and document processing use local services. The patient and doctor portals use the archived Core layouts and Simple’s live appointments, records, measurements, notifications and review queues. The reference screenshots came from the research archive and the relevant historical components came from the preserved Git bundle.
+
+The V0.4 Edge run covered keyboard input, attachment preview and removal, stop and retry, appointment and care-plan synchronization, and all four roles. The V0.3 Edge regression passed guest transfer, Hindi emergency guidance, credential review, booking and follow-up. Groq and the installed `medgemma2:e4b` both responded in the same live test conversation using fictional and public prompts. [Verification report](docs/CONVERSATIONAL_E2E_TEST_REPORT.md)
+
+## V0.4 chat-first integration
+
+Guest and patient sessions open in the assistant. Versioned cards use the existing authorized application APIs for local record views, report handling, measurements, care coordination, clinical review and admin operations. Recurring tasks and appointment alerts remain local. Groq general chat and optional operator-managed Ollama medical assistance are separately configurable. [Current verification](docs/CONVERSATIONAL_E2E_TEST_REPORT.md)
+
+Verification recorded 27 backend checks, five frontend checks, the production build, both V0.3 and V0.4 Edge journeys, live Groq including native hospital search, and the frozen retrieval and printed OCR suites. The operator-managed Ollama listener was unavailable. Printed OCR recovered 28/30 exact rows, including seven of nine in its three-page scan.
+
 ## Core retirement
 
 The [retirement report](CORE_RETIREMENT_REPORT.md) records the verified private Core Git bundle, historical references, research archive and Wikimedia copies on E:. The archived registry retained all 85,669 metadata entries. Privacy-held payloads and unresolved rights items are listed separately. Simple's four-role Edge journey, live Groq, local RAG and OCR, and dataset preparation passed with Python and Node file access to Core blocked.

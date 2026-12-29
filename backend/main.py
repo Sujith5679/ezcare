@@ -8,7 +8,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import config
 from .api import accounts, admin, care, chat, longitudinal, matching, reports, workspace
 from .auth.demo import seed
-from .providers.chat import NATIVE_TOOLS, configured
+from .providers.chat import NATIVE_TOOLS, configured, medical_model
 from .services.discovery.contracts import PLACES, SPECIALTIES, Preferences
 from .services.discovery.search import search
 from .services.scheduler import run_due, schedule
@@ -56,6 +56,7 @@ async def local_requests(request: Request, next_handler):
 def status():
     return {"ready": True, "provider": config.PROVIDER, "model": config.MODEL,
             "provider_notice": configured(), "native_tools": NATIVE_TOOLS,
+            "local_medical_model": medical_model() or None,
             "asset_bundle_present": (config.KNOWLEDGE / config.ASSET_MANIFEST).is_file()}
 
 

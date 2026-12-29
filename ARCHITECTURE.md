@@ -1,5 +1,9 @@
 ﻿# EzCare Simple architecture
 
+## V0.4 conversational entry point
+
+Guest and patient entry opens chat. Doctor and operator navigation includes role-specific assistants. A LangGraph care flow identifies local intents before the general provider loop. The conversational registry calls fixed application handlers with the current request, and emits versioned cards. Expiring, session-bound confirmations protect writes. SQLite remains the shared source for chat and dashboards. [Chat-first architecture](docs/CHAT_FIRST_ARCHITECTURE.md) · [Model routing](docs/MODEL_ROUTING.md)
+
 ## Runtime boundaries
 
 Vite proxies same-origin API requests to FastAPI. Both bind to loopback with default ports 5180 and 8780. The launcher supervises both. The inference adapter calls Groq or an operator-managed Ollama endpoint. Application readiness is independent of inference availability. The browser uses HTTP-only same-site sessions. SQLite stores password and session hashes, consent, workspaces and transcripts. The asset root is separate from database, cache and upload paths. Immutable reference indexes are read through SQLite's read-only URI with fingerprinted source proofs.

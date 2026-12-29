@@ -1,18 +1,26 @@
 import asyncio
+import hashlib
 import json
+import re
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
 from .. import config
 from ..agents.safety import EMERGENCY, HIGH_RISK, IDENTIFIERS, PERSONAL, normalized
-from ..agents.workflow import EDUCATION_TOPIC, FOLLOWUP, PRIVATE_INTENT, run
+from ..agents.workflow import EDUCATION_TOPIC, FOLLOWUP, PRIVATE_HEALTH, PRIVATE_INTENT, run
+from ..agents.care_chat import converse, report_view
+from ..agents.care_cards import card, table
+from ..services.chat_actions import Interaction, expose_cards, interact
 from ..auth.session import get_actor
 from ..database import connect, identifier
 from ..providers.chat import ProviderError
 from ..tools.assistant import private_result
 from .accounts import rate_limit
+from .reports import LIMIT, extract_document, read_document, upload, upload_report
+from .admin import attach as attach_credential, attach_evidence
+from ..services.workspace import professional
 
 router = APIRouter(prefix="/conversations")
 pending = set()
@@ -85,6 +93,23 @@ async def watch_disconnect(request):
         await asyncio.sleep(0.15)
 
 
+async def while_connected(request, operation, *, timeout):
+    work = asyncio.create_task(operation)
+    disconnected = asyncio.create_task(watch_disconnect(request))
+    try:
+        done, _ = await asyncio.wait((work, disconnected), return_when=asyncio.FIRST_COMPLETED, timeout=timeout)
+        if disconnected in done or await request.is_disconnected():
+            raise HTTPException(499, "The request was cancelled.")
+        if work not in done:
+            raise HTTPException(504, "The assistant needed more time. Please try again.")
+        return work.result()
+    finally:
+        for task in (work, disconnected):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(work, disconnected, return_exceptions=True)
+
+
 @router.post("/message")
 async def message(payload: Message, request: Request):
     actor = actor_for(request)
@@ -115,44 +140,54 @@ async def message(payload: Message, request: Request):
                 history.append({"role": row["role"], "content": row["text"][:850]})
     if not critical:
         pending.add(actor.owner)
+    previous_context = previous.get("_context", {})
+    if payload.profile and previous_context.get("profile") and payload.profile != previous_context["profile"]:
+        previous_context = {}
+    profile = payload.profile or previous_context.get("profile")
     async def answer():
-        reply = await run(payload.text, history, actor, mode=payload.mode,
+        reply = None
+        if payload.mode == "ask" and not critical:
+            if previous_context.get("document") and re.fullmatch(
+                    r"(?:what does (?:that|it) mean|explain (?:that|it|this|the report)(?: simply)?|show me more|what about that)[?.!]*",
+                    normalized(payload.text), re.I):
+                reply = await report_view(request, actor, {"report": previous_context["document"], "explain": True})
+            else:
+                reply = await converse(payload.text,request,actor,profile,previous_context)
+        if reply is None:
+            # An ambiguous follow-up to a private turn cannot be sent online.
+            if previous_context and FOLLOWUP.fullmatch(normalized(payload.text)) and not previous.get("_topic"):
+                return {"kind": "workspace", "text": "Which part would you like me to explain? You can name the report or ask a general question."}, [], []
+            reply = await run(payload.text, history, actor, mode=payload.mode,
                           cloud=payload.cloud, records=payload.records,
                           evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"),language=payload.language)
         tools = reply.pop("private_tools", [])
-        return reply, tools, [await private_result(name, actor, payload.profile) for name in tools]
+        return reply, tools, [await private_result(name, actor, profile) for name in tools]
 
-    work = asyncio.create_task(answer())
-    disconnected = asyncio.create_task(watch_disconnect(request))
     try:
-        done, _ = await asyncio.wait(
-            (work, disconnected), return_when=asyncio.FIRST_COMPLETED,
-            timeout=120 if config.PROVIDER == "ollama" else 65,
+        reply, used_tools, local_cards = await while_connected(
+            request, answer(), timeout=120 if config.PROVIDER == "ollama" else 65,
         )
-        if disconnected in done:
-            raise HTTPException(499, "The request was cancelled.")
-        if work not in done:
-            raise HTTPException(504, "The assistant exceeded its time limit. Try again.")
-        reply, used_tools, local_cards = work.result()
-        if await request.is_disconnected():
-            raise HTTPException(499, "The request was cancelled.")
     except ProviderError as error:
         raise HTTPException(503, str(error)) from None
     finally:
-        for task in (work, disconnected):
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(work, disconnected, return_exceptions=True)
         if not critical:
             pending.discard(actor.owner)
 
+    if reply["kind"] == "online_consent":
+        return {"conversation": payload.conversation, "assistant": {"role": "assistant", **reply}}
+
     # Only model turns with explicitly shared, non-sensitive text participate in later context.
-    shareable = int(reply["kind"] in {"model", "evidence", "directory"} and "provider" in reply
+    shareable = int(reply["kind"] in {"model", "evidence", "directory"} and reply.get("provider") == config.PROVIDER
                     and (config.PROVIDER != "groq" or payload.cloud)
                     and not (PRIVATE_INTENT.search(payload.text) or HIGH_RISK.search(payload.text)
-                             or IDENTIFIERS.search(payload.text) or PERSONAL.search(payload.text)))
+                             or IDENTIFIERS.search(payload.text) or PERSONAL.search(payload.text) or PRIVATE_HEALTH.search(payload.text)))
     text = reply["text"]
-    metadata = {key: value for key, value in reply.items() if key != "text"}
+    metadata = {key: value for key, value in reply.items() if key not in {"text","cards"}}
+    if reply["kind"] == "workspace":
+        # The transcript stores topic/selection continuity without chart or form values.
+        metadata["_context"] = {**previous_context,**metadata.get("_context",{})}
+        if profile:
+            metadata["_context"]["profile"] = profile
     if used_tools:
         metadata["_tool"] = used_tools[0]
     if reply["kind"] == "evidence":
@@ -162,13 +197,14 @@ async def message(payload: Message, request: Request):
         supported = [topic for topic in topics if topic in excerpts]
         if supported:
             metadata["_topic"] = " and ".join(supported[:2])
-    saved_prompt = "Local record request" if used_tools else payload.text
+    private = used_tools or reply["kind"] in {"workspace","privacy","emergency","local_records"}
+    saved_prompt = "Local workspace request" if private else payload.text
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         if not db.execute("SELECT 1 FROM sessions WHERE id=? AND expires>unixepoch()", (actor.session,)).fetchone():
             raise HTTPException(401, "Your session has ended.")
         if revision is None:
-            title = "Local records" if reply["kind"] in {"local_records", "privacy"} else payload.text[:64]
+            title = "Local workspace" if private else payload.text[:64]
             db.execute("INSERT INTO conversations(id,owner,title,revision) VALUES(?,?,?,1)",
                        (conversation, actor.owner, title))
         elif not db.execute(
@@ -179,5 +215,205 @@ async def message(payload: Message, request: Request):
         db.execute("INSERT INTO messages(conversation,role,text,shareable) VALUES(?,'user',?,?)",
                    (conversation, saved_prompt, shareable))
         db.execute("INSERT INTO messages(conversation,role,text,metadata,shareable) VALUES(?,'assistant',?,?,?)",
-                   (conversation, text, json.dumps(metadata), shareable))
-    return {"conversation": conversation, "assistant": {"role": "assistant", **reply, "local": local_cards}}
+                   (conversation, "Workspace result displayed." if reply["kind"]=="workspace" else text, json.dumps(metadata), shareable))
+        visual = expose_cards(db,actor,conversation,(revision or 0)+1,reply) if "cards" in reply else {
+            key:value for key,value in reply.items() if not key.startswith("_")}
+    return {"conversation": conversation, "assistant": {"role": "assistant", **visual, "local": local_cards}}
+
+
+@router.post("/{conversation}/interact")
+async def action(conversation: str, payload: Interaction, request: Request):
+    actor=actor_for(request)
+    rate_limit(f"chat-action:{actor.owner}",40,60)
+    return await interact(request,actor,conversation,payload)
+
+
+@router.post("/attachments")
+async def attachments(
+    request: Request, files: list[UploadFile] = File(...), batch: str = Form(pattern=r"^[a-f0-9]{32}$"),
+    text: str = Form("", max_length=1800), conversation: str | None = Form(None, pattern=r"^[a-f0-9]{32}$"),
+    profile: str | None = Form(None, pattern=r"^[a-f0-9]{32}$"), language: Literal["en", "hi"] = Form("en"),
+):
+    actor = actor_for(request)
+    clean = normalized(text)
+    if EMERGENCY.search(clean):
+        return await message(Message(text=text, conversation=conversation, language=language), request)
+    if actor.role not in {"guest", "patient", "doctor"}:
+        raise HTTPException(403, "Document review is available in patient and clinician workspaces.")
+    if not 1 <= len(files) <= 3 or sum(file.size or 0 for file in files) > LIMIT:
+        raise HTTPException(413, "Attach up to three files totaling 4 MiB.")
+    rate_limit(f"attachment-batches:{actor.owner}", 6, 60)
+    rate_limit("attachment_batches_global", 24, 60)
+    if actor.owner in pending or len(pending) >= 4:
+        raise HTTPException(409, "Another reply is still processing. Try again shortly.")
+
+    credential = actor.role == "doctor" and bool(re.search(
+        r"\b(?:attach|add|submit|upload)\b.{0,70}\b(?:credentials?|registration|licen[cs]e|professional evidence)\b", clean, re.I,
+    ))
+    compare = bool(re.search(r"\b(?:compare|difference|side.by.side)\b", clean, re.I))
+    prescription = bool(re.search(r"\b(?:prescription|medicines?|medications?|rx)\b", clean, re.I))
+    fingerprint = hashlib.sha256(json.dumps([conversation, profile, language, text]).encode())
+    for file in files:
+        fingerprint.update(json.dumps([file.filename, file.content_type, file.size]).encode())
+        fingerprint.update(await file.read(LIMIT + 1))
+        await file.seek(0)
+    digest = fingerprint.hexdigest()
+    if actor.owner in pending or len(pending) >= 4:
+        raise HTTPException(409, "Another reply is still processing. Try again shortly.")
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        previous = db.execute("SELECT * FROM chat_attachment_batches WHERE session=? AND id=?",
+                              (actor.session, batch)).fetchone()
+        if previous and previous["fingerprint"] != digest:
+            raise HTTPException(409, "The files or message changed. Send them as a new message.")
+        stored = previous["conversation"] if previous else None
+        current = stored or conversation or identifier()
+        revision = owned(db, actor.owner, current)["revision"] if stored or conversation else 0
+        if revision >= 150 or (stored and revision != previous["revision"]):
+            raise HTTPException(409, "The conversation has moved on. Review any processed files in your workspace.")
+        credential_revision = previous["credential_revision"] if previous else None
+        if credential and not previous:
+            entry = professional(db, actor.id)
+            if not entry or entry["status"] != "pending" or not entry["registration"]:
+                raise HTTPException(409, "Save your professional details before attaching evidence to the pending review.")
+            credential_revision = entry["revision"]
+        if previous:
+            profile = previous["profile"]
+        else:
+            if not profile and conversation:
+                last = db.execute("""SELECT metadata FROM messages WHERE conversation=? AND role='assistant'
+                    ORDER BY id DESC LIMIT 1""", (conversation,)).fetchone()
+                if last:
+                    profile = json.loads(last["metadata"]).get("_context", {}).get("profile")
+            db.execute("""INSERT INTO chat_attachment_batches(session,id,fingerprint,credential_revision,profile)
+                          VALUES(?,?,?,?,?)""", (actor.session, batch, digest, credential_revision, profile))
+
+    async def process():
+        cards, failed, documents, compared = [], [], [], []
+        for position, file in enumerate(files):
+            try:
+                receipt = batch, position
+                document = None
+                if credential:
+                    await attach_evidence(credential_revision, request, file, receipt=receipt)
+                    cards.append(card("Credential evidence attached", "The file is ready for professional review.",
+                                      href="#professional"))
+                elif actor.role == "doctor":
+                    body, mime, label = await read_document(file)
+                    document = await extract_document(body, mime, language)
+                    document["label"] = label
+                    lines = [line["text"] for page in document["pages"] for line in page["lines"] if line["text"].strip()]
+                    cards.append(card(label, "\n".join(lines[:24])[:1800] or
+                                      "I couldn’t read this document. Please check the original."))
+                    if document["prescription_entries"]:
+                        cards.append(table("Printed prescription", ["Medicine as printed", "Strength as printed"], [
+                            [(item["medicine"] or {}).get("text"), (item["strength"] or {}).get("text")]
+                            for item in document["prescription_entries"][:12]
+                        ]))
+                else:
+                    document = await upload_report(request, file, profile, language, receipt=receipt)
+                    response = await report_view(request, actor, {"report": document["id"], "prescription": prescription})
+                    cards.extend(response["cards"])
+                    documents.append(document["id"])
+                if compare and document:
+                    corrections = document.get("corrections", {})
+                    for index, finding in enumerate(document["findings"][:10]):
+                        compared.append([document["label"], *(corrections.get(
+                            f"{index}.{key}", (finding.get(key) or {}).get("text"),
+                        ) for key in ("test_name", "value", "unit", "reference_range"))])
+            except HTTPException as error:
+                if error.status_code in {401, 403, 499}:
+                    raise
+                failed.append({"index": position, "message": str(error.detail)})
+            finally:
+                await file.close()
+        if compared:
+            cards.insert(0, table("Printed values across documents", ["File", "Test", "Value", "Unit", "Printed range"], compared))
+        return cards, failed, documents
+
+    pending.add(actor.owner)
+    try:
+        cards, failed, documents = await while_connected(request, process(), timeout=120)
+    finally:
+        pending.discard(actor.owner)
+    if not cards:
+        return {"conversation": conversation, "failed_attachments": failed}
+    summary = ("I attached the evidence to your current credential review." if credential else
+               "I’ve grouped the transcriptions so you can compare them and check each original." if compare else
+               "Here’s what I could read from the prescription. Please check each entry against the original." if prescription else
+               "Here’s what I could read. Check the transcription against the original, especially any unclear entries.")
+    if actor.role == "doctor" and not credential:
+        summary += " This review hasn’t been added to a patient chart."
+    reply = {"text": summary, "kind": "workspace", "cards": cards}
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM sessions WHERE id=? AND expires>unixepoch()", (actor.session,)).fetchone():
+            raise HTTPException(401, "Your session has ended.")
+        if not stored and not conversation:
+            db.execute("INSERT INTO conversations(id,owner,title) VALUES(?,?,'Document review')", (current, actor.owner))
+        elif owned(db, actor.owner, current)["revision"] != revision:
+            raise HTTPException(409, "The conversation changed. Your processed reports are available in Medical records.")
+        if not stored:
+            revision += 1
+            db.execute("UPDATE conversations SET revision=?,updated=unixepoch() WHERE id=?", (revision, current))
+            db.execute("""UPDATE chat_attachment_batches SET conversation=?,revision=? WHERE session=? AND id=?""",
+                       (current, revision, actor.session, batch))
+            db.execute("INSERT INTO messages(conversation,role,text) VALUES(?,'user','Document review request')", (current,))
+            context = {"intent": "document_review", "profile": profile}
+            if documents:
+                context["document"] = documents[0]
+            db.execute("INSERT INTO messages(conversation,role,text,metadata) VALUES(?,'assistant',?,?)",
+                       (current, summary, json.dumps({"kind": "workspace", "_context": context})))
+        visual = expose_cards(db, actor, current, revision, reply)
+    return {"conversation": current, "assistant": {"role": "assistant", **visual}, "failed_attachments": failed}
+
+
+@router.post("/report")
+async def chat_report(request: Request,file: UploadFile=File(...),conversation: str | None=None,
+                      profile: str | None=None,language: Literal["en","hi"]="en"):
+    actor=actor_for(request)
+    is_new=not conversation
+    with connect() as db:
+        if conversation:
+            revision=owned(db,actor.owner,conversation)["revision"]
+        else:
+            conversation=identifier()
+            revision=0
+    result=await upload(request,file,profile,language)
+    reply=await report_view(request,actor,{"report":result["id"]})
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if is_new:
+            db.execute("INSERT INTO conversations(id,owner,title) VALUES(?,?,'Local report review')",(conversation,actor.owner))
+        elif owned(db,actor.owner,conversation)["revision"]!=revision:
+            raise HTTPException(409,"The report was extracted. Open it again in Reports.")
+        revision+=1
+        db.execute("UPDATE conversations SET revision=?,updated=unixepoch() WHERE id=?",(revision,conversation))
+        db.execute("INSERT INTO messages(conversation,role,text) VALUES(?,'assistant','Local report was extracted.')",(conversation,))
+        visual=expose_cards(db,actor,conversation,revision,reply)
+    return {"conversation":conversation,"assistant":{"role":"assistant",**visual}}
+
+
+@router.post("/credential")
+async def chat_credential(request: Request,file: UploadFile=File(...),conversation: str | None=None):
+    actor=actor_for(request)
+    if actor.role!="doctor":
+        raise HTTPException(403,"Only a doctor can attach evidence to their professional profile.")
+    rate_limit(f"credential-upload:{actor.id}",8,60)
+    new=not conversation
+    with connect() as db:
+        if not new:
+            owned(db,actor.owner,conversation)
+        revision=professional(db,actor.id)["revision"]
+    await attach_credential(revision,request,file)
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if new:
+            conversation=identifier()
+            db.execute("INSERT INTO conversations(id,owner,title) VALUES(?,?,'Professional credentials')",(conversation,actor.owner))
+        else:
+            owned(db,actor.owner,conversation)
+        db.execute("INSERT INTO messages(conversation,role,text) VALUES(?,'assistant','Credential file attached.')",(conversation,))
+    return {"conversation":conversation,"assistant":{"role":"assistant","kind":"workspace",
+            "text":f"Credential file attached to professional revision {revision}."}}
