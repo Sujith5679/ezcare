@@ -14,7 +14,6 @@ function AssistantMessage({ message, busy, interact, edit, regenerate, copy, pla
   const { t } = useLanguage()
   return <article className={`bubble ${message.role} ${message.kind === 'emergency' ? 'urgent' : ''}`}>
     <div className="bubble-author">{message.role === 'user' ? 'You' : 'EzCare assistant'}</div>
-    {message.fallback === 'primary_unavailable' && <small className="muted">Online chat was unavailable. This reply was generated on this device.</small>}
     {message.role === 'assistant' ? <ChatProse text={message.text} /> : <p>{message.text}</p>}
     {message.source_claims?.length ? <section className="local-result"><h3>{t('From the health references')}</h3>
       {message.source_claims.map((claim,index) => {

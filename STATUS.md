@@ -1,5 +1,11 @@
 # EzCare Simple verification
 
+## Track A A1
+
+Read-only checks confirmed 3,355 retrieval proofs, 2,224 held instruction candidates, 18 synthetic engineering fixtures and zero approved medical training examples. The archive similarity screen found a matching excerpt across the historical training and evaluation partitions.
+
+The 27B Multimodal QLoRA proposal requires a confirmed no-charge GPU with at least 24 GB nominal VRAM for the first short text run. MedGemma 2 E4B is the preferred fallback. A1 is ready for owner review before any dataset preparation or experiment. [Dataset audit](docs/TRACK_A_A1_DATASET_AUDIT.md) · [Feasibility and evaluation plans](docs/TRACK_A_A1_FEASIBILITY.md)
+
 ## V0.4.2
 
 Eligible general chat and live public lookups now route automatically on fresh sessions. The server still honors the optional local-only setting and keeps private medical requests on-device.
