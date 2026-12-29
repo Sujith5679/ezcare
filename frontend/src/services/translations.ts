@@ -90,6 +90,29 @@ const tamil: Record<string, string> = {
   'Extract text':'உரையைப் பிரித்தெடு','Log a measurement':'அளவைப் பதிவு செய்','Save measurement':'அளவைச் சேமி',
 }
 
+Object.assign(hindi, {
+  'Search conversations':'बातचीत खोजें','Rename conversation':'बातचीत का नाम बदलें','Conversation title':'बातचीत का शीर्षक',
+  'Save title':'शीर्षक सहेजें','Edit and resend':'बदलकर फिर भेजें','Regenerate':'नया जवाब बनाएँ','Copy response':'जवाब कॉपी करें',
+  'Play response':'जवाब सुनें','Pause playback':'रोकें','Resume playback':'फिर चलाएँ','Stop playback':'प्लेबैक बंद करें',
+  'Voice preferences':'आवाज़ की सेटिंग','Playback speed':'बोलने की गति','Dictate':'बोलकर लिखें','Cancel dictation':'बोलकर लिखना रद्द करें',
+  'Listening on this device…':'इस डिवाइस पर सुन रहा है…','Live publications':'ऑनलाइन शोध प्रकाशन',
+  'Searching health references…':'स्वास्थ्य संदर्भ खोज रहा है…','Searching public medical literature…':'सार्वजनिक चिकित्सा साहित्य खोज रहा है…',
+  'Looking up healthcare providers…':'स्वास्थ्य सेवा प्रदाता खोज रहा है…','Generating a reply on this device…':'इस डिवाइस पर जवाब बना रहा है…',
+  'Requesting online assistance…':'ऑनलाइन सहायता माँग रहा है…','Checking the requested workspace information…':'माँगी गई जानकारी देख रहा है…',
+  'Unread notifications':'अपठित सूचनाएँ','Review in chat':'बातचीत में देखें',
+})
+Object.assign(tamil, {
+  'Search conversations':'உரையாடல்களைத் தேடு','Rename conversation':'உரையாடலின் பெயரை மாற்று','Conversation title':'உரையாடல் தலைப்பு',
+  'Save title':'தலைப்பைச் சேமி','Edit and resend':'திருத்தி மீண்டும் அனுப்பு','Regenerate':'புதிய பதிலை உருவாக்கு','Copy response':'பதிலை நகலெடு',
+  'Play response':'பதிலைக் கேள்','Pause playback':'தற்காலிகமாக நிறுத்து','Resume playback':'தொடர்ந்து கேள்','Stop playback':'ஒலியை நிறுத்து',
+  'Voice preferences':'குரல் அமைப்புகள்','Playback speed':'பேச்சு வேகம்','Dictate':'பேசி எழுது','Cancel dictation':'பேச்சுப் பதிவை ரத்துசெய்',
+  'Listening on this device…':'இந்தச் சாதனத்தில் கேட்கிறது…','Live publications':'நேரடி ஆய்வு வெளியீடுகள்',
+  'Searching health references…':'சுகாதார ஆதாரங்களைத் தேடுகிறது…','Searching public medical literature…':'பொது மருத்துவ ஆய்வுகளைத் தேடுகிறது…',
+  'Looking up healthcare providers…':'மருத்துவச் சேவைகளைத் தேடுகிறது…','Generating a reply on this device…':'இந்தச் சாதனத்தில் பதிலை உருவாக்குகிறது…',
+  'Requesting online assistance…':'இணைய உதவியைக் கோருகிறது…','Checking the requested workspace information…':'கேட்ட தகவலைச் சரிபார்க்கிறது…',
+  'Unread notifications':'படிக்காத அறிவிப்புகள்','Review in chat':'உரையாடலில் பார்',
+})
+
 export type Language = 'en' | 'hi' | 'ta'
 export function translate(language: Language, label: string) {
   return (language === 'ta' ? tamil[label] : language === 'hi' ? hindi[label] : undefined) ?? label

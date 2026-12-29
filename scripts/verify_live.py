@@ -10,12 +10,14 @@ def verify():
     print(f"Inference provider: {config.PROVIDER} / {config.MODEL}", flush=True)
     with TestClient(app, base_url="http://127.0.0.1:8780") as client:
         assert client.post("/api/guest").status_code == 204
+        assert client.get("/api/conversations/online-assistance").json()["enabled"]
         for label, text, mode, follow in [
             ("direct", "A fictional character is named Nimble Finch. Reply with 'ready' only.", "ask", False),
             ("follow_up", "What is the character's name? Give only the name.", "ask", True),
             ("tool", "Use your hospital_search tool now to find hospitals in Connaught Place, Delhi, within 3 km.", "ask", False),
             ("rag_tool", "Use your medical_knowledge tool to find local source excerpts about hypertension, and show me the sources.", "ask", False),
             ("local_evidence", "hypertension", "evidence", False),
+            ("live_literature", "Find recent systematic reviews on hypertension.", "ask", False),
         ]:
             data = {"text": text, "mode": mode, "cloud": True}
             if follow:

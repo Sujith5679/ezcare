@@ -2,6 +2,7 @@
 
 | Source | Decision | Evidence or prerequisite |
 | --- | --- | --- |
+| Europe PMC | Automatic read-only publication search for eligible chat requests. Topic mapping, publication filters and bibliography validation run in the application. | A live hypertension review query returned six PubMed-indexed records. [Europe PMC REST API](https://dev.europepmc.org/RestfulWebService) |
 | OpenStreetMap Overpass | Keep the modular read-only adapter for live facility searches. Use fixed public city centres, constrained requests, a single outbound rate gate, timeouts and response-size caps. | Live checks returned 12 mapped results each for Chennai and Delhi. Results are community data with ODbL attribution. Contact details and listed hours need confirmation with the facility. [Overpass documentation](https://wiki.openstreetmap.org/wiki/Overpass_API) · [OpenStreetMap licence](https://www.openstreetmap.org/copyright) |
 | Official institutional listings | Keep the bounded Delhi HTML adapter and labelled, fingerprinted local snapshots. | Both city checks returned cached institutional information. Chandigarh and other unsupported areas have no invented institutional results. |
 | Public Nominatim | Use the existing public-city presets. | The public endpoint has a one-request-per-second ceiling, identification and caching requirements, and additional restrictions on generated generic geocoding. [OSMF usage policy](https://operations.osmfoundation.org/policies/nominatim/) |

@@ -1,13 +1,15 @@
 """Only these application handlers are callable by the conversational workspace."""
 import asyncio
 from dataclasses import dataclass
-from inspect import iscoroutinefunction
+from inspect import Parameter, iscoroutinefunction, signature
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError, create_model
+from pydantic.fields import FieldInfo
 
 from ..api import accounts, admin, care, longitudinal, matching, reports, workspace
 from ..auth.session import get_actor
+from ..services.chat_progress import activity
 from .care_outputs import OUTPUTS
 
 
@@ -94,6 +96,22 @@ TOOLS = {
 }
 
 
+def arguments_for(name, handler):
+    fields = {}
+    for key, param in signature(handler).parameters.items():
+        if key in {"request", "payload"}:
+            continue
+        default = param.default
+        if isinstance(default, FieldInfo):
+            fields[key] = (param.annotation, default)
+        else:
+            fields[key] = (param.annotation, ... if default is Parameter.empty else default)
+    return create_model(f"{name.title()}Args", __config__=ConfigDict(extra="forbid", strict=True), **fields)
+
+
+ARGUMENTS = {name: arguments_for(name, tool.handler) for name, tool in TOOLS.items()}
+
+
 def authorize(name, request):
     tool = TOOLS[name]
     actor = get_actor(request)
@@ -118,13 +136,17 @@ async def execute(name, request, *, args=None, values=None, confirmed=False):
     tool = authorize(name, request)
     if tool.write and not confirmed:
         raise HTTPException(422, "Confirm this action before continuing.")
-    params = dict(args or {})
+    try:
+        params = ARGUMENTS[name].model_validate(args or {}).model_dump()
+    except ValidationError:
+        raise HTTPException(422, "Check the information supplied to this workspace action.") from None
     if tool.body:
         payload = dict(values or {})
         if "confirmed" in tool.body.model_fields:
             payload["confirmed"] = confirmed
         params["payload"] = tool.body.model_validate(parse_body(tool, payload))
     params["request"] = request
+    activity("tools")
     job = tool.handler(**params) if iscoroutinefunction(tool.handler) else asyncio.to_thread(tool.handler, **params)
     if tool.write:
         # Keep the caller's task alive until the write outcome is known. It must

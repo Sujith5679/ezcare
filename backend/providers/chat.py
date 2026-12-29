@@ -6,9 +6,14 @@ from uuid import uuid4
 import httpx
 
 from .. import config
+from ..services.chat_progress import activity
 
 
 class ProviderError(Exception):
+    pass
+
+
+class OnlineRevoked(ProviderError):
     pass
 
 
@@ -84,6 +89,7 @@ async def generate_for(messages, tools, *, provider, model, timeout=None, respon
         if tools:
             payload["tools"] = tools
     try:
+        activity("online_model" if groq else "local_model")
         async with httpx.AsyncClient(timeout=timeout or (24 if groq else 75), trust_env=False, follow_redirects=False) as client:
             async with client.stream("POST", endpoint, headers=headers, json=payload) as response:
                 if response.status_code in {401, 403}:

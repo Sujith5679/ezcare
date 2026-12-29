@@ -1,27 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { DirectoryCards } from '../components/Directory'
 import { WorkspaceIcon } from '../components/Icon'
-import { api, errorText, safeLink, uploadWithProgress, type Account, type Conversation, type Message, type Status } from '../services/api'
+import { api, chatStream, errorText, safeLink, uploadWithProgress, type Account, type Conversation, type Message, type Status } from '../services/api'
 import { useLanguage } from '../services/Language'
-import { readChatPrivacy } from '../services/chatPrivacy'
 import { useLoad } from './WorkspaceSupport'
 import { AssistantCards, type Interact } from './AssistantCards'
+import { ChatProse } from './ChatProse'
+import { spokenLanguage, useDictation, usePlayback } from '../services/voice'
 
-function AssistantMessage({ message, busy, interact }: { message: Message; busy: boolean; interact: Interact }) {
+function AssistantMessage({ message, busy, interact, edit, regenerate, copy, play }: {
+  message: Message; busy: boolean; interact: Interact; edit?: () => void; regenerate?: () => void; copy?: () => void; play?: () => void
+}) {
   const { t } = useLanguage()
   return <article className={`bubble ${message.role} ${message.kind === 'emergency' ? 'urgent' : ''}`}>
     <div className="bubble-author">{message.role === 'user' ? 'You' : 'EzCare assistant'}</div>
     {message.fallback === 'primary_unavailable' && <small className="muted">Online chat was unavailable. This reply was generated on this device.</small>}
-    <p>{message.text}</p>
+    {message.role === 'assistant' ? <ChatProse text={message.text} /> : <p>{message.text}</p>}
     {message.source_claims?.length ? <section className="local-result"><h3>{t('From the health references')}</h3>
       {message.source_claims.map((claim,index) => {
         const source=message.citations?.[claim.citation]
         return source ? <blockquote key={index}>{claim.text} <a href={safeLink(source.url)} target="_blank" rel="noreferrer">{source.title}</a></blockquote> : null
       })}</section> : null}
     {message.card_version === 1 && message.cards?.length ? <AssistantCards items={message.cards} busy={busy} interact={interact} /> : null}
-    {message.citations?.length ? <section className="cited"><h3>{t('Sources')}</h3>{message.citations.map(citation => <details key={citation.url + citation.locator}>
+    {message.citations?.length ? <section className="cited"><h3>{t(message.kind === 'literature' ? 'Live publications' : 'Sources')}</h3>{message.citations.map(citation => <details key={citation.url + citation.locator}>
       <summary>{citation.title}</summary><p>{citation.excerpt}</p>
-      <small>{citation.locator}{citation.revised_on ? ` · revised ${citation.revised_on}` :
+      <small>{citation.locator}{citation.published_on ? ` · ${citation.published_on}` : ''}{citation.revised_on ? ` · revised ${citation.revised_on}` :
         citation.published_on ? ` · published ${citation.published_on}` : ''} · {citation.attribution}</small>
       <div className="text-links"><a href={safeLink(citation.url)} target="_blank" rel="noreferrer">Original source</a>
         {citation.license_url && <a href={safeLink(citation.license_url)} target="_blank" rel="noreferrer">Licence</a>}</div>
@@ -55,6 +58,12 @@ function AssistantMessage({ message, busy, interact }: { message: Message; busy:
         {item.pages?.map(page => <details key={page.number}><summary>Page {page.number} · {page.method.replaceAll('_', ' ')}</summary><pre>{page.text}</pre></details>)}
       </div>)}
     </section>)}
+    {(edit || regenerate || copy || play) && <div className="text-links">
+      {edit && <button type="button" className="text-link" disabled={busy} onClick={edit}>{t('Edit and resend')}</button>}
+      {regenerate && <button type="button" className="text-link" disabled={busy} onClick={regenerate}>{t('Regenerate')}</button>}
+      {copy && <button type="button" className="text-link" onClick={copy}>{t('Copy response')}</button>}
+      {play && <button type="button" className="text-link" onClick={play}>{t('Play response')}</button>}
+    </div>}
   </article>
 }
 
@@ -63,7 +72,18 @@ type Submission = {
   files: File[]
   batch: string
   conversation?: string
+  regenerate?: boolean
+  dictated?: boolean
 }
+
+const ACTIVITIES: Record<string, string> = {
+  references: 'Searching health references…', literature: 'Searching public medical literature…',
+  discovery: 'Looking up healthcare providers…', local_model: 'Generating a reply on this device…',
+  online_model: 'Requesting online assistance…', tools: 'Checking the requested workspace information…',
+}
+const editable = (message: Message) =>
+  message.role === 'user' && !message.text.includes('\n') &&
+  !['Local workspace request', 'Review these documents'].includes(message.text)
 type TurnResult = {
   conversation?: string
   assistant?: Message
@@ -97,13 +117,22 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   const [messages, setMessages] = useState<Message[]>([])
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [id, setId] = useState<string>()
+  const [query, setQuery] = useState('')
+  const [renaming, setRenaming] = useState(false)
+  const [renameText, setRenameText] = useState('')
+  const [feedback, setFeedback] = useState('')
   const [text, setText] = useState(initialPrompt)
   const [files, setFiles] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
   const [retry, setRetry] = useState<Submission>()
-  const { value: notices } = useLoad<{id:string;body:string;read:number}[]>(account.authenticated ? '/workspace/notifications' : undefined)
+  const [dictated, setDictated] = useState(false)
+  const dictation = useDictation()
+  const playback = usePlayback()
+  const { value: notices, refresh: refreshNotices } = useLoad<{id:string;body:string;read:number}[]>(
+    account.authenticated ? '/workspace/notifications' : undefined,
+  )
   const fileInput = useRef<HTMLInputElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const sending = useRef<AbortController | null>(null)
@@ -128,6 +157,13 @@ export function Assistant({ account, status, initialPrompt = '' }: {
     composer.current.style.height = Math.min(composer.current.scrollHeight + 2, 148) + 'px'
   }, [text])
   useEffect(() => {
+    if (!account.authenticated) return
+    function check() { if (!document.hidden) refreshNotices() }
+    const timer = window.setInterval(check, 25_000)
+    document.addEventListener('visibilitychange', check)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+  }, [account.authenticated, refreshNotices])
+  useEffect(() => {
     if (messages.length || progress) bottom.current?.scrollIntoView({
       block: 'nearest',
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -135,18 +171,37 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   }, [messages, progress])
 
   function clearDraft(next = '') {
-    setText(next); setFiles([]); setRetry(undefined)
+    setText(next); setFiles([]); setRetry(undefined); setDictated(false); dictation.cancel(); playback.stop()
   }
   async function open(conversation: string) {
     setBusy(true); setError('')
     try {
       setMessages(await api<Message[]>('/conversations/' + conversation))
-      setId(conversation); clearDraft()
+      setId(conversation); setRenaming(false); clearDraft()
     } catch (failure) { setError(errorText(failure)) }
     finally { setBusy(false) }
   }
   function reset() {
-    setId(undefined); setMessages([]); setError(''); clearDraft()
+    setId(undefined); setMessages([]); setError(''); setRenaming(false); clearDraft()
+  }
+  async function rename(event: FormEvent) {
+    event.preventDefault()
+    if (!id || !renameText.trim()) return
+    setBusy(true); setError('')
+    try {
+      const result = await api<{ title: string }>('/conversations/' + id, {
+        method: 'PATCH', body: JSON.stringify({ title: renameText }),
+      })
+      setConversations(current => current.map(chat => chat.id === id ? { ...chat, title: result.title } : chat))
+      setRenaming(false)
+    } catch (failure) { setError(errorText(failure)) }
+    finally { setBusy(false) }
+  }
+  async function copyReply(message: Message) {
+    try {
+      await navigator.clipboard.writeText(message.text)
+      setFeedback('Response copied.')
+    } catch { setFeedback('Could not copy the response.') }
   }
   async function remove() {
     if (!id || !window.confirm('Delete this conversation?')) return
@@ -178,7 +233,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
     if (busy || sending.current) return
     const controller = new AbortController()
     sending.current = controller
-    setBusy(true); setError(''); setRetry(undefined)
+    setBusy(true); setError(''); setFeedback(''); setRetry(undefined)
     setProgress(job.files.length ? 'Sending attachments…' : 'Preparing a reply…')
     try {
       if (!account.authenticated) await api('/guest', { method: 'POST', signal: controller.signal })
@@ -194,12 +249,10 @@ export function Assistant({ account, status, initialPrompt = '' }: {
         setProgress(job.files.length === 1 ? 'Extracting text on this device…' : 'Extracting text from your documents…')
         })
       } else {
-        const privacy = readChatPrivacy(account)
-        result = await api<TurnResult>('/conversations/message', {
-          method: 'POST', signal: controller.signal,
-          body: JSON.stringify({ conversation: job.conversation, text: job.text,
-            cloud: privacy === 'online', local_only: privacy === 'local', language }),
-        })
+        result = await chatStream<TurnResult>(
+          { conversation: job.conversation, text: job.text, language, regenerate: job.regenerate, local_only: job.dictated },
+          controller.signal, stage => { if (ACTIVITIES[stage]) setProgress(ACTIVITIES[stage]) },
+        )
       }
       const failed = result.failed_attachments ?? []
       const remaining = failed.flatMap(item => job.files[item.index] ? [job.files[item.index]] : [])
@@ -210,10 +263,11 @@ export function Assistant({ account, status, initialPrompt = '' }: {
         setId(result.conversation)
         setMessages(current => [
           ...current.map(message => ({ ...message, local: undefined, cards: undefined })),
-          { role: 'user', text: question }, reply,
+          { role: 'user', text: question, kind: job.dictated ? 'dictated' : undefined }, reply,
         ])
         setText(remaining.length ? job.text : '')
         setFiles(remaining)
+        if (!remaining.length) setDictated(false)
         void history().catch(() => {})
       }
       if (failed.length) {
@@ -232,9 +286,9 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   }
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!text.trim() && !files.length) return
+    if (dictation.active || (!text.trim() && !files.length)) return
     void send(retry ?? {
-      conversation: id, text: text.trim(), files, batch: crypto.randomUUID().replaceAll('-', ''),
+      conversation: id, text: text.trim(), files, dictated, batch: crypto.randomUUID().replaceAll('-', ''),
     })
   }
   const interact: Interact = async (action, event, values) => {
@@ -248,28 +302,48 @@ export function Assistant({ account, status, initialPrompt = '' }: {
         ...(result.clear_workspace ? current.map(message => ({ ...message, cards: undefined, local: undefined })) : current),
         result,
       ])
+      refreshNotices()
       return true
     } catch (failure) { setError(errorText(failure)); return false }
     finally { setBusy(false) }
   }
 
   const title = account.role === 'doctor' ? 'Clinical assistant' : account.role === 'admin' ? 'Administration assistant' : 'Health assistant'
+  const filtered = conversations.filter(chat => chat.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  const lastPrompt = messages.filter(message => message.role === 'user').at(-1)
+  const unread = notices?.filter(notice => !notice.read).slice(0, 3) ?? []
   return <section className="assistant-page">
     <header className="page-heading"><div><h1>{t(title)}</h1>
       {account.role === 'guest' && <p>Ask without an account. Guest conversations are temporary.</p>}</div>
-      {status?.provider === 'groq' && <a href="#chat-privacy">{t('Chat privacy')}</a>}
+      <a href="#chat-privacy">{t('Chat privacy')}</a>
     </header>
     <div className="chat-layout">
       <aside className="card chat-history">
         <button className="button secondary" disabled={busy} onClick={reset}><WorkspaceIcon name="message" /> {t('New conversation')}</button>
         <h2>{t('History')}</h2>
-        {conversations.length ? conversations.map(chat => <button key={chat.id} disabled={busy}
+        {conversations.length > 0 && <input type="search" aria-label={t('Search conversations')}
+          placeholder={t('Search conversations')} value={query} onChange={event => setQuery(event.target.value)} />}
+        {filtered.length ? filtered.map(chat => <button key={chat.id} disabled={busy}
           className={id === chat.id ? 'list-button selected' : 'list-button'}
-          onClick={() => void open(chat.id)}>{chat.title}</button>) : <p className="muted">No conversations yet.</p>}
+          onClick={() => void open(chat.id)}>{chat.title}</button>) :
+          <p className="muted">{conversations.length ? t('No matching conversations.') : t('No conversations yet.')}</p>}
+        {id && (renaming ? <form className="stack" onSubmit={rename}>
+          <label>{t('Conversation title')}<input maxLength={96} value={renameText}
+            onChange={event => setRenameText(event.target.value)} required /></label>
+          <button className="button secondary" disabled={busy}>{t('Save title')}</button>
+          <button className="text-link" type="button" onClick={() => setRenaming(false)}>{t('Cancel')}</button>
+        </form> : <button className="button secondary" disabled={busy} onClick={() => {
+          setRenameText(conversations.find(chat => chat.id === id)?.title ?? ''); setRenaming(true)
+        }}>{t('Rename conversation')}</button>)}
         {id && <button className="button danger" disabled={busy} onClick={() => void remove()}>Delete conversation</button>}
       </aside>
       <section className="card chat">
         {status?.provider_notice && <p className="notice">Online chat is unavailable. You can still ask about health references, look up medicines and review reports.</p>}
+        {unread.length > 0 && <details className="chat-notices">
+          <summary>{t('Unread notifications')}</summary>
+          <ul>{unread.map(notice => <li key={notice.id}>{notice.body}</li>)}</ul>
+          <button className="text-link" type="button" onClick={() => suggest('Show my notifications')}>{t('Review in chat')}</button>
+        </details>}
         <div className="thread" aria-label={t('Conversation')}>
           {messages.length === 0 && <div className="chat-empty"><div className="square-icon"><WorkspaceIcon name="sparkles" /></div>
             <h2>{t('What would you like to know?')}</h2>
@@ -281,13 +355,29 @@ export function Assistant({ account, status, initialPrompt = '' }: {
               {mayAttach && <button className="chip" disabled={busy} onClick={() => fileInput.current?.click()}>{t('Review a document')}</button>}
               {account.role === 'patient' && <button className="chip" onClick={() => suggest('Show my family profiles')}>Family profiles</button>}
             </div>
-            {notices?.some(row => !row.read) && <button className="chip" onClick={() => suggest('Show my notifications')}>Unread notifications</button>}
           </div>}
-          {messages.map((message, index) => <AssistantMessage key={index} message={message} busy={busy} interact={interact} />)}
-          {progress && <p role="status" className="chat-progress"><span />{progress}</p>}
+          {messages.map((message, index) => <AssistantMessage key={index} message={message} busy={busy} interact={interact}
+            edit={editable(message) ? () => { setFiles([]); setDictated(message.kind === 'dictated'); suggest(message.text) } : undefined}
+            copy={message.role === 'assistant' ? () => void copyReply(message) : undefined}
+            play={message.role === 'assistant' ? () => {
+              void playback.play(message.text, spokenLanguage(message.text, language))
+            } : undefined}
+            regenerate={index === messages.length - 1 && id && lastPrompt && editable(lastPrompt) && lastPrompt.kind !== 'dictated' &&
+              ['model', 'evidence'].includes(message.kind ?? '') ? () => void send({
+                conversation: id, text: lastPrompt.text, files: [], regenerate: true, batch: crypto.randomUUID().replaceAll('-', ''),
+              }) : undefined} />)}
+          {feedback && <p role="status">{t(feedback)}</p>}
+          {playback.notice && <p role="status">{t(playback.notice)}</p>}
+          {playback.reading && <div className="text-links">
+            <button type="button" className="text-link" onClick={playback.togglePause}>{t(playback.paused ? 'Resume playback' : 'Pause playback')}</button>
+            <button type="button" className="text-link" onClick={playback.stop}>{t('Stop playback')}</button>
+          </div>}
+          {progress && <p role="status" className="chat-progress"><span />{t(progress)}</p>}
           <div ref={bottom} />
         </div>
         {error && <p role="alert" className="error composer-error">{error}</p>}
+        {dictation.notice && <p role="status">{t(dictation.notice)}</p>}
+        {dictation.active && <p role="status">{t('Listening on this device…')}</p>}
         <form className="composer" onSubmit={submit}>
           {files.length > 0 && <ul className="composer-files" aria-label="Attachments">
             {files.map((file,index) => <FilePreview key={file.name + index} file={file} remove={busy ? undefined : () => {
@@ -302,22 +392,37 @@ export function Assistant({ account, status, initialPrompt = '' }: {
                 aria-label={t('Attach files')} title={t('Attach files')} onClick={() => fileInput.current?.click()}><WorkspaceIcon name="attach" /></button>
             </>}
             <textarea ref={composer} maxLength={1800} aria-label={t('Message')} placeholder="Ask a question or describe what you need"
-              rows={1} value={text} readOnly={busy} onChange={event => draft(event.target.value)}
+              rows={1} value={text} readOnly={busy || dictation.active} onChange={event => draft(event.target.value)}
               onKeyDown={event => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault()
                   if (!busy) event.currentTarget.form?.requestSubmit()
                 }
               }} />
+            {dictation.supported && <button type="button" className="button secondary" disabled={busy}
+              onClick={() => {
+                if (dictation.active) { dictation.cancel(); return }
+                void dictation.record(language, recognized => {
+                  setDictated(true); draft([text.trim(), recognized].filter(Boolean).join(' ').slice(0, 1800))
+                  composer.current?.focus()
+                })
+              }}>{t(dictation.active ? 'Cancel dictation' : 'Dictate')}</button>}
             {busy && progress ? <button className="button secondary composer-icon" type="button" aria-label={t('Stop generation')}
               title={t('Stop generation')} onClick={() => sending.current?.abort()}><WorkspaceIcon name="stop" /></button> :
               <button className={retry ? 'button retry-button' : 'button composer-icon'} type="submit"
                 aria-label={retry ? t('Retry') : t('Send')} title={retry ? t('Retry') : t('Send')}
-                disabled={busy || (!text.trim() && !files.length)}>
+                disabled={busy || dictation.active || (!text.trim() && !files.length)}>
                 {retry ? t('Retry') : <WorkspaceIcon name="send" />}
               </button>}
           </div>
         </form>
+        <details className="voice-preferences">
+          <summary>{t('Voice preferences')}</summary>
+          <label>{t('Playback speed')}<select value={playback.rate} disabled={playback.reading}
+            onChange={event => playback.setRate(Number(event.target.value))}>
+            <option value={0.8}>0.8×</option><option value={1}>1×</option><option value={1.2}>1.2×</option>
+          </select></label>
+        </details>
       </section>
     </div>
   </section>

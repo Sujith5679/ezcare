@@ -128,6 +128,9 @@ def listing(row, origin):
 
 
 async def search(preferences: Preferences):
+    from ..chat_progress import activity
+
+    activity("discovery")
     origin = preferences.coordinates()
     if not origin:
         raise ValueError("Select a city or enter a pair of coordinates.")

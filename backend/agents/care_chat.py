@@ -4,14 +4,18 @@ from datetime import UTC, datetime
 from typing import Any, TypedDict
 
 from fastapi import HTTPException
+from starlette.concurrency import run_in_threadpool
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
 from ..api.accounts import rate_limit
+from ..api import care as care_api, reports as report_api
 from ..auth.session import get_actor
 from ..database import connect
 from ..services.discovery.contracts import PLACES, Preferences
 from ..services.discovery.search import search
+from ..services.documents.vision import compare_photo
+from ..services.chat_privacy import allowed as online_allowed
 from ..services.workspace import SCOPES, subject
 from ..providers import chat
 from ..tools.care_registry import execute
@@ -63,6 +67,7 @@ INTENTS = [
     ("professional", r"\b(?:professional profile|professional verification|credential submission|doctor verification)\b"),
     ("operations", r"\b(?:audit log|system status|manage accounts|account management|suspend account)\b"),
     ("account", r"\b(?:account settings|display name|my account)\b"),
+    ("public", r"\b(?:find|search|look up|list)\b.{0,42}\b(?:publicly listed (?:doctors?|specialists?)|doctor practices?)\b"),
     ("directory", r"\b(?:find|search|suggest|match|looking for|nearby)\b.{0,48}\b(?:doctors?|cardiologist|dermatologist|specialists?|dentist|orthop\w*|paediatrician)\b|डॉक्टर खोज"),
     ("public", r"\b(?:find|search|nearby|looking for)\b.{0,35}\b(?:hospitals?|clinics?)\b|अस्पताल खोज"),
 ]
@@ -204,12 +209,12 @@ def consult_fields():
 async def public_directory(request, actor, text, params):
     place = params.get("place") or next((key for key in PLACES if key.replace("_"," ") in text.casefold()),"")
     if not place:
-        action = show("Search public listings","public")
+        action = show("Search public listings","public",local_only=params.get("local_only", False))
         action.fields = [field("place","Public search area","select",options=[choice(key,details[0]) for key,details in PLACES.items()])]
         return text_card("Which public area should I search?", [card("Public directory",actions=[action])],
                          follow={"intent": "public", "params": {}})
     rate_limit(f"chat-discovery:{actor.owner}",8,60)
-    kinds = ("hospital","clinic") if re.search(r"hospital|clinic",text,re.I) or not text else ("hospital","clinic","doctor")
+    kinds = ("doctor",) if re.search(r"doctor|specialist",text,re.I) and not re.search(r"hospital|clinic",text,re.I) else ("hospital","clinic")
     name = params.get("name")
     if not name:
         match = re.search(r"\b(?:find|search(?: for)?|look(?:ing)? for)\s+(?:the\s+)?"
@@ -217,15 +222,16 @@ async def public_directory(request, actor, text, params):
         name = match[1] if match and not re.match(r"^(?:a|any|some|nearest|nearby)\b", match[1], re.I) else None
     distance = re.search(r"\bwithin\s+(\d{1,2})\s*km\b", text, re.I)
     radius = int(distance[1]) if distance and 1 <= int(distance[1]) <= 20 else params.get("radius", 6)
+    specialty = params.get("specialty") or next((key for term,key in SPECIALTIES.items() if term in text.casefold()), None)
+    live = not params.get("local_only") and online_allowed(request, actor)
     result = await search(Preferences(place=place, kinds=kinds, radius_km=radius,
-                                      specialty=params.get("specialty") or None,
-                                      directory_query=name or None, live=True))
+                                      specialty=specialty, directory_query=name or None, live=live))
     if hasattr(result,"model_dump"):
         result = result.model_dump(mode="json")
     message = ("Public directory sources are unavailable for these filters." if result["mode"] == "unavailable"
                and not result["official"] else "Here are the directory results and their sources.")
     return text_card(message, directories=[result],
-                     follow={"intent": "public", "params": {"place": place}})
+                     follow={"intent": "public", "params": {"place": place, "local_only": params.get("local_only", False)}})
 
 
 def chart_cards(data, kind):
@@ -296,6 +302,8 @@ async def report_view(request, actor, data):
                       values={"corrections":{key:value for key,value in corrections.items() if key!="manual_transcription"}})
         action.params["initial_values"]=source_fields
         actions.append(action)
+    if rows and report["label"].casefold().endswith((".png", ".jpg", ".jpeg")):
+        actions.append(show("Compare printed text with the photo", "report_view", **args, photo_check=True))
     intro = card(report["label"], "These fields are a transcription for you to check against the original.",
                  actions=actions,href=f'{scope}/reports/{report["id"]}/original')
     cards = [intro]
@@ -314,7 +322,19 @@ async def report_view(request, actor, data):
     if report.get("manual_review_needed"):
         cards.append(card("Manual review needed","No readable OCR text was found. Check the original."))
     explanation = None
-    if (rows or prescription) and data.get("explain"):
+    if data.get("photo_check"):
+        rate_limit(f"chat-vision:{actor.owner}", 3, 60)
+        download = care_api.report_original if shared else report_api.original
+        original = await run_in_threadpool(download, request=request, **args)
+        page = next((page for page in report.get("pages", ()) if page["number"] == 1), None)
+        selected = {(finding.get("test_name") or {}).get("line") for finding in report["findings"][:16]}
+        checked = await compare_photo(original.body, rows, page, selected)
+        if await execute(tool, request, args=args) != report:
+            raise HTTPException(409, "The report was corrected while it was being read. Open it again.")
+        detail = ("The local photo comparison was unavailable." if checked is None else
+                  f"The separate photo reading matched the test label, value and unit on {checked} displayed rows.")
+        cards.append(card("Photo comparison", detail + " Confirm the transcription against the original."))
+    elif (rows or prescription) and data.get("explain"):
         observations = [
             {"excerpt": f"Page {row[4]}: {row[0]} was transcribed as {row[1]} {row[2] or ''}. Printed reference interval: {row[3] or 'none recorded'}."}
             for row in rows[:4] if row[0] and row[1]
@@ -743,7 +763,10 @@ async def classify_node(state):
             return {"steps": [("public", "", {"place": place})]}
     if not hits and re.fullmatch(r"(?:and )?(?:what about that|show me more|the latest)(?:[.?!])?",short,re.I) and previous.get("intent"):
         return {"steps":[(previous["intent"],"",previous.get("params",{}))]}
-    if not hits and WORKSPACE_HINT.search(short):
+    pieces = SPLIT.split(short, maxsplit=2)
+    if WORKSPACE_HINT.search(short) and (not hits or any(
+        WORKSPACE_HINT.search(piece) and not identify(piece, state["actor"].role) for piece in pieces
+    )):
         planned = await propose(short, state["actor"].role, previous, state["profile"])
         steps = []
         public_lookup = any(step.intent == "public" for step in planned)
@@ -759,7 +782,8 @@ async def classify_node(state):
                     intent = "report"
             steps.append((intent, short, params))
         if steps:
-            return {"steps": steps}
+            missing = [(intent, text, {}) for intent, text in hits if intent not in {step[0] for step in steps}]
+            return {"steps": (steps + missing)[:3]}
     return {"steps":[(intent,text,{}) for intent,text in hits]}
 
 
@@ -775,7 +799,8 @@ async def render_node(state):
             cards.extend(choice_reply["cards"])
             texts.append("Choose the family profile for this request first.")
             continue
-        if (state.get("previous", {}).get("intent") == "public" and intent in {"book", "move", "cancel"}
+        if ((state.get("previous", {}).get("intent") == "public" or any(item[0] == "public" for item in state["steps"]))
+                and intent in {"book", "move", "cancel", "consult"}
                 and not re.search(r"\b(?:ezcare|registered|my (?:booked|appointment|booking|visit))\b", text, re.I)):
             texts.append("Use the facility’s listed contact or website for an external appointment. I can manage in-app visits through EzCare.")
             continue
@@ -784,6 +809,8 @@ async def render_node(state):
             params={**params,"care":options["care"]}
         if intent in {"report", "report_view"}:
             params={**params, "language": state["language"], "question": text}
+        if intent == "public" and state.get("local_only"):
+            params={**params, "local_only": True}
         try:
             reply=await render(intent,state["request"],state["actor"],state["profile"],text,**params)
         except HTTPException as error:
@@ -808,6 +835,7 @@ class CareTurn(TypedDict,total=False):
     profile: str | None
     previous: dict
     language: str
+    local_only: bool
     steps: list
     reply: dict
 
@@ -821,10 +849,10 @@ graph_builder.add_edge("render",END)
 care_graph=graph_builder.compile()
 
 
-async def converse(text, request, actor, profile, previous, language="en"):
+async def converse(text, request, actor, profile, previous, language="en", *, local_only=False):
     if EMERGENCY.search(normalized(text)) or CONTROL.search(normalized(text)):
         return None
     with tracing_context(enabled=False):
         return (await care_graph.ainvoke({"text":text,"request":request,"actor":actor,"profile":profile,
-                                         "previous":previous,"language":language},
+                                         "previous":previous,"language":language,"local_only":local_only},
                                         {"recursion_limit":5})).get("reply")

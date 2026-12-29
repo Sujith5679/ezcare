@@ -1,5 +1,12 @@
 # EzCare Simple plan
 
+## V0.4.2
+
+1. Add server-owned online consent, guarded routing and progressive chat events. Verify local care and model fallback.
+2. Connect bounded public literature search and audit the existing typed tool registry. Preserve sourced contacts and internal booking.
+3. Refine conversation navigation, fresh retries, proactive notifications and on-device voice.
+4. Verify the phases with fictional records, installed models and approved evidence. Record provider, language, OCR, external service and clinical review limits.
+
 ## V0.4.1 Track B
 
 1. Reproduce upload failures and capture the frozen OCR, retrieval and application baselines.

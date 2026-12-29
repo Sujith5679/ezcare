@@ -1,0 +1,11 @@
+# V0.4.2 web search
+
+The assistant recognizes requests such as “Find recent systematic reviews on hypertension.” A separate read-only service maps the request to one or two controlled public topic terms. Query filters choose PubMed-indexed records, a publication-date interval, and guideline or review publication types where requested. Date filters default to the current year and the prior two years. [Europe PMC REST API](https://dev.europepmc.org/RestfulWebService)
+
+The gateway for this search is the fixed Europe PMC HTTPS endpoint. The server rechecks the optional local-only setting immediately before egress, disallows redirects and bounds concurrency, response size and time. It sends only public topic terms and constrained date and publication-type filters. The ranked response is filtered for valid PubMed identifiers and publication dates, and duplicates are removed by identifier, DOI or title. Every displayed link derives from the validated article identifier. Source metadata has a fingerprint.
+
+The result is a bibliography. Publication titles and dates help users select papers. The app keeps medical conclusions grounded in the existing approved local references. In an outage, chat can return local references with the outage label. Primary studies, guidelines and reviews can disagree across populations and settings. The app currently leaves article-level comparisons and evidence grading to the reader.
+
+The separate directory adapter provides public contact information and links. Chat can make live map queries automatically and uses the local directory in local-only mode. The Find care screen can make its explicit public queries. Fixed city centres keep named provider filters local. Appointment status is authoritative only for confirmed internal bookings. [API and MCP integration review](API_MCP_INTEGRATIONS.md)
+
+Europe PMC and OpenStreetMap have practical direct API paths. An MCP connector would require an approved endpoint, identity and authorization scope, and a verified contract before entering the tool registry. No such remote service is configured. [MCP transport and security](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)

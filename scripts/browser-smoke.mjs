@@ -169,6 +169,38 @@ try {
     await waitText('112 எண்ணை')
     await formValue('.language-picker', 'en')
     await waitText('Health assistant')
+    if (process.env.EZCARE_V042_BROWSER === '1') {
+      const guestSettings = async () => await evaluate("fetch('/api/conversations/online-assistance').then(response => response.json())")
+      assert.equal((await guestSettings()).enabled, true)
+      await submit('Rename conversation')
+      await formValue('.chat-history form input', 'Fictional privacy check')
+      await submit('Save title')
+      await waitText('Fictional privacy check')
+      await formValue('.chat-history input[type=search]', 'no matching title')
+      await waitText('No matching conversations.')
+      await formValue('.chat-history input[type=search]', '')
+      await navigate('chat-privacy', 'Automatic routing is on.')
+      await submit('Keep chat local')
+      await waitText('Chat stays on this device.')
+      await cdp('Page.reload')
+      await waitText('Chat stays on this device.')
+      assert.equal((await guestSettings()).enabled, false)
+      await submit('Use automatic routing')
+      await waitText('Automatic routing is on.')
+      assert.equal((await guestSettings()).enabled, true)
+      const voice = await evaluate(`(async () => {
+        const recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition
+        const packs = {}
+        if (recognition?.available) {
+          for (const lang of ['en-IN', 'hi-IN', 'ta-IN']) {
+            try { packs[lang] = await recognition.available({langs:[lang], processLocally:true}) }
+            catch { packs[lang] = 'unavailable' }
+          }
+        }
+        return { localVoices: speechSynthesis.getVoices().filter(voice => voice.localService).map(voice => voice.lang), packs }
+      })()`)
+      console.log('On-device Edge speech capabilities:', JSON.stringify(voice))
+    }
     await signIn('patient1@ezcare.test', 'Ananya Subramanian', accounts['patient1@ezcare.test'])
     await navigate('dashboard', 'Upcoming appointments')
     await waitText('Dr. Priya Raman')
@@ -202,6 +234,17 @@ try {
     await waitText('Draft note: the patient shared')
     await cdp('Emulation.setDeviceMetricsOverride', mobile)
     await screen('track-b-doctor-mobile')
+    if (process.env.EZCARE_V042_BROWSER === '1') {
+      const operator = JSON.parse(process.env.EZCARE_V03_ADMIN)
+      await cdp('Emulation.setDeviceMetricsOverride', desktop)
+      await signOut()
+      await signIn(operator.email, operator.name, operator.password)
+      await navigate('assistant', 'Administration assistant')
+      await ask('Show system status')
+      await waitText('Local operational data and credential actions.')
+      await cdp('Emulation.setDeviceMetricsOverride', mobile)
+      await screen('v042-administrator-mobile')
+    }
     console.log('Track B browser: Tamil emergency, connected patient booking, doctor schedule, shared report and draft passed. Screenshots:', home)
   } else if (process.env.EZCARE_CHAT_PRIVACY_BROWSER === '1') {
     const composer = 'textarea[aria-label=Message]'
@@ -227,21 +270,13 @@ try {
     await ask('My bp is 105/57, is this normal?')
     await waitText('Home blood pressure monitoring')
     assert.equal(await evaluate("document.querySelectorAll('.online-permission').length"), 0)
-    await navigate('chat-privacy', 'General questions use online assistance automatically')
+    await navigate('chat-privacy', 'Automatic routing is on.')
     await submit('Keep chat local')
-    await waitText('Chat is set to local only for this browser.')
+    await waitText('Chat stays on this device.')
     await navigate('assistant', 'What would you like to know?')
-    await evaluate(`(() => {
-      const original = window.fetch
-      window.fetch = (url, options) => {
-        if (url.endsWith('/conversations/message')) window.localOnlyRequest = JSON.parse(options.body)
-        return original(url, options)
-      }
-    })()`)
     await ask(general)
     await reply()
-    assert.equal(await evaluate('window.localOnlyRequest.local_only'), true)
-    assert.equal(await evaluate('window.localOnlyRequest.cloud'), false)
+    assert.equal(await evaluate("fetch('/api/conversations/online-assistance').then(response => response.json()).then(pref => pref.enabled)"), false)
     console.log('Chat privacy persists across new conversations and reloads; private questions stay local.')
   } else if (process.env.EZCARE_V04_BROWSER === '1') {
     const operator = JSON.parse(process.env.EZCARE_V03_ADMIN)

@@ -458,6 +458,9 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
 
 
 async def aeducation(query, **options):
+    from ..services.chat_progress import activity
+
+    activity("references")
     flag = threading.Event()
     try:
         async with asyncio.timeout(22):

@@ -1,5 +1,9 @@
 # EzCare Simple product gap analysis
 
+## V0.4.2
+
+Europe PMC returns public bibliographic records. Article-level claim verification and resolving conflicts between publications require a licensed, reviewed evidence workflow. Authorized external booking, remote MCP, working Groq credentials, Tamil OCR data and additional local voice packs remain open. The image second pass reports literal agreement on readable report text. Clinical photography and handwriting remain unevaluated. [V0.4.2 implementation](docs/V042_IMPLEMENTATION_REPORT.md) · [Multimodal and voice](docs/MULTIMODAL_AND_VOICE.md)
+
 ## V0.4.1 follow-through
 
 The [Track B report](docs/TRACK_B_COMPLETION_REPORT.md) distinguishes verified workflows from incomplete evaluations and deployment blockers. In the live checks, MedGemma executed locally and public Overpass returned sourced listings. Groq rejected the configured access credential. Tamil navigation and emergency guidance are available. Tamil OCR requires local language data, and clinical translation is unvalidated. External bookings and remote MCP access remain unintegrated.

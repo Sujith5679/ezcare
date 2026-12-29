@@ -74,6 +74,38 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   return body as T
 }
 
+export async function chatStream<T>(data: object, signal: AbortSignal, progress: (stage: string) => void): Promise<T> {
+  const response = await fetch('/api/conversations/message', {
+    method: 'POST', credentials: 'same-origin', signal,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' }, body: JSON.stringify(data),
+  })
+  if (!response.ok) throw responseError(await response.json().catch(() => null))
+  if (!response.headers.get('content-type')?.includes('application/x-ndjson')) return await response.json() as T
+  if (!response.body) throw new Error('The response ended early. Try again.')
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let pending = ''
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) throw new Error('The response ended early. Try again.')
+      const lines = (pending + value).split('\n')
+      pending = lines.pop() ?? ''
+      if (pending.length > 512_000) throw new Error('The response exceeded its size limit.')
+      for (const line of lines) {
+        if (!line) continue
+        if (line.length > 512_000) throw new Error('The response exceeded its size limit.')
+        const event = JSON.parse(line) as { activity?: string; result?: T; error?: string; status?: number }
+        if (event.error) throw new Error(event.error)
+        if (event.result) return event.result
+        if (typeof event.activity === 'string') progress(event.activity)
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+}
+
 function responseError(body: { detail?: string | { msg?: string }[] } | null) {
   const detail = body?.detail
   const validation = Array.isArray(detail) ? detail.map(item => item.msg).filter(Boolean).join(' ') : ''

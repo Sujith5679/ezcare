@@ -1,5 +1,9 @@
 # EzCare Simple roadmap
 
+## V0.4.2 next gates
+
+The seven implementation phases and measured coverage are recorded in the [V0.4.2 report](docs/V042_IMPLEMENTATION_REPORT.md). Remaining gates include a working authorized Groq credential, speech assets and physical microphone evaluation, more varied scanned and handwritten reports, broader medical evidence evaluation and independent clinical and safety review. External appointment availability and MCP require a named, authorized integration.
+
 ## V0.4.1 Track B follow-through
 
 The browser-tested fictional journey and tool boundaries are recorded in the [Track B report](docs/TRACK_B_COMPLETION_REPORT.md). Next gates include a broader frozen multilingual intent set, clinical and translation evaluation, confirmable external service access, and device checks for voice. Restore the authorized Groq credential before rechecking the online route.

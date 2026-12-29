@@ -162,7 +162,7 @@ def test_guest_chat_attachment_review_and_provider_isolation(isolated,monkeypatc
         assert outsider.get("/api/reports/"+rid).status_code==404
         evidence=say(guest,"Show my latest report",result["conversation"],cloud=True)
         assert any(c["title"]=="fixture.png" for c in evidence["assistant"]["cards"])
-        assert say(guest,"Please say hello",result["conversation"],cloud=True)["assistant"]["provider"]=="groq"
+        assert say(guest, "Please say hello", cloud=True)["assistant"]["provider"] == "groq"
 
 
 def test_manual_review_preserves_original_and_requires_explicit_text(isolated,monkeypatch):
@@ -329,11 +329,12 @@ def test_pressure_reading_and_private_followups_never_offer_online_assistance(is
         assert say(guest, "My pulse is 92", cloud=True)["assistant"]["kind"] == "privacy"
         monkeypatch.setattr(config, "LOCAL_MEDICAL_MODEL", "")
         local_only = say(guest, "Describe a fictional lighthouse", local_only=True, cloud=True)
-        assert local_only["assistant"]["kind"] == "scope"
-        assert "Chat privacy" in local_only["assistant"]["text"]
+        assert local_only["assistant"]["kind"] == "abstention"
+        assert "On-device generation is unavailable" in local_only["assistant"]["text"]
         assert not online
         assert all("105/57" not in str(row) for row in ok(guest.get("/api/conversations/" + conversation)))
-        general = say(guest, "Describe a fictional lighthouse", conversation)
+        assert say(guest, "Describe a fictional lighthouse", conversation)["assistant"]["kind"] == "abstention"
+        general = say(guest, "Describe a fictional lighthouse")
         assert general["assistant"]["provider"] == "groq"
         assert say(guest, "Hey")["assistant"]["provider"] == "groq"
         assert all("105/57" not in message["content"] and "345" not in message["content"] for message in online)

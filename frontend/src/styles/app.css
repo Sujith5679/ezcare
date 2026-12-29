@@ -119,6 +119,16 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 330px; overflo
 .listing h3 { margin-top: .55rem; }
 .listing small { margin-top: .6rem; }
 .text-links { font-size: .83rem; }
+.chat-prose > :first-child { margin-top: 0; }
+.chat-prose > :last-child { margin-bottom: 0; }
+.chat-prose pre { overflow: auto; white-space: pre-wrap; }
+.chat-prose table { min-width: min(100%, 20rem); }
+.chat-history input[type="search"] { margin-bottom: .4rem; width: 100%; }
+.chat-notices { margin: 0 .9rem .35rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: .6rem; }
+.chat-notices ul { margin: .45rem 0; }
+.voice-preferences { padding: .15rem .9rem .6rem; font-size: .83rem; }
+.voice-preferences label { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; }
+.voice-preferences select { width: auto; }
 .workspace-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 1rem; }
 .workspace-nav a { padding: .42rem .68rem; border: 1px solid var(--line); border-radius: .6rem; text-decoration: none; font-size: .89rem; }
 .workspace-nav a[aria-current], .workspace-nav a:hover { background: var(--wash); border-color: #b2cfbd; }

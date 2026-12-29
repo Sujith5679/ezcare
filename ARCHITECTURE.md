@@ -1,5 +1,9 @@
 ﻿# EzCare Simple architecture
 
+## V0.4.2 chat and privacy
+
+The message endpoint negotiates newline-delimited progress events with the browser. The stream carries fixed activity labels and a validated final result. Routing starts in automatic mode. SQLite stores the optional local-only choice by account or guest session. The backend rechecks the preference before live model calls and public searches from chat, and separates eligible online history from on-device context. [Web search](docs/WEB_SEARCH_ARCHITECTURE.md) · [Memory and scheduler](docs/MEMORY_AND_PROACTIVE_ASSISTANCE.md)
+
 ## V0.4 conversational entry point
 
 Guest and patient entry opens chat. Doctor and operator navigation includes role-specific assistants. A LangGraph care flow identifies local intents before the general provider loop. The conversational registry calls fixed application handlers with the current request, and emits versioned cards. Expiring, session-bound confirmations protect writes. SQLite remains the shared source for chat and dashboards. [Chat-first architecture](docs/CHAT_FIRST_ARCHITECTURE.md) · [Model routing](docs/MODEL_ROUTING.md)

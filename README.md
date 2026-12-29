@@ -4,7 +4,7 @@ EzCare Simple is a local, fictional-data healthcare PoC. It runs a React interfa
 
 Chat is the first view for guests and patients. Ask to review a report, record a measurement, find a registered doctor, manage an EzCare appointment or schedule a follow-up. Chat and the dashboards use the same records. Doctors and administrators also have a role-specific assistant.
 
-For simultaneous Groq general chat and on-device medical assistance, set `OLLAMA_MEDICAL_MODEL` to the name of an existing operator-managed model in the ignored `.env`. [Tool registry](docs/TOOL_REGISTRY.md) · [Model routing](docs/MODEL_ROUTING.md) · [V0.4 verification](docs/CONVERSATIONAL_E2E_TEST_REPORT.md)
+Set `OLLAMA_MEDICAL_MODEL` to the exact tag of your installed model. Chat routes eligible general questions to Groq, medical requests to local MedGemma, and public searches to the appropriate source. **Chat privacy** can keep all chat processing local for the account or guest session. [Tool registry](docs/TOOL_REGISTRY.md) · [Model routing](docs/MODEL_ROUTING.md) · [V0.4.2 implementation](docs/V042_IMPLEMENTATION_REPORT.md)
 
 ## Start
 
@@ -31,11 +31,13 @@ This checkout uses `data/assets`. Routine startup and operation require no sibli
 
 ## Inference and OCR
 
-Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq project. The default model is `openai/gpt-oss-20b`. General conversations use Groq automatically. Chat privacy can keep general chat local for a browser account or guest. Medical explanations use the configured local MedGemma with verified references, and urgent readings get immediate safety guidance. Private health questions, saved records, and reports stay on the workstation.
+Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq project. The configured general model is `openai/gpt-oss-20b`. Groq handles eligible general questions automatically, and the installed local model can answer during a provider outage. Medical explanations use verified references and the configured MedGemma. Urgent readings use immediate safety guidance. Private health questions, saved records and reports stay on the workstation.
 
 Local chat uses an independently managed Ollama service. The launcher starts the web and API processes only. See [Model setup](MODEL_SETUP.md) for the optional installation, model selection and loopback endpoint.
 
 Text PDFs use direct extraction. Printed scans and images use Tesseract with optional PaddleOCR for uncertain pages. Upload up to three attachments totaling 8 MiB, with at most six pages per PDF. The worker checks the document type, resizes large phone photos within a pixel budget and preserves originals. The installed bundle supports English and Hindi OCR. Tamil chat and navigation are available, and Tamil document extraction needs installed Tamil Tesseract data. Handwritten entries require manual review.
+
+Image reports can use a second local model transcription. The comparison reports agreement with OCR values for manual review. Voice playback uses an installed browser or Windows voice. Dictation is available when the browser already has a local recognition pack for the selected language. [Multimodal and voice](docs/MULTIMODAL_AND_VOICE.md)
 
 ## Local workflows
 

@@ -5,7 +5,8 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
-from pydantic import BaseModel, Field, field_validator
+from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel, Field, StrictBool, field_validator
 
 from .. import config
 from ..agents.safety import EMERGENCY, HIGH_RISK, IDENTIFIERS, PERSONAL, normalized
@@ -15,6 +16,10 @@ from ..agents.care_cards import card, table
 from ..agents.medical import FOLLOWUP as MEDICAL_FOLLOWUP, explain, glucose_reply
 from ..agents.pressure import pressure_reply
 from ..services.chat_actions import Interaction, expose_cards, interact
+from ..services.chat_privacy import allowed, set_preference
+from ..services.chat_progress import sink
+from ..services.literature import INTENT as LITERATURE_INTENT
+from ..services.speech import windows_voice
 from ..auth.session import get_actor
 from ..database import connect, identifier
 from ..providers.chat import ProviderError
@@ -50,6 +55,39 @@ def owned(db, owner, conversation):
     return row
 
 
+class OnlineAssistance(BaseModel):
+    enabled: StrictBool
+
+
+class Playback(BaseModel):
+    text: str = Field(min_length=1, max_length=2800)
+    language: Literal["en", "hi", "ta"]
+    rate: Literal[-2, 0, 2] = 0
+
+
+@router.post("/playback")
+def playback(payload: Playback, request: Request):
+    actor = actor_for(request)
+    rate_limit(f"playback:{actor.owner}", 6, 60)
+    rate_limit("playback-total", 12, 60)
+    audio = windows_voice(payload.text, payload.language, payload.rate)
+    if audio is None:
+        raise HTTPException(503, "No installed playback voice matches this language.")
+    return Response(content=audio, media_type="audio/wav")
+
+
+@router.get("/online-assistance")
+def online_assistance(request: Request):
+    return {"enabled": allowed(request, actor_for(request))}
+
+
+@router.put("/online-assistance")
+def update_online_assistance(payload: OnlineAssistance, request: Request):
+    if not set_preference(actor_for(request), payload.enabled):
+        raise HTTPException(401, "Your session has ended.")
+    return {"enabled": payload.enabled}
+
+
 @router.get("")
 def list_chats(request: Request):
     actor = actor_for(request)
@@ -81,6 +119,21 @@ def delete_chat(conversation: str, request: Request):
             raise HTTPException(404, "Conversation not found.")
 
 
+class RenameConversation(BaseModel):
+    title: str = Field(min_length=1, max_length=96, pattern=r"\S")
+
+
+@router.patch("/{conversation}")
+def rename_chat(conversation: str, payload: RenameConversation, request: Request):
+    actor = actor_for(request)
+    title = normalized(payload.title)
+    with connect() as db:
+        if not db.execute("UPDATE conversations SET title=? WHERE owner=? AND id=?",
+                          (title, actor.owner, conversation)).rowcount:
+            raise HTTPException(404, "Conversation not found.")
+    return {"title": title}
+
+
 class Message(BaseModel):
     text: str = Field(min_length=1, max_length=1800)
     conversation: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
@@ -89,6 +142,7 @@ class Message(BaseModel):
     cloud: bool = True
     local_only: bool = False
     records: bool = False
+    regenerate: bool = False
     profile: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
     @field_validator("text")
@@ -123,6 +177,52 @@ async def while_connected(request, operation, *, timeout):
 
 @router.post("/message")
 async def message(payload: Message, request: Request):
+    if any(media.strip().lower() == "application/x-ndjson" for media in request.headers.get("accept", "").split(",")):
+        actor_for(request)
+        return StreamingResponse(stream_message(payload, request), media_type="application/x-ndjson")
+    return await answer_message(payload, request)
+
+
+async def stream_message(payload, request):
+    events = asyncio.Queue(maxsize=32)
+    previous_stage = None
+
+    def publish(stage):
+        nonlocal previous_stage
+        if stage != previous_stage and not events.full():
+            events.put_nowait({"activity": stage})
+            previous_stage = stage
+
+    async def run_turn():
+        try:
+            result = await answer_message(payload, request, streaming=True)
+            await events.put({"result": result})
+        except HTTPException as error:
+            await events.put({"error": str(error.detail), "status": error.status_code})
+
+    token = sink.set(publish)
+    task = asyncio.create_task(run_turn())
+    sink.reset(token)
+    try:
+        while True:
+            received = asyncio.create_task(events.get())
+            try:
+                done, _ = await asyncio.wait((task, received), return_when=asyncio.FIRST_COMPLETED)
+                if task in done:
+                    task.result()
+                event = received.result() if received in done else events.get_nowait()
+            finally:
+                if not received.done():
+                    received.cancel()
+            yield json.dumps(event, ensure_ascii=False) + "\n"
+            if "result" in event or "error" in event:
+                break
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+async def answer_message(payload, request, *, streaming=False):
     actor = actor_for(request)
     clean = normalized(payload.text)
     language = payload.language
@@ -137,7 +237,7 @@ async def message(payload: Message, request: Request):
         if len(pending) >= 4:
             raise HTTPException(429, "The local assistant is busy. Try again shortly.")
     conversation = payload.conversation or identifier()
-    history, revision, previous = [], None, {}
+    history, local_history, revision, previous = [], [], None, {}
     if payload.conversation:
         with connect() as db:
             entry = owned(db, actor.owner, conversation)
@@ -148,15 +248,37 @@ async def message(payload: Message, request: Request):
                               (conversation,)).fetchone()
             if last:
                 previous = json.loads(last["metadata"])
+            omit_after = None
+            if payload.regenerate:
+                original = db.execute("""SELECT id,text FROM messages WHERE conversation=? AND role='user'
+                                         ORDER BY id DESC LIMIT 1""", (conversation,)).fetchone()
+                if not original or original["text"] != payload.text or previous.get("kind") not in {"model", "evidence"}:
+                    raise HTTPException(409, "This reply cannot be regenerated. Send a fresh message.")
+                omit_after = original["id"]
             for row in reversed(db.execute(
-                "SELECT role,text FROM messages WHERE conversation=? AND shareable=1 ORDER BY id DESC LIMIT ?",
-                (conversation, 4 if config.PROVIDER == "ollama" else 8),
+                """SELECT role,text,shareable FROM messages WHERE conversation=? AND
+                   (? IS NULL OR id<?) AND
+                   (shareable=1 OR json_extract(metadata,'$._local_context')=1)
+                   ORDER BY id DESC LIMIT 8""",
+                (conversation, omit_after, omit_after),
             ).fetchall()):
-                history.append({"role": row["role"], "content": row["text"][:850]})
-    if not critical:
-        pending.add(actor.owner)
-    cloud_allowed = (payload.cloud and not payload.local_only
-                     and (not INDIC_TEXT.search(clean) or bool(PUBLIC_SALUTATION.fullmatch(clean))))
+                item = {"role": row["role"], "content": row["text"][:850]}
+                local_history.append(item)
+                if row["shareable"]:
+                    history.append(item)
+    private_kinds = {"workspace", "privacy", "private_health", "emergency", "local_records"}
+    turn_can_go_online = (payload.cloud and not payload.local_only and not previous.get("_private")
+                          and previous.get("kind") not in private_kinds
+                          and (not INDIC_TEXT.search(clean) or bool(PUBLIC_SALUTATION.fullmatch(clean))))
+
+    def online():
+        return turn_can_go_online and allowed(request, actor)
+
+    def public_lookup():
+        return (payload.cloud and not payload.local_only and not previous.get("_private")
+                and previous.get("kind") not in private_kinds and allowed(request, actor))
+
+    cloud_allowed = not critical and online()
     previous_context = previous.get("_context", {})
     if payload.profile and previous_context.get("profile") and payload.profile != previous_context["profile"]:
         previous_context = {}
@@ -178,11 +300,11 @@ async def message(payload: Message, request: Request):
                 reply = await report_view(request, actor, {"report": previous_context["document"], "explain": True,
                                                          "care": previous_context.get("params", {}).get("care"),
                                                          "question": payload.text, "language": language})
-            elif reply is None:
-                reply = await converse(payload.text, request, actor, profile, previous_context, language)
+            elif reply is None and not LITERATURE_INTENT.search(clean):
+                reply = await converse(payload.text, request, actor, profile, previous_context, language,
+                                       local_only=payload.local_only or not payload.cloud)
         if reply is None:
             # An ambiguous follow-up to a private turn cannot be sent online.
-            clean = normalized(payload.text)
             private_context = previous_context or previous.get("kind") in {"privacy", "private_health", "local_records", "emergency"}
             if private_context and not previous.get("_topic") and (
                     FOLLOWUP.fullmatch(clean) or PRIVATE_FOLLOWUP.fullmatch(clean) or MEDICAL_FOLLOWUP.fullmatch(clean)):
@@ -192,14 +314,21 @@ async def message(payload: Message, request: Request):
                 return {"kind": "scope", "text": "Which part would you like me to clarify?"}, [], []
             reply = await run(payload.text, history, actor, mode=payload.mode,
                           cloud=cloud_allowed, records=payload.records,
-                          evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"),language=language)
+                          evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"),language=language,
+                          online=online, public_lookup=public_lookup, local_history=local_history[-4:])
         tools = reply.pop("private_tools", [])
         return reply, tools, [await private_result(name, actor, profile) for name in tools]
 
+    if not critical:
+        pending.add(actor.owner)
     try:
-        reply, used_tools, local_cards = await while_connected(
-            request, answer(), timeout=120 if config.PROVIDER == "ollama" else max(65, config.LOCAL_MEDICAL_TIMEOUT + 32),
-        )
+        timeout = 120 if config.PROVIDER == "ollama" else max(65, config.LOCAL_MEDICAL_TIMEOUT + 32)
+        if streaming:
+            reply, used_tools, local_cards = await asyncio.wait_for(answer(), timeout)
+        else:
+            reply, used_tools, local_cards = await while_connected(request, answer(), timeout=timeout)
+    except TimeoutError:
+        raise HTTPException(504, "The assistant needed more time. Please try again.") from None
     except ProviderError as error:
         raise HTTPException(503, str(error)) from None
     finally:
@@ -228,7 +357,13 @@ async def message(payload: Message, request: Request):
         supported = [topic for topic in topics if topic in excerpts]
         if supported:
             metadata["_topic"] = " and ".join(supported[:2])
-    private = used_tools or reply["kind"] in {"workspace","privacy","private_health","emergency","local_records"}
+    private = payload.local_only or used_tools or reply["kind"] in private_kinds
+    if private or previous.get("_private"):
+        metadata["_private"] = True
+    local_context = bool(reply["kind"] == "model" and reply.get("provider") == "ollama" and not private)
+    user_metadata = json.dumps({"_local_context": True}) if local_context else "{}"
+    if local_context:
+        metadata["_local_context"] = True
     saved_prompt = "Local workspace request" if private else payload.text
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -243,8 +378,8 @@ async def message(payload: Message, request: Request):
             (conversation, actor.owner, revision),
         ).rowcount:
             raise HTTPException(409, "This conversation changed. Reload it and try again.")
-        db.execute("INSERT INTO messages(conversation,role,text,shareable) VALUES(?,'user',?,?)",
-                   (conversation, saved_prompt, shareable))
+        db.execute("INSERT INTO messages(conversation,role,text,metadata,shareable) VALUES(?,'user',?,?,?)",
+                   (conversation, saved_prompt, user_metadata, shareable))
         stored_text = {"workspace": "Workspace result displayed.", "private_health": "Local health guidance displayed."}.get(reply["kind"], text)
         db.execute("INSERT INTO messages(conversation,role,text,metadata,shareable) VALUES(?,'assistant',?,?,?)",
                    (conversation, stored_text, json.dumps(metadata), shareable))
@@ -400,7 +535,7 @@ async def attachments(
             if documents:
                 context["document"] = documents[0]
             db.execute("INSERT INTO messages(conversation,role,text,metadata) VALUES(?,'assistant',?,?)",
-                       (current, summary, json.dumps({"kind": "workspace", "_context": context})))
+                       (current, summary, json.dumps({"kind": "workspace", "_context": context, "_private": True})))
         visual = expose_cards(db, actor, current, revision, reply)
     return {"conversation": current, "assistant": {"role": "assistant", **visual}, "failed_attachments": failed}
 

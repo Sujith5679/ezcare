@@ -16,6 +16,12 @@ CREATE TABLE IF NOT EXISTS sessions(
   id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
   user_id TEXT REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS user_online_assistance(
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS guest_online_assistance(
+  session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS consents(
   patient TEXT NOT NULL REFERENCES users(id), scope TEXT NOT NULL,
   grantee TEXT NOT NULL, granted INTEGER NOT NULL, updated INTEGER NOT NULL DEFAULT (unixepoch()),
@@ -108,6 +114,8 @@ def initialize():
 
 PRODUCT_COLUMNS = {
     "users": {"active": "INTEGER NOT NULL DEFAULT 1"},
+    "user_online_assistance": {"enabled": "INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1))"},
+    "guest_online_assistance": {"enabled": "INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1))"},
     "health_profiles": {name: "TEXT NOT NULL DEFAULT ''" for name in
                         ("surgical_history", "family_history", "emergency_contact")},
     "professional_profiles": {

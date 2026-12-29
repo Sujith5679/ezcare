@@ -1,7 +1,7 @@
 import asyncio
 import json
 import re
-from typing import TypedDict
+from typing import Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
@@ -10,6 +10,8 @@ from .. import config
 from ..providers import chat
 from ..rag.retrieval import aeducation
 from ..services.terminology import ALIASES, lookup
+from ..services.chat_progress import activity
+from ..services import literature
 from ..tools.assistant import schemas, tool_call
 from .medical import FOLLOWUP as MEDICAL_FOLLOWUP, explain
 from .safety import (
@@ -66,17 +68,23 @@ class Turn(TypedDict):
     calls: list[str]
     rounds: int
     allow_private: bool
+    online: Callable[[], bool]
 
 
 async def call_model(state: Turn):
+    if config.PROVIDER == "groq" and not state["online"]():
+        raise chat.OnlineRevoked("Online assistance was turned off.")
     tools = schemas(state["allow_private"]) if chat.NATIVE_TOOLS and state["rounds"] < 3 else []
     reply = await chat.generate(state["messages"], tools)
     return {"messages": [*state["messages"], reply]}
 
 
 async def call_tools(state: Turn):
+    activity("tools")
     messages, outputs, calls = list(state["messages"]), list(state["outputs"]), list(state["calls"])
     for invocation in messages[-1]["tool_calls"]:
+        if config.PROVIDER == "groq" and not state["online"]():
+            raise chat.OnlineRevoked("Online assistance was turned off.")
         fn = invocation["function"]
         name = fn["name"]
         result, output = await tool_call(name, fn["arguments"], allow_private=state["allow_private"], purpose="education")
@@ -174,7 +182,8 @@ async def grounded(text, purpose, *, synthesize=False, language="en"):
     return envelope(label, "evidence", citations=citations, retrieval=mode, source_claims=claims, **metadata)
 
 
-async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", previous_tool=None, language="en"):
+async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", previous_tool=None, language="en",
+              online=lambda: False, public_lookup=lambda: False, local_history=()):
     clean = normalized(text)
     if EMERGENCY.search(clean):
         return envelope(emergency_text(clean,language), "emergency")
@@ -196,6 +205,19 @@ async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", 
             reply = await grounded(clean, "education", synthesize=True, language=language)
             return {**reply, "kind": "private_health", "_context": {"private_topic": "health"}}
         return envelope("I need the type of reading, its units, and what you’re feeling to explain it safely.", "privacy")
+    if mode == "ask" and literature.INTENT.search(clean):
+        publications, source = await literature.search(clean, public_lookup)
+        if publications:
+            return envelope("Recent indexed publications from Europe PMC. Open each paper to assess its methods and findings.",
+                            "literature", citations=publications, retrieval=source)
+        if source == "live_europe_pmc":
+            return envelope("Europe PMC returned no matching publications for this search.", "literature", retrieval=source)
+        if source == "unsupported_topic":
+            return envelope("Choose a public topic such as hypertension, asthma, type 2 diabetes or dengue.",
+                            "clarification", retrieval=source)
+        local = await grounded(clean, "guideline" if GUIDELINE.search(clean) else "education", language=language)
+        notice = "Live literature lookup is unavailable for this request." if source == "offline" else "Europe PMC is unavailable right now."
+        return {**local, "text": notice + " " + local["text"]}
     lab = re.fullmatch(r"(?:look up|find|identify)\s+(?:the\s+)?(?:lab(?:oratory)? test|loinc(?: code)?)\s+(.{2,65}?)[?.!]*", clean, re.I)
     if mode == "ask" and lab:
         mode, clean = "laboratory", lab[1]
@@ -232,21 +254,27 @@ async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", 
 
     system = SYSTEM + {"hi": " Answer in plain Hindi where possible.", "ta": " Answer in plain Tamil where possible."}.get(language, "")
     messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": clean}]
+    on_device = [messages[0], *local_history, messages[-1]]
     if config.PROVIDER == "groq" and not cloud:
-        local = await local_conversation(messages)
+        local = await local_conversation(on_device)
         if local:
             return local
-        return envelope("Chat is set to stay on this device. I can help with health references, medicine lookups, reports and saved records. You can change your choice in Chat privacy.",
-                        "scope")
+        return envelope("On-device generation is unavailable. Health references and saved records are still available.",
+                        "abstention")
+    if config.PROVIDER == "ollama":
+        messages = on_device
     with tracing_context(enabled=False):
         try:
             outcome = await graph.ainvoke({
                 "messages": messages, "outputs": [], "calls": [], "rounds": 0,
-                "allow_private": records,
+                "allow_private": records, "online": online,
             }, {"recursion_limit": 10})
+        except chat.OnlineRevoked:
+            local = await local_conversation(on_device)
+            return local or envelope("Online assistance is off. On-device generation is unavailable.", "abstention")
         except chat.ProviderError:
             if config.PROVIDER == "groq":
-                local = await local_conversation(messages)
+                local = await local_conversation(on_device)
                 if local:
                     return {**local, "fallback": "primary_unavailable"}
             raise

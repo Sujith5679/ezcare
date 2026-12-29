@@ -1,5 +1,11 @@
 # EzCare Simple verification
 
+## V0.4.2
+
+Eligible general chat and live public lookups now route automatically on fresh sessions. The server still honors the optional local-only setting and keeps private medical requests on-device.
+
+The four-role Edge run covered session privacy, conversation rename and search, Tamil emergency guidance, internal booking, shared report access and operator status. The held-out intent run scored 33/34, compared with 23/34 for the deterministic recognizer. Live MedGemma, Windows English WAV playback and Europe PMC were verified. The opted-in Groq request used the local fallback. [Implementation and limitations](docs/V042_IMPLEMENTATION_REPORT.md) · [Measured evaluation](docs/COMPREHENSIVE_EVALUATION.md)
+
 ## V0.4.1 Track B
 
 The current implementation adds validated local planning, grounded medical explanations, phone-photo upload handling, named directory searches, clearer result provenance, Tamil entry points, and two connected local fictional accounts. The live browser journey checked Tamil emergency guidance, a patient’s confirmed internal booking, the matching doctor schedule, a shared report and an existing draft. The current suite passed 38 backend tests, six frontend checks and the production build. The installed MedGemma model generated a live shared-report explanation. The configured Groq service rejected access and the on-device fallback generated a live reply.
