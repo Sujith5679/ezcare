@@ -13,7 +13,8 @@ function AssistantMessage({ message, busy, interact, edit, regenerate, copy, pla
 }) {
   const { t } = useLanguage()
   return <article className={`bubble ${message.role} ${message.kind === 'emergency' ? 'urgent' : ''}`}>
-    <div className="bubble-author">{message.role === 'user' ? 'You' : 'EzCare assistant'}</div>
+    <div className="bubble-author">{t(message.role === 'user' ? 'You' : 'EzCare assistant')}</div>
+    {message.fallback === 'primary_unavailable' && <small>{t('Online assistance was unavailable. This reply was generated on this device.')}</small>}
     {message.role === 'assistant' ? <ChatProse text={message.text} /> : <p>{message.text}</p>}
     {message.source_claims?.length ? <section className="local-result"><h3>{t('From the health references')}</h3>
       {message.source_claims.map((claim,index) => {
@@ -79,6 +80,7 @@ const ACTIVITIES: Record<string, string> = {
   references: 'Searching health references…', literature: 'Searching public medical literature…',
   discovery: 'Looking up healthcare providers…', local_model: 'Generating a reply on this device…',
   online_model: 'Requesting online assistance…', tools: 'Checking the requested workspace information…',
+  planning: 'Identifying the requested actions…', finalizing: 'Preparing the checked reply…',
 }
 const editable = (message: Message) =>
   message.role === 'user' && !message.text.includes('\n') &&
@@ -127,7 +129,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   const [error, setError] = useState('')
   const [retry, setRetry] = useState<Submission>()
   const [dictated, setDictated] = useState(false)
-  const dictation = useDictation()
+  const dictation = useDictation(account.authenticated)
   const playback = usePlayback()
   const { value: notices, refresh: refreshNotices } = useLoad<{id:string;body:string;read:number}[]>(
     account.authenticated ? '/workspace/notifications' : undefined,
@@ -203,7 +205,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
     } catch { setFeedback('Could not copy the response.') }
   }
   async function remove() {
-    if (!id || !window.confirm('Delete this conversation?')) return
+    if (!id || !window.confirm(t('Delete this conversation?'))) return
     try { await api('/conversations/' + id, { method: 'DELETE' }); reset(); await history() }
     catch (failure) { setError(errorText(failure)) }
   }
@@ -313,7 +315,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   const unread = notices?.filter(notice => !notice.read).slice(0, 3) ?? []
   return <section className="assistant-page">
     <header className="page-heading"><div><h1>{t(title)}</h1>
-      {account.role === 'guest' && <p>Ask without an account. Guest conversations are temporary.</p>}</div>
+      {account.role === 'guest' && <p>{t('Ask without an account. Guest conversations are temporary.')}</p>}</div>
       <a href="#chat-privacy">{t('Chat privacy')}</a>
     </header>
     <div className="chat-layout">
@@ -334,7 +336,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
         </form> : <button className="button secondary" disabled={busy} onClick={() => {
           setRenameText(conversations.find(chat => chat.id === id)?.title ?? ''); setRenaming(true)
         }}>{t('Rename conversation')}</button>)}
-        {id && <button className="button danger" disabled={busy} onClick={() => void remove()}>Delete conversation</button>}
+        {id && <button className="button danger" disabled={busy} onClick={() => void remove()}>{t('Delete conversation')}</button>}
       </aside>
       <section className="card chat">
         {status?.provider_notice && <p className="notice">Online chat is unavailable. You can still ask about health references, look up medicines and review reports.</p>}
@@ -343,16 +345,16 @@ export function Assistant({ account, status, initialPrompt = '' }: {
           <ul>{unread.map(notice => <li key={notice.id}>{notice.body}</li>)}</ul>
           <button className="text-link" type="button" onClick={() => suggest('Show my notifications')}>{t('Review in chat')}</button>
         </details>}
-        <div className="thread" aria-label={t('Conversation')}>
+        <div className="thread" role="log" aria-label={t('Conversation')} aria-relevant="additions">
           {messages.length === 0 && <div className="chat-empty"><div className="square-icon"><WorkspaceIcon name="sparkles" /></div>
             <h2>{t('What would you like to know?')}</h2>
             <div className="suggestions">
-              {account.role === 'doctor' && <button className="chip" onClick={() => suggest('Summarize my patient chart')}>Summarize a shared chart</button>}
-              {account.role === 'admin' && <button className="chip" onClick={() => suggest('Show system status')}>System status</button>}
+              {account.role === 'doctor' && <button className="chip" onClick={() => suggest('Summarize my patient chart')}>{t('Summarize a shared chart')}</button>}
+              {account.role === 'admin' && <button className="chip" onClick={() => suggest('Show system status')}>{t('System status')}</button>}
               <button className="chip" onClick={() => suggest('What is hypertension?')}>{t('Ask about a condition')}</button>
               <button className="chip" onClick={() => suggest('Look up the medicine ')}>{t('Look up a medicine')}</button>
               {mayAttach && <button className="chip" disabled={busy} onClick={() => fileInput.current?.click()}>{t('Review a document')}</button>}
-              {account.role === 'patient' && <button className="chip" onClick={() => suggest('Show my family profiles')}>Family profiles</button>}
+              {account.role === 'patient' && <button className="chip" onClick={() => suggest('Show my family profiles')}>{t('Family profiles')}</button>}
             </div>
           </div>}
           {messages.map((message, index) => <AssistantMessage key={index} message={message} busy={busy} interact={interact}
@@ -371,14 +373,18 @@ export function Assistant({ account, status, initialPrompt = '' }: {
             <button type="button" className="text-link" onClick={playback.togglePause}>{t(playback.paused ? 'Resume playback' : 'Pause playback')}</button>
             <button type="button" className="text-link" onClick={playback.stop}>{t('Stop playback')}</button>
           </div>}
-          {progress && <p role="status" className="chat-progress"><span />{t(progress)}</p>}
           <div ref={bottom} />
         </div>
-        {error && <p role="alert" className="error composer-error">{error}</p>}
+        {progress && <p role="status" className="chat-progress"><span aria-hidden="true" />{t(progress)}</p>}
+        {error && <p role="alert" className="error composer-error">{t(error)}</p>}
         {dictation.notice && <p role="status">{t(dictation.notice)}</p>}
-        {dictation.active && <p role="status">{t('Listening on this device…')}</p>}
+        {dictation.phase !== 'idle' && <p role="status">{t({
+          starting: 'Preparing the local microphone…',
+          listening: 'Listening on this device…',
+          transcribing: 'Transcribing on this device…',
+        }[dictation.phase])}</p>}
         <form className="composer" onSubmit={submit}>
-          {files.length > 0 && <ul className="composer-files" aria-label="Attachments">
+          {files.length > 0 && <ul className="composer-files" aria-label={t('Attachments')}>
             {files.map((file,index) => <FilePreview key={file.name + index} file={file} remove={busy ? undefined : () => {
               setFiles(current => current.filter((_, item) => item !== index)); setRetry(undefined); setError('')
             }} />)}
@@ -390,7 +396,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
               <button type="button" className="button secondary composer-icon" disabled={busy}
                 aria-label={t('Attach files')} title={t('Attach files')} onClick={() => fileInput.current?.click()}><WorkspaceIcon name="attach" /></button>
             </>}
-            <textarea ref={composer} maxLength={1800} aria-label={t('Message')} placeholder="Ask a question or describe what you need"
+            <textarea ref={composer} maxLength={1800} aria-label={t('Message')} placeholder={t('Ask a question or describe what you need')}
               rows={1} value={text} readOnly={busy || dictation.active} onChange={event => draft(event.target.value)}
               onKeyDown={event => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -398,14 +404,19 @@ export function Assistant({ account, status, initialPrompt = '' }: {
                   if (!busy) event.currentTarget.form?.requestSubmit()
                 }
               }} />
-            {dictation.supported && <button type="button" className="button secondary" disabled={busy}
-              onClick={() => {
-                if (dictation.active) { dictation.cancel(); return }
+            {dictation.supported && (dictation.active ? <>
+              {dictation.phase === 'listening' && <button type="button" className="button secondary"
+                onClick={dictation.stop}>{t('Finish dictation')}</button>}
+              <button type="button" className="button secondary" onClick={() => {
+                dictation.cancel()
+                composer.current?.focus()
+              }}>{t('Cancel dictation')}</button>
+            </> : <button type="button" className="button secondary" disabled={busy} onClick={() =>
                 void dictation.record(language, recognized => {
                   setDictated(true); draft([text.trim(), recognized].filter(Boolean).join(' ').slice(0, 1800))
                   composer.current?.focus()
                 })
-              }}>{t(dictation.active ? 'Cancel dictation' : 'Dictate')}</button>}
+              }>{t('Dictate')}</button>)}
             {busy && progress ? <button className="button secondary composer-icon" type="button" aria-label={t('Stop generation')}
               title={t('Stop generation')} onClick={() => sending.current?.abort()}><WorkspaceIcon name="stop" /></button> :
               <button className={retry ? 'button retry-button' : 'button composer-icon'} type="submit"

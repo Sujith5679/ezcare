@@ -18,3 +18,12 @@ test('all four workspaces have translated entry labels and emergency guidance',(
   }
   assert.match(translate('hi','Emergency in India · 112'),/112/)
 })
+
+test('report, privacy and dictation controls have Hindi and Tamil labels', () => {
+  for (const label of ['Printed report file', 'Tamil and English', 'Save reviewed report', 'Keep chat local',
+    'Finish dictation', 'On-device dictation is unavailable for this language.', 'Preparing the checked reply…']) {
+    assert.notEqual(translate('hi', label), label)
+    assert.notEqual(translate('ta', label), label)
+  }
+  assert.equal(translate('ta', 'constructor'), 'constructor')
+})

@@ -1,4 +1,5 @@
 """Server-owned care workflow selection and rendering."""
+import asyncio
 import re
 from datetime import UTC, datetime
 from typing import Any, TypedDict
@@ -8,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
+from .. import config
 from ..api.accounts import rate_limit
 from ..api import care as care_api, reports as report_api
 from ..auth.session import get_actor
@@ -16,12 +18,13 @@ from ..services.discovery.contracts import PLACES, Preferences
 from ..services.discovery.search import search
 from ..services.documents.vision import compare_photo
 from ..services.chat_privacy import allowed as online_allowed
+from ..services.chat_progress import activity
 from ..services.workspace import SCOPES, subject
 from ..providers import chat
 from ..tools.care_registry import execute
 from .care_cards import card, choice, field, form, show, table
 from .medical import explain
-from .planning import WORKSPACE_HINT, propose
+from .planning import WORKSPACE_HINT, available, propose
 from .safety import CONTROL, EMERGENCY, IDENTIFIERS, normalized
 
 PATIENT = "patient"
@@ -54,6 +57,9 @@ INTENTS = [
     ("book", r"\b(?:book|schedule|arrange|make)\b.{0,45}\b(?:appointment|visit)\b|अपॉइंटमेंट बुक"),
     ("consult", r"\b(?:request|start|arrange|send)\b.{0,35}\b(?:consultation|consult)\b|परामर्श का अनुरोध"),
     ("appointments", r"\b(?:my|upcoming|scheduled|show|list)\b.{0,30}\b(?:appointments?|visits?)\b|आगामी अपॉइंटमेंट"),
+    ("appointments", r"(?:मेरा|मेरे|मेरी)\s+(?:अगला|अगले|अगली)\s+(?:दौरा|दौरे|मुलाकात|भेंट).{0,22}(?:समय|कब)"
+                     r"|மருத்துவ\s+சந்திப்பு.{0,18}எப்போது"
+                     r"|\b(?:when|what time)\b.{0,32}\b(?:my|next)\b.{0,24}\b(?:appointment|visit)\b"),
     ("consultations", r"\b(?:my|upcoming|pending|show|list)\b.{0,30}\bconsultations?\b"),
     ("availability", r"\b(?:publish|manage|show|my)\b.{0,30}\bavailability\b"),
     ("report", rf"\b(?:latest|my|uploaded|this|your|{READ})\b.{{0,38}}\b(?:reports?|blood tests?|lab results?|prescriptions?)\b|मेरी.{0,20}रिपोर्ट"),
@@ -62,7 +68,7 @@ INTENTS = [
     ("timeline", r"\b(?:timeline|longitudinal|past care)\b"),
     ("clinical", r"\b(?:patient chart|patient history|medical history|their recorded|latest symptom intake|assigned patients)\b"),
     ("medications", rf"\b(?:my|their|existing|recorded|{READ})\b.{{0,34}}\b(?:medications?|medicines?|allergies)\b|मेरी दवाएँ"),
-    ("family", r"\b(?:family profiles?|family members?|caregiver|switch profile|select profile)\b|परिवार"),
+    ("family", r"\b(?:family profiles?|family members?|caregiver|switch profile|select profile)\b|परिवार|குடும்ப\s+(?:உறுப்பின|விவர|சுயவிவர)"),
     ("profile", r"\b(?:my|health) profile\b"),
     ("professional", r"\b(?:professional profile|professional verification|credential submission|doctor verification)\b"),
     ("operations", r"\b(?:audit log|system status|manage accounts|account management|suspend account)\b"),
@@ -72,7 +78,24 @@ INTENTS = [
     ("public", r"\b(?:find|search|nearby|looking for)\b.{0,35}\b(?:hospitals?|clinics?)\b|अस्पताल खोज"),
 ]
 INTENTS = [(name, re.compile(pattern, re.I)) for name, pattern in INTENTS]
-SPLIT = re.compile(r"(?:;|\band then\b|\balso\b|\band\b(?=\s+(?:show|list|record|log|find|remind|book|compare|cancel)\b))", re.I)
+SPLIT = re.compile(
+    r";|\band then\b|\band\s+also\b|\balso\b"
+    r"|\band\b(?=\s+(?:show|list|record|log|find|remind|book|compare|cancel|open|read|check|set|schedule)\b)"
+    r"|\s+(?:और फिर|और|फिर)(?=\s+)|\s+(?:பிறகு|அப்புறம்|மேலும்)(?=\s+)", re.I,
+)
+CONTEXTUAL_READS = {
+    "profile", "report", "report_view", "medications", "timeline", "trend", "notification",
+    "appointments", "consultations", "availability", "clinical", "compare", "summary", "drafts", "operations",
+}
+READ_FOLLOWUP = re.compile(
+    r"(?:and )?(?:what about that|show me more|the latest|show the latest|open it|show it)"
+    r"|(?:और दिखाएँ|और दिखाओ|नवीनतम दिखाएँ|அதைக் காட்டு|மேலும் காட்டு)", re.I,
+)
+EXPLAIN_FOLLOWUP = re.compile(
+    r"(?:please )?(?:explain (?:it|this|that)|what does (?:it|this|that) mean)"
+    r"|(?:इसका क्या मतलब है|इसे समझाएँ|இதன் பொருள் என்ன|இதை விளக்கவும்)", re.I,
+)
+DECLINED_ACTION = re.compile(r"^(?:no[, ]+)?(?:please\s+)?(?:do not|don['’]t|never)\s+", re.I)
 FAMILY_SUBJECT = re.compile(r"\b(?:my|our)\s+(?:child|daughter|son|mother|father|partner|parent|spouse)\b|"
                             r"என்\s+(?:மகள்|மகன்|குழந்தை|அம்மா|அப்பா)|मेरे?\s+(?:बच्चे|बेटे|बेटी|माता|पिता)", re.I)
 
@@ -81,6 +104,8 @@ def identify(text, role):
     clean = normalized(text)
     found = []
     for piece in SPLIT.split(clean, maxsplit=2):
+        if DECLINED_ACTION.match(piece.strip()):
+            continue
         for intent, pattern in INTENTS:
             if pattern.search(piece):
                 if intent == "clinical" and role == PATIENT:
@@ -751,43 +776,58 @@ async def operator_view(intent,request,actor,params):
 
 
 async def classify_node(state):
-    hits=identify(state["text"],state["actor"].role)
-    previous=state.get("previous",{})
-    short=normalized(state["text"])
-    if not hits and previous.get("intent")=="directory" and re.fullmatch(r"(?:in |near )?[\w .-]{2,45}",short,re.I):
-        params={**previous.get("params",{}),"location":re.sub(r"^(?:in|near)\s+","",short,flags=re.I)}
-        return {"steps":[("directory","",params)]}
-    if not hits and previous.get("intent") == "public":
-        place = re.sub(r"^(?:in|near)\s+", "", short.casefold()).replace(" ", "_")
+    role = state["actor"].role
+    previous = state.get("previous", {})
+    previous_intent = previous.get("intent")
+    previous_params = previous.get("params", {})
+    short = normalized(state["text"])
+    followup = short.strip(" .?!।")
+    if previous_intent == "report_view" and previous.get("document") and EXPLAIN_FOLLOWUP.fullmatch(followup):
+        return {"steps": [("report_view", short, {**previous_params, "report": previous["document"], "explain": True})]}
+    if previous_intent in CONTEXTUAL_READS and READ_FOLLOWUP.fullmatch(followup):
+        return {"steps": [(previous_intent, short, previous_params)]}
+    location = re.sub(r"^(?:in|near|try)\s+", "", followup, flags=re.I)
+    place = location.casefold().replace(" ", "_")
+    if previous_intent == "directory" and (
+        place in PLACES or (location != followup and re.fullmatch(r"[\w .-]{2,45}", location))
+    ):
+        return {"steps": [("directory", "", {**previous_params, "location": location})]}
+    if previous_intent == "public":
         if place in PLACES:
-            return {"steps": [("public", "", {"place": place})]}
-    if not hits and re.fullmatch(r"(?:and )?(?:what about that|show me more|the latest)(?:[.?!])?",short,re.I) and previous.get("intent"):
-        return {"steps":[(previous["intent"],"",previous.get("params",{}))]}
-    pieces = SPLIT.split(short, maxsplit=2)
-    if WORKSPACE_HINT.search(short) and (not hits or any(
-        WORKSPACE_HINT.search(piece) and not identify(piece, state["actor"].role) for piece in pieces
-    )):
-        planned = await propose(short, state["actor"].role, previous, state["profile"])
-        steps = []
-        public_lookup = any(step.intent == "public" for step in planned)
-        for step in planned:
-            intent, params = step.intent, step.entities.copy()
-            if public_lookup and intent in {"book", "move", "cancel", "consult"}:
+            return {"steps": [("public", "", {**previous_params, "place": place})]}
+    steps = {}
+    allowed = available(role)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + config.LOCAL_MEDICAL_TIMEOUT
+    for piece in SPLIT.split(short, maxsplit=2):
+        piece = piece.strip(" ,")
+        if DECLINED_ACTION.match(piece):
+            continue
+        hits = identify(piece, role)
+        if hits:
+            for intent, text in hits:
+                steps.setdefault(intent, (intent, text, {}))
+        elif len(steps) < 3 and WORKSPACE_HINT.search(piece):
+            activity("planning")
+            try:
+                async with asyncio.timeout_at(deadline):
+                    planned = await propose(piece, role, previous, state["profile"])
+            except TimeoutError:
                 continue
-            if intent == "report_view":
-                document = previous.get("document")
-                if document:
-                    params.update(report=document, explain=True, language=state["language"])
-                else:
-                    intent = "report"
-            steps.append((intent, short, params))
-        if steps:
-            missing = [(intent, text, {}) for intent, text in hits if intent not in {step[0] for step in steps}]
-            return {"steps": (steps + missing)[:3]}
-    return {"steps":[(intent,text,{}) for intent,text in hits]}
+            for step in planned:
+                intent, params = step.intent, step.entities.copy()
+                if intent == "report_view":
+                    if previous.get("document"):
+                        params.update(report=previous["document"], explain=True, language=state["language"])
+                    else:
+                        intent = "report"
+                if intent in allowed:
+                    steps.setdefault(intent, (intent, piece, params))
+    return {"steps": list(steps.values())[:3]}
 
 
 async def render_node(state):
+    activity("tools")
     cards=[]
     texts=[]
     response={"kind": "workspace"}

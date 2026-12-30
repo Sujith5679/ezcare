@@ -10,6 +10,7 @@ import threading
 import time
 from pathlib import Path
 
+from .limits import OCR_EDGE, check_dimensions
 from .ocr import TesseractOCR, deskew_angle, executable, table_groups
 
 
@@ -69,16 +70,24 @@ class PaddleOCR:
         start = time.perf_counter()
         exif_rotated = image.getexif().get(274, 1) != 1
         image = ImageOps.exif_transpose(image).convert("RGB")
+        original = image.size
+        check_dimensions(*original)
+        image.thumbnail((OCR_EDGE, OCR_EDGE), Image.Resampling.LANCZOS)
         width, height = image.size
-        if not 0 < width <= 2600 or not 0 < height <= 2600 or width * height > 8_000_000:
-            raise ValueError("Image dimension limit")
         rotation = 0
         with tempfile.TemporaryDirectory(dir=temp_parent, prefix="paddle-ocr-") as directory:
             folder = Path(directory)
             if height > width * 1.2 and self.language in {"eng", "hin"} and executable():
                 rotation, _ = TesseractOCR(self.language).orientation(image, folder)
             prepared = image.rotate(-rotation, expand=True)
-            angle = deskew_angle(ImageOps.grayscale(prepared))
+            grayscale = ImageOps.grayscale(prepared)
+            if image.size != original:
+                # Estimate skew from dark strokes on a phone photo, without
+                # allowing paper edges and shadows to dominate the projection.
+                strokes = ImageOps.autocontrast(grayscale).point(lambda pixel: 0 if pixel < 128 else 255)
+                angle = deskew_angle(strokes, (-5, -4, -3, -2, 0, 2, 3, 4, 5))
+            else:
+                angle = deskew_angle(grayscale)
             if angle:
                 prepared = prepared.rotate(angle, resample=Image.Resampling.BICUBIC, fillcolor="white")
             path = folder / "prepared.png"
@@ -101,7 +110,8 @@ class PaddleOCR:
                 px, py = width - px, height - py
             elif rotation == 270:
                 px, py = width - py, px
-            return max(0, min(width, px)), max(0, min(height, py))
+            return (max(0, min(width, px)) * original[0] / width,
+                    max(0, min(height, py)) * original[1] / height)
 
         for row in sorted(recognized, key=lambda item: item["bbox"][1]):
             x1, y1, x2, y2 = row["bbox"]
@@ -157,8 +167,8 @@ class PaddleOCR:
             "confidence": sum(confidence_scores) / len(confidence_scores) if confidence_scores else None,
             "confidence_source": "paddle_recognition_span_score",
             "lines": lines,
-            "width": width,
-            "height": height,
+            "width": original[0],
+            "height": original[1],
             "rotation": rotation,
             "deskew": angle,
             "language": self.language,
@@ -167,6 +177,7 @@ class PaddleOCR:
             else "original_image_pixels",
             "preprocessing": [
                 "exif_orientation",
+                *(["bounded_photo_downscale"] if image.size != original else []),
                 *(["bounded_deskew"] if angle else []),
                 *(["tesseract_orientation"] if rotation else []),
                 *(["repeated_header_gutter_split"] if split else []),

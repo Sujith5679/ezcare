@@ -14,8 +14,10 @@ const credentials = JSON.parse(await readFile('data/demo-credentials.json', 'utf
 const localAccounts = process.env.EZCARE_SMOKE_ACCOUNTS ? JSON.parse(process.env.EZCARE_SMOKE_ACCOUNTS) : undefined
 const patient = localAccounts ? ['patient@ezcare.test', 'Leena Menon', 'Saline nasal spray'] : ['patient2@ezcare.test', 'Aarav Kulkarni', 'Saline nasal spray']
 const doctor = localAccounts ? ['doctor@ezcare.test', 'Dr. Nikhil Rao'] : ['doctor2@ezcare.test', 'Dr. Meera Iyer']
+const spokenFixture = process.env.EZCARE_SMOKE_SPEECH
 const browser = spawn(EDGE, [
   '--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', '--disable-background-networking',
+  ...(spokenFixture ? ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${resolve(spokenFixture)}%noloop`] : []),
   '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1365,920', base,
 ], { windowsHide: true, stdio: 'ignore' })
 
@@ -156,7 +158,64 @@ try {
     await screen(temporary ? 'temporary-report' : 'report')
   }
 
-  if (process.env.EZCARE_TRACK_B_BROWSER === '1') {
+  if (spokenFixture) {
+    await waitText('Health assistant')
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+    assert.equal(await evaluate('document.activeElement.textContent.trim()'), 'Skip to content')
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+    assert.equal(await evaluate('document.activeElement.id'), 'content')
+    const { nodes } = await cdp('Accessibility.getFullAXTree')
+    assert(nodes.some(node => node.role.value === 'textbox' && node.name?.value === 'Message'))
+    assert(nodes.some(node => node.role.value === 'log' && node.name?.value === 'Conversation'))
+
+    const setMicrophone = setting => cdp('Browser.setPermission', {
+      permission: { name: 'microphone' }, setting, origin: base,
+    })
+    await setMicrophone('denied')
+    await submit('Dictate')
+    await waitText('Microphone access was denied.')
+    await evaluate(`(() => {
+      window.voiceProbe = null
+      const fetchOriginal = window.fetch.bind(window)
+      window.fetch = async (path, options) => {
+        const response = await fetchOriginal(path, options)
+        if (typeof path === 'string' && path.startsWith('/api/conversations/dictation?')) {
+          const audio = new Int16Array(options.body, 44)
+          let peak = 0
+          for (const sample of audio) peak = Math.max(peak, Math.abs(sample))
+          window.voiceProbe = { status: response.status, frames: audio.length, peak }
+        }
+        return response
+      }
+    })()`)
+    await setMicrophone('granted')
+    await submit('Dictate')
+    await waitText('Listening on this device')
+    await pause(4700)
+    await submit('Finish dictation')
+    const voiceOutcome = await until(() => evaluate(`(() => {
+      const transcript = document.querySelector('textarea[aria-label=Message]')?.value.trim()
+      const notice = Array.from(document.querySelectorAll('main [role=status]')).map(item => item.innerText)
+        .find(text => /No clear speech|On-device dictation is unavailable|could not use the local microphone/.test(text))
+      return transcript || notice ? { transcript, notice } : null
+    })()`), 'local transcript or speech feedback in composer')
+    assert(voiceOutcome.transcript, JSON.stringify({ notice: voiceOutcome.notice, capture: await evaluate('window.voiceProbe') }))
+    assert.equal(await evaluate('document.querySelectorAll(".thread article.bubble").length'), 0)
+    console.log('English virtual microphone transcript:', JSON.stringify(voiceOutcome.transcript))
+    await formValue('textarea[aria-label=Message]', 'I cannot breathe')
+    await submit('Send')
+    await until(() => evaluate("Boolean(document.querySelector('.urgent p')?.textContent.includes('112'))"), 'emergency reply')
+    await submit('Play response')
+    await waitText('Stop playback')
+    await submit('Stop playback')
+    await formValue('.language-picker', 'ta')
+    await submit('பேசி எழுது')
+    await waitText('இந்த மொழிக்கான பேச்சுப் பதிவு இந்தச் சாதனத்தில் கிடைக்கவில்லை.')
+    await screen('v05-voice-and-accessibility')
+    console.log('Edge keyboard, accessibility tree, microphone denial, local capture, playback and missing Tamil dictation passed:', home)
+  } else if (process.env.EZCARE_TRACK_B_BROWSER === '1') {
     const accounts = JSON.parse(await readFile('data/track-b-credentials.json', 'utf8'))
     async function ask(text, translated = false) {
       await formValue(translated ? 'textarea[aria-label="செய்தி"]' : 'textarea[aria-label=Message]', text)

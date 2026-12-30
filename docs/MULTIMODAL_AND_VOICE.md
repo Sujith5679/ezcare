@@ -1,4 +1,14 @@
-# V0.4.2 multimodal and voice
+# Multimodal and voice
+
+## V0.5
+
+For an uncertain scanned table, the worker can try a bounded high-contrast render and recover horizontal rows from word geometry. It selects an entire transcription with more complete literal fields, keeps the alternate for manual review and retains the original upload. Reports offer English, Hindi plus English, and Tamil plus English. The owner-authorized optional Tamil inference pack lives in ignored `data/ocr-tamil`, outside the approved evidence and OCR bundle.
+
+**Dictate** first checks the browser for an installed local recognition pack. On Windows it can fall back to an installed SAPI recognizer for the selected language. The browser requests the microphone after that capability check, records up to 12 seconds for Windows and sends a bounded PCM WAV to the loopback API. The recording is processed in memory. Use **Finish dictation** to transcribe, **Cancel dictation** to discard the attempt, and correct the draft before sending. No recording is sent to an online provider. Playback uses a matching local browser voice or installed Windows voice.
+
+The [final closeout](TRACK_B_FINAL_CLOSEOUT.md) records the actual printed, pen-stroke, voice and accessibility results. Additional operating-system languages depend on locally installed speech assets.
+
+## V0.4.2 record
 
 The app accepts up to three PDF, PNG or JPEG reports totaling 8 MiB. Text PDFs go through direct extraction. Printed scans use isolated Tesseract and optional PaddleOCR. Verified report records retain source lines, numerical fields, units and printed ranges, along with the original and any user-entered corrections.
 

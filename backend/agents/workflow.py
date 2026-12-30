@@ -8,12 +8,12 @@ from langsmith import tracing_context
 
 from .. import config
 from ..providers import chat
-from ..rag.retrieval import aeducation
+from ..rag.retrieval import aeducation, rewrite, terms
 from ..services.terminology import ALIASES, lookup
 from ..services.chat_progress import activity
 from ..services import literature
 from ..tools.assistant import schemas, tool_call
-from .medical import FOLLOWUP as MEDICAL_FOLLOWUP, explain
+from .medical import FOLLOWUP as MEDICAL_FOLLOWUP, select_evidence
 from .safety import (
     CONTROL, EMERGENCY, GUIDELINE, HIGH_RISK, IDENTIFIERS, INTERACTION, PERSONAL,
     TAMIL_BREATHLESSNESS, TAMIL_CHEST_PAIN, UNSAFE_OUTPUT, emergency_text, normalized,
@@ -160,25 +160,30 @@ async def grounded(text, purpose, *, synthesize=False, language="en"):
             return envelope("I can’t open the health references right now. Please try again later.",
                             "abstention", retrieval=mode)
         return envelope(NO_EVIDENCE, "abstention", retrieval=mode)
-    label = ("Here’s what I could verify from the available health references."
+    label = ("These health references cover terms from your question."
              if purpose != "interaction" else
              "These excerpts mention the requested terms. Ask a pharmacist to check the combination before taking it.")
     if mode.endswith("_conflict"):
         label = "These sources make opposing claims. Compare their scope and publication details with a qualified clinician."
+    topic_terms = set(terms(rewrite(text)))
     claims = []
-    topic_terms = {word.casefold() for word in re.findall(r"\b[\w-]{5,}\b",text)}
-    for index,citation in enumerate(citations):
-        literal = next((sentence.strip() for sentence in re.split(r"(?<=[.!?])\s+",citation["excerpt"])
-                        if 35 <= len(sentence.strip()) <= 320 and sentence.strip()[-1:] in ".!?"
-                        and topic_terms.intersection(re.findall(r"\b[\w-]{5,}\b",sentence.casefold()))),"")
-        if literal and literal in citation["excerpt"]:
-            claims.append({"text":literal,"citation":index})
+    for index, citation in enumerate(citations):
+        matching = [
+            sentence for raw in re.split(r"(?<=[.!?])\s+|\n+", citation["excerpt"])
+            if 18 <= len(sentence := raw.strip()) <= 320 and sentence[-1] in ".!?"
+            and topic_terms.intersection(terms(rewrite(sentence)))
+            and not CONTROL.search(sentence) and not IDENTIFIERS.search(sentence)
+        ]
+        ranked = sorted(matching, key=lambda sentence: -len(topic_terms.intersection(terms(rewrite(sentence)))))
+        claims.extend({"text": sentence, "citation": index} for sentence in ranked[:2])
     metadata = {}
     if synthesize and purpose == "education" and not mode.endswith("_conflict"):
-        generated = await explain(text, citations, language)
-        if generated:
-            label = generated
+        selected = await select_evidence(text, claims, language)
+        if selected is not None:
+            claims = selected
             metadata = {"provider": "ollama", "model": chat.medical_model()}
+        if not claims:
+            return envelope(NO_EVIDENCE, "abstention", citations=citations, retrieval=mode, **metadata)
     return envelope(label, "evidence", citations=citations, retrieval=mode, source_claims=claims, **metadata)
 
 
@@ -284,23 +289,38 @@ async def run(text, history, actor, *, mode, cloud, records, evidence_topic="", 
     directory = [data for kind, data in outcome["outputs"] if kind == "directory"]
     citations = [data for kind, data in outcome["outputs"] if kind == "citations"]
     terminology = [result for kind, data in outcome["outputs"] if kind == "terminology" for result in data]
+    results = {}
+    summaries = []
+    kinds = []
     if private_tools:
-        return envelope("See the result cards for the information available on this device.", "local_records",
-                        **metadata, private_tools=list(dict.fromkeys(private_tools)))
+        results["private_tools"] = list(dict.fromkeys(private_tools))
+        summaries.append("See the result cards for the information available on this device.")
+        kinds.append("local_records")
     if directory:
-        return envelope("See public directory results below. Check details directly with the listed source.",
-                        "directory", **metadata, directories=directory[:2])
+        results["directories"] = directory[:2]
+        summaries.append("See public directory results below. Check details directly with the listed source.")
+        kinds.append("directory")
     if terminology:
-        return envelope("Review the local terminology matches below.", "terminology", **metadata,
-                        terminology=terminology[:2])
+        results["terminology"] = list({(item["kind"], item["title"]): item for item in terminology}.values())[:2]
+        summaries.append("Review the local terminology matches below.")
+        kinds.append("terminology")
     if citations:
         result = {}
         for sources, _ in citations:
             result.update({source["sha256"]: source for source in sources})
+        results["retrieval"] = citations[-1][1]
         if result:
-            return envelope("See the matching excerpts from the local reference collection.", "evidence",
-                            **metadata, citations=list(result.values())[:4], retrieval=citations[-1][1])
-        return envelope(NO_EVIDENCE, "abstention", **metadata, retrieval=citations[-1][1])
+            results["citations"] = list(result.values())[:4]
+            summaries.append("See the matching excerpts from the local reference collection.")
+            kinds.append("evidence")
+        else:
+            summaries.append(NO_EVIDENCE)
+            kinds.append("abstention")
+    if kinds:
+        return envelope(" ".join(summaries), kinds[0], **metadata, **results)
+    if outcome["calls"]:
+        return envelope("I couldn’t complete the requested lookup. Specify the public place, exact term, or source topic and try again.",
+                        "clarification", **metadata)
     if (DIRECTORY_INTENT.search(clean) and re.search(r"\b(?:near|find|search|list|show|in|around)\b", clean, re.I)):
         return envelope("Choose a city in Find care, or tell me which city to search.", "scope", **metadata)
     if (SOURCE_INTENT.search(clean) and re.search(r"\b(?:medical|health|drug|medication|blood|disease|condition)\b", clean, re.I)):

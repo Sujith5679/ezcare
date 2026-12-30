@@ -104,29 +104,33 @@ def review_fallback(path, kind, pages):
         else:
             page["review_notes"] = ("Review this low-confidence page against the original.",)
 
-    # Scanned tables can lose a decimal or a range separator at a particular
-    # render scale. Try a second scale for one unresolved page, keeping a whole
-    # engine transcription rather than constructing numeric values from fragments.
+    # A bounded alternate render can recover literal text from a scan whose
+    # grayscale pass confused the pixels around decimal points or slashed zeros.
     if kind == "pdf":
         unresolved = next((page for page in pages if uncertain_table(page)), None)
         if unresolved:
-            from .ocr import image_pages
-            try:
-                alternatives = image_pages(path, kind, numbers={unresolved["number"]}, render_factor=.65)
-                if alternatives:
-                    improved = alternatives[0]
-                    numeric, total = table_rows(unresolved)
-                    next_numeric, next_total = table_rows(improved)
-                    if (next_total >= total and next_numeric >= numeric
-                            and intact_ranges(improved) >= intact_ranges(unresolved)
-                            and (next_numeric > numeric or intact_ranges(improved) > intact_ranges(unresolved))
-                            and (improved.get("confidence") or 0) >= .72):
-                        pages[pages.index(unresolved)] = {
-                            **improved, "alternate_lines": tuple(line["text"] for line in unresolved["lines"][:24]),
-                            "review_notes": ("An alternate scan scale recovered more table structure. Check the values against the original.",),
-                        }
-            except (ValueError, OSError, subprocess.TimeoutExpired, ImportError, RuntimeError):
-                pass
+            from .ocr import TesseractOCR, image_pages
+
+            number = unresolved["number"]
+            numeric, total = table_rows(unresolved)
+            ranges = intact_ranges(unresolved)
+            for binary, scale in ((True, 1.3), (False, .65)):
+                try:
+                    candidates = image_pages(path, kind, TesseractOCR(high_contrast_table=binary),
+                                             numbers={number}, render_factor=scale)
+                except (ValueError, OSError, subprocess.TimeoutExpired, ImportError, RuntimeError):
+                    continue
+                improved = candidates[0]
+                next_numeric, next_total = table_rows(improved)
+                next_ranges = intact_ranges(improved)
+                if (next_total >= total and next_numeric >= numeric and next_ranges >= ranges
+                        and (next_numeric > numeric or next_ranges > ranges)
+                        and (improved.get("confidence") or 0) >= .72):
+                    pages[pages.index(unresolved)] = {
+                        **improved, "alternate_lines": tuple(line["text"] for line in unresolved["lines"][:24]),
+                        "review_notes": ("An alternate scan pass recovered more table structure. Check the values against the original.",),
+                    }
+                    break
 
 
 def native(path, kind, numbers=None):

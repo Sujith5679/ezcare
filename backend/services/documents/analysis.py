@@ -142,10 +142,16 @@ def fields(extraction):
                     "ref. range": "range",
                     "ref range": "range",
                     "जांच": "test",
+                    "जाँच": "test",
                     "परीक्षण": "test",
                     "परिणाम": "value",
                     "इकाई": "unit",
                     "संदर्भ सीमा": "range",
+                    "பரிசோதனை": "test",
+                    "முடிவு": "value",
+                    "அலகு": "unit",
+                    "குறிப்பு வரம்பு": "range",
+                    "குறிப்பு வரம்புகள்": "range",
                     "flag": "flag",
                 }
                 names = [mapping.get((m[1] if pipe else m[0]).strip().casefold()) for m in columns]

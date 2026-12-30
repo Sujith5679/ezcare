@@ -1,12 +1,14 @@
 import asyncio
 import hashlib
 import json
+import logging
 import re
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field, StrictBool, field_validator
+from starlette.concurrency import run_in_threadpool
 
 from .. import config
 from ..agents.safety import EMERGENCY, HIGH_RISK, IDENTIFIERS, PERSONAL, normalized
@@ -17,9 +19,9 @@ from ..agents.medical import FOLLOWUP as MEDICAL_FOLLOWUP, explain, glucose_repl
 from ..agents.pressure import pressure_reply
 from ..services.chat_actions import Interaction, expose_cards, interact
 from ..services.chat_privacy import allowed, set_preference
-from ..services.chat_progress import sink
+from ..services.chat_progress import activity, sink
 from ..services.literature import INTENT as LITERATURE_INTENT
-from ..services.speech import windows_voice
+from ..services.speech import MAX_WAV, available_dictation, valid_recording, windows_dictation, windows_voice
 from ..auth.session import get_actor
 from ..database import connect, identifier
 from ..providers.chat import ProviderError
@@ -31,6 +33,7 @@ from .admin import attach as attach_credential, attach_evidence
 from ..services.workspace import professional
 
 router = APIRouter(prefix="/conversations")
+logger = logging.getLogger(__name__)
 pending = set()
 PRIVATE_FOLLOWUP = re.compile(
     r"^(?:(?:is|was) (?:that|it|this) (?:normal|okay|ok|low|high|safe|bad|serious)|"
@@ -73,7 +76,37 @@ def playback(payload: Playback, request: Request):
     audio = windows_voice(payload.text, payload.language, payload.rate)
     if audio is None:
         raise HTTPException(503, "No installed playback voice matches this language.")
-    return Response(content=audio, media_type="audio/wav")
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/dictation")
+def dictation_languages(request: Request):
+    actor = actor_for(request)
+    rate_limit(f"dictation-languages:{actor.owner}", 10, 60)
+    rate_limit("dictation-languages-total", 24, 60)
+    return {"languages": available_dictation()}
+
+
+@router.post("/dictation")
+async def dictation(request: Request, language: Literal["en", "hi", "ta"]):
+    actor = actor_for(request)
+    rate_limit(f"dictation:{actor.owner}", 6, 60)
+    rate_limit("dictation-total", 12, 60)
+    if request.headers.get("content-type") != "audio/wav":
+        raise HTTPException(415, "Choose a PCM WAV recording.")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > MAX_WAV:
+            raise HTTPException(413, "The voice recording is too long.")
+        data.extend(chunk)
+    if not valid_recording(data):
+        raise HTTPException(422, "The voice recording is invalid.")
+    text = await run_in_threadpool(windows_dictation, data, language)
+    if text is None:
+        raise HTTPException(503, "On-device dictation is unavailable for this language.")
+    if not text:
+        raise HTTPException(422, "No clear speech was recognized. Try again or type your message.")
+    return Response(json.dumps({"text": text}), media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/online-assistance")
@@ -199,6 +232,9 @@ async def stream_message(payload, request):
             await events.put({"result": result})
         except HTTPException as error:
             await events.put({"error": str(error.detail), "status": error.status_code})
+        except Exception as error:
+            logger.error("Chat turn failed (%s)", type(error).__name__)
+            await events.put({"error": "The assistant could not complete this reply. Please try again.", "status": 500})
 
     token = sink.set(publish)
     task = asyncio.create_task(run_turn())
@@ -336,6 +372,7 @@ async def answer_message(payload, request, *, streaming=False):
             pending.discard(actor.owner)
 
     # Only general turns that used the primary provider can be included in its later context.
+    activity("finalizing")
     shareable = int(reply["kind"] in {"model", "evidence", "directory"} and reply.get("provider") == config.PROVIDER
                     and (config.PROVIDER != "groq" or cloud_allowed)
                     and not (PRIVATE_INTENT.search(payload.text) or HIGH_RISK.search(payload.text)

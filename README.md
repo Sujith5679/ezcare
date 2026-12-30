@@ -4,7 +4,7 @@ EzCare Simple is a local, fictional-data healthcare PoC. It runs a React interfa
 
 Chat is the first view for guests and patients. Ask to review a report, record a measurement, find a registered doctor, manage an EzCare appointment or schedule a follow-up. Chat and the dashboards use the same records. Doctors and administrators also have a role-specific assistant.
 
-Set `OLLAMA_MEDICAL_MODEL` to the exact tag of your installed model. Chat routes eligible general questions to Groq, medical requests to local MedGemma, and public searches to the appropriate source. **Chat privacy** can keep all chat processing local for the account or guest session. [Tool registry](docs/TOOL_REGISTRY.md) · [Model routing](docs/MODEL_ROUTING.md) · [V0.4.2 implementation](docs/V042_IMPLEMENTATION_REPORT.md)
+Set `OLLAMA_MEDICAL_MODEL` to the exact tag of your installed model. Chat routes eligible general questions to Groq, medical requests to local MedGemma, and public searches to the appropriate source. **Chat privacy** can keep all chat processing local for the account or guest session. [V0.5 Track B closeout](docs/TRACK_B_FINAL_CLOSEOUT.md) · [Tool registry](docs/TOOL_REGISTRY.md) · [Model routing](docs/MODEL_ROUTING.md)
 
 ## Start
 
@@ -37,7 +37,7 @@ Local chat uses an independently managed Ollama service. The launcher starts the
 
 Text PDFs use direct extraction. Printed scans and images use Tesseract with optional PaddleOCR for uncertain pages. Upload up to three attachments totaling 8 MiB, with at most six pages per PDF. The worker checks the document type, resizes large phone photos within a pixel budget and preserves originals. The installed bundle supports English and Hindi OCR. Tamil chat and navigation are available, and Tamil document extraction needs installed Tamil Tesseract data. Handwritten entries require manual review.
 
-Image reports can use a second local model transcription. The comparison reports agreement with OCR values for manual review. Voice playback uses an installed browser or Windows voice. Dictation is available when the browser already has a local recognition pack for the selected language. [Multimodal and voice](docs/MULTIMODAL_AND_VOICE.md)
+Image reports can use a second local model transcription. The comparison reports agreement with OCR values for manual review. Voice playback uses an installed browser or Windows voice. Dictation uses an installed browser recognition pack or the Windows speech recognizer where available. The transcript stays editable in the composer until the user sends it and uses local routing. [Multimodal and voice](docs/MULTIMODAL_AND_VOICE.md)
 
 ## Local workflows
 
@@ -77,7 +77,7 @@ npm.cmd --prefix frontend run build
 .\.venv\Scripts\python.exe -m scripts.evaluate_v02 --output data/v02-evaluation.json
 ```
 
-See the [end-to-end test report](docs/END_TO_END_TEST_REPORT.md) for the Edge workflow, live provider checks and engineering comparisons. The [product checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) maps the current and original requirements.
+See the [V0.5 Track B closeout](docs/TRACK_B_FINAL_CLOSEOUT.md) for the Edge journeys, frozen and supplemental comparisons, and reproducible verification commands. The [product checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) maps the current and original requirements.
 
 The [dataset inventory](DATASET_INVENTORY.md) and [migration report](DATASET_MIGRATION_REPORT.md) record the asset scope and reference provenance. [Dataset preparation](DATASET_PREPARATION.md) covers local processing and held-out isolation. The [model plan](MODEL_TRAINING_PLAN.md) and [gap analysis](GAP_ANALYSIS.md) describe the remaining gates.
 

@@ -1,5 +1,9 @@
 # EzCare Simple product gap analysis
 
+## V0.5 closeout
+
+The [final closeout](docs/TRACK_B_FINAL_CLOSEOUT.md) supersedes the open V0.4.2 engineering items below wherever it reports new evidence. Open release work includes independent clinical and safety validation, broader translated workspace copy and assistive-technology review, representative OCR and handwriting validation, and speech evaluation across languages and physical microphones. External booking and MCP remain separately authorized scope.
+
 ## V0.4.2
 
 Europe PMC returns public bibliographic records. Article-level claim verification and resolving conflicts between publications require a licensed, reviewed evidence workflow. Authorized external booking, remote MCP, working Groq credentials, Tamil OCR data and additional local voice packs remain open. The image second pass reports literal agreement on readable report text. Clinical photography and handwriting remain unevaluated. [V0.4.2 implementation](docs/V042_IMPLEMENTATION_REPORT.md) · [Multimodal and voice](docs/MULTIMODAL_AND_VOICE.md)

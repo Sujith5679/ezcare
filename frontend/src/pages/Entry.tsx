@@ -53,19 +53,19 @@ export function Authentication({ register, signedIn }: { register: boolean; sign
   return <section className="auth card">
     <div className="square-icon"><WorkspaceIcon name="shield" /></div>
     <h1>{t(register ? 'Create an account' : 'Sign in')}</h1>
-    <p className="muted">{register ? 'Choose a patient or doctor account to set up your workspace.' : 'Access your reports, appointments and care team.'}</p>
+    <p className="muted">{t(register ? 'Choose a patient or doctor account to set up your workspace.' : 'Access your reports, appointments and care team.')}</p>
     <form className="form" onSubmit={submit}>
       {register && <label>{t('Display name')}<input name="name" required maxLength={70} autoComplete="name" /></label>}
       <label>{t('Email')}<input name="email" type="email" maxLength={254} required autoComplete="email" /></label>
       <label>{t('Password')}<input name="password" type="password" maxLength={128} minLength={register ? 12 : 1} required autoComplete={register ? 'new-password' : 'current-password'} /></label>
       {register && <label>{t('Account type')}<select name="role" value={role} onChange={event => setRole(event.target.value)}><option value="patient">{t('Patient')}</option><option value="doctor">{t('Doctor')}</option></select>
-        <small>Doctor accounts need a credential review before accepting consultations.</small></label>}
+        <small>{t('Doctor accounts need a credential review before accepting consultations.')}</small></label>}
       {register && role === 'patient' && transferAvailable && <label className="check"><input type="checkbox" name="transfer_guest" value="yes" />
         {t('I consent to saving my guest reports and measurements to this patient account and enabling local record access.')}</label>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button" disabled={busy}>{t(busy ? 'Working…' : register ? 'Create account' : 'Sign in')}</button>
     </form>
-    <p>{register ? 'Already have an account? ' : 'New to EzCare? '}<a href={register ? '#login' : '#register'}>{t(register ? 'Sign in' : 'Create an account')}</a></p>
+    <p>{t(register ? 'Already have an account?' : 'New to EzCare?')}{' '}<a href={register ? '#login' : '#register'}>{t(register ? 'Sign in' : 'Create an account')}</a></p>
     {!register && <a href="#recover">{t('Recover account with a code')}</a>}
   </section>
 }

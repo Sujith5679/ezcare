@@ -2,6 +2,8 @@
 
 [Application registry](../backend/tools/care_registry.py) records handler, authorized roles, input model, result description, consent boundary, write classification and read time budget. [Output schemas](../backend/tools/care_outputs.py) validate handler results. The chat action layer validates forms, reauthorizes execution, and requires confirmation for every registered write. The presentation boundary validates version 1 cards, form fields, action descriptors and browser request payloads. Read timeouts return a recoverable error. Completed writes use durable claims and duplicate confirmations do not repeat the transaction.
 
+V0.5 keeps results from each successful native lookup in a bounded chain. An invalid call gives the model a typed failure status for a retry. When no call succeeds, chat asks for a more specific request. The [closeout](TRACK_B_FINAL_CLOSEOUT.md) records the protocol tests and live Groq terminology chain.
+
 | Feature | Chat | Dashboard | Tool or API | Models and permissions | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
 | General chat, sources, interactions and terminology | Natural language, progress, citations and drug cards | Assistant | `/api/conversations/message`, native public tools, RAG and RxNorm | Automatic Groq routing for eligible questions. Optional local-only mode. Education and retrieval use local evidence. | Live MedGemma and fallback, frozen retrieval, exact alias lookup |

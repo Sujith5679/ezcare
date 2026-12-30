@@ -1,5 +1,9 @@
 # EzCare Simple verification
 
+## V0.5 Track B
+
+The local fictional-data build is ready for owner review. Frozen intent recognition reached 34/34 and the printed OCR repeat scored 30/30. Retrieval precision@3 reached 0.5667, with recall@3 at 0.80 and 22/22 returned citations passing integrity checks. The bounded upload route recovered all nine rows on the three-page scan. The [final closeout](docs/TRACK_B_FINAL_CLOSEOUT.md) records the full validation results, including voice and multilingual limits, remaining credential and clinical dependencies, and the reproduction steps.
+
 ## Track A A1
 
 Read-only checks confirmed 3,355 retrieval proofs, 2,224 held instruction candidates, 18 synthetic engineering fixtures and zero approved medical training examples. The archive similarity screen found a matching excerpt across the historical training and evaluation partitions.

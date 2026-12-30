@@ -81,29 +81,32 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
     <header className="page-heading"><div><h1>{t('Medical records')}</h1>
       <p>{temporary ? 'Review a temporary report.' : 'Upload, review and keep your reports together.'} PDF, PNG or JPEG up to 4 MiB.</p></div></header>
     {error && <p className="error" role="alert">{error} <a href="#dashboard">Patient dashboard</a></p>}
-    {notice && <p role="status" className="notice">{notice}</p>}
+    {notice && <p role="status" className="notice">{t(notice)}</p>}
     <div className="report-layout">
       <aside className="stack">
         <form className="card form" onSubmit={upload}>
           <div className="square-icon"><WorkspaceIcon name="attach" /></div>
           <h2>{t('Upload report')}</h2>
-          <label>Printed report file<input aria-label="Printed report file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
+          <label>{t('Printed report file')}<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
           <label>{t('Language')}<select name="language" key={language} defaultValue={language}>
-            <option value="en">English</option><option value="hi">Hindi and English</option></select></label>
+            <option value="en" lang="en">English</option>
+            <option value="hi">{t('Hindi and English')}</option>
+            <option value="ta">{t('Tamil and English')}</option>
+          </select></label>
           <p className="muted">{temporary ? 'Guest files expire after one hour or when the guest session ends.' :
             'Handwriting is unverified. Files awaiting review expire after 24 hours.'}</p>
           <button className="button" disabled={busy}>{busy ? t('Loading…') : t('Extract text')}</button>
         </form>
-        <div className="card"><h2>Your reports</h2>
-          {!list.length && <p className="muted">No reports uploaded yet.</p>}
+        <div className="card"><h2>{t('Your reports')}</h2>
+          {!list.length && <p className="muted">{t('No reports uploaded yet.')}</p>}
           {list.map(report => <button className="list-button" disabled={busy} key={report.id} onClick={() => void select(report.id)}>
-            <WorkspaceIcon name="file" /><span>{report.label}<small>{temporary ? 'Temporary' : report.saved ? 'Reviewed' : 'Awaiting review'}</small></span>
+            <WorkspaceIcon name="file" /><span>{report.label}<small>{t(temporary ? 'Temporary' : report.saved ? 'Reviewed' : 'Awaiting review')}</small></span>
           </button>)}
         </div>
       </aside>
       <section className="card">
-        {!selected ? <><h2>Transcription</h2><p className="muted">Select a report or extract a new one to review its values and source text.</p></> : <>
-          <div className="section-heading"><h2>{selected.label}</h2><a href={`/api/reports/${selected.id}/original`}>Download original</a></div>
+        {!selected ? <><h2>{t('Transcription')}</h2><p className="muted">Select a report or extract a new one to review its values and source text.</p></> : <>
+          <div className="section-heading"><h2>{selected.label}</h2><a href={`/api/reports/${selected.id}/original`}>{t('Download original')}</a></div>
           <p className="muted">Compare the values with your original copy. Engine scores estimate text recognition quality.</p>
           {selected.dates && selected.dates.length > 0 && <details><summary>Reported dates and source locations</summary>
             <div className="stack">{selected.dates.map((date, index) => <label key={date.page + '.' + date.line}>
@@ -129,7 +132,7 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
               <div className="field-grid">{fields.map(([key, title]) => {
                 const field = finding[key]
                 const editKey = `${index}.${key}`
-                return <label key={key}>{title}<input value={edits[editKey] ?? field?.text ?? ''} maxLength={180} onChange={event => {
+                return <label key={key}>{t(title)}<input value={edits[editKey] ?? field?.text ?? ''} maxLength={180} onChange={event => {
                   updateField(editKey, event.target.value, field?.text || '')
                 }} /><small>{field ? `Original: ${field.text} · page ${field.page}, line ${field.line + 1}${field.confidence == null ? '' : ` · ${Math.round(field.confidence * 100)}% score`}` : 'Not extracted'}</small></label>
               })}</div>
@@ -140,7 +143,7 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
               <summary>Page {page.number} · {page.method.replaceAll('_', ' ')}{page.confidence === null ? '' : ` · ${Math.round(page.confidence * 100)}% score`}</summary>
               {page.review_notes?.map(note => <p className="notice" key={note}>{note}</p>)}
               <pre>{page.lines.map(line => line.text).join('\n')}</pre>
-              {page.alternate_lines?.length ? <details><summary>Alternative OCR transcription</summary><pre>{page.alternate_lines.join('\n')}</pre></details> : null}
+              {page.alternate_lines?.length ? <details><summary>{t('Alternative OCR transcription')}</summary><pre>{page.alternate_lines.join('\n')}</pre></details> : null}
             </details>)}</div>
             <label>{t('Manual transcription from the original')}
               <textarea maxLength={2400} required={selected.manual_review_needed} value={edits.manual_transcription || ''}
@@ -149,7 +152,7 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
             </label>
             <label className="check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> {t('I reviewed this transcription against the original.')}</label>
             <div className="actions"><button className="button" disabled={!confirmed || busy}>{t(temporary ? 'Save temporary corrections' : 'Save reviewed report')}</button>
-              <button className="button danger" type="button" disabled={busy} onClick={() => void remove(selected.id)}>Delete report</button></div>
+              <button className="button danger" type="button" disabled={busy} onClick={() => void remove(selected.id)}>{t('Delete report')}</button></div>
           </form>
         </>}
       </section>

@@ -238,6 +238,7 @@ ALIASES = {
     "anaemia": "anemia", "paracetamol": "acetaminophen", "tuberculosis": "tuberculosis tb",
     "நீரிழிவு": "diabetes", "உயர் இரத்த அழுத்தம்": "hypertension", "மதுமேகம்": "diabetes",
     "रक्तचाप": "blood pressure", "मधुमेह": "diabetes", "रक्त शर्करा": "glucose blood sugar",
+    "अस्थमा": "asthma", "ஆஸ்துமா": "asthma", "रक्ताल्पता": "anemia", "இரத்த சோகை": "anemia",
 }
 
 
@@ -246,7 +247,7 @@ PUBLIC_TOPICS = frozenset((*ALIASES, *ALIASES.values(), "asthma", "hypertension"
 
 def compound_parts(text):
     parts = [part.strip(" ?.!,") for part in re.split(r"\band\b|\s+(?:மற்றும்|और)\s+|;", text, maxsplit=1, flags=re.I)]
-    return parts if len(parts) == 2 and all(terms(part) for part in parts) else []
+    return parts if len(parts) == 2 and all(terms(rewrite(part)) for part in parts) else []
 
 
 def rewrite(text):
@@ -256,8 +257,9 @@ def rewrite(text):
 
 
 def query_paths(text, purpose):
-    parts = compound_parts(text) if purpose == "education" else []
-    alternatives = [rewrite(part) for part in parts or [text]] if purpose != "interaction" else []
+    expanded = rewrite(text)
+    parts = compound_parts(expanded) if purpose == "education" else []
+    alternatives = [expanded, *parts] if purpose != "interaction" else []
     return list(dict.fromkeys([text, *alternatives]))
 
 
@@ -277,16 +279,18 @@ def catalog(path, modified, proof, proof_modified, generation, book):
 
 
 def acceptable(source, wanted, purpose, published_after, semantic=None):
-    if (purpose == "guideline" and "guideline" not in source["kind"].casefold()
-            or published_after and (source.get("published_on") or "") < published_after):
+    if not wanted or (published_after and (source.get("published_on") or "") < published_after):
         return False
     body = source["excerpt"]
-    combined = set(re.findall(r"[a-z][a-z0-9-]{2,}", f"{source['title']} {body}".casefold()))
+    title = set(terms(source["title"]))
+    if purpose == "guideline":
+        return "guideline" in source["kind"].casefold() and bool(wanted & title)
+    combined = set(re.findall(r"[a-z][a-z0-9-]{2,}", body.casefold())) | title
     overlap = len(wanted & combined)
     if purpose == "interaction":
         return len(wanted) >= 2 and overlap == len(wanted) and bool(re.search(r"\binteract\w*\b", body, re.I))
     return overlap >= min(2, len(wanted)) or (
-        purpose == "education" and len(wanted) > 1 and semantic is not None and semantic >= .69
+        purpose == "education" and overlap > 0 and semantic is not None and semantic >= .69
     )
 
 
@@ -294,13 +298,16 @@ def opposing_pair(sources, wanted):
     """Flag literal opposite wording across documents. Leave interpretation to the reader."""
     claims = {}
     for source in sources:
-        for raw in re.split(r"[.!?;]", source["excerpt"]):
+        for raw in re.split(r"(?<=[.!?])\s+|\n+", source["excerpt"]):
             statement = " ".join(raw.casefold().split()).strip(" ,:")
+            if re.search(r"\b(?:not only|not necessarily|unless|may|might)\b", statement):
+                continue
             statement = re.sub(r"\b(does|do|did|is|are|was|were|has|have|can|could|should)n['’]t\b",
                                r"\1 not",statement)
             statement = re.sub(r"\bcannot\b","can not",statement)
-            negatives = re.findall(r"\b(?:do not|does not|did not|not|never)\b", statement)
-            key = re.sub(r"\s+(?:do not|does not|did not|not|never)\s+", " ", statement)
+            negatives = re.findall(r"\b(?:not|never)\b", statement)
+            key = re.sub(r"\bdoes not ([a-z]+)\b", lambda match: match[1] + "s", statement)
+            key = re.sub(r"\b(?:do not|not|never)\s+", "", key).rstrip(".!?")
             if len(negatives) > 1 or len(key.split()) < 5 or not wanted.intersection(terms(key)):
                 continue
             direction = bool(negatives)
@@ -361,7 +368,8 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
                             name = f"{generation}:{key}"
                             bank[name] = source
                             title_hits = len(path_wanted & set(terms(source["title"])))
-                            ranked.append(dict(id=name, body=source["excerpt"], score=score + title_hits * 3))
+                            ranked.append(dict(id=name, body=f"{source['title']}\n{source['excerpt']}",
+                                               score=score + title_hits * 3))
                     rankings[f"{generation}:bm25:{i}"] = sorted(ranked, key=lambda row: -row["score"])
         except (OSError, KeyError, ValueError, sqlite3.Error):
             continue
@@ -381,7 +389,7 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
             if source and acceptable(source, token_set if purpose == "interaction" else wanted, purpose, published_after):
                 name = f"local:{key}"
                 bank[name] = source
-                local.append(dict(id=name, score=score, body=source["excerpt"]))
+                local.append(dict(id=name, score=score, body=f"{source['title']}\n{source['excerpt']}"))
                 vectors.append(vector)
         rankings["local:bm25"] = local
         if local:
@@ -412,13 +420,14 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
                             continue
                         name = f"{generation}:{key}"
                         bank[name] = source
-                        ranked.append(dict(id=name, body=source["excerpt"], score=score))
+                        ranked.append(dict(id=name, body=f"{source['title']}\n{source['excerpt']}", score=score))
                 rankings[f"dense:{i}"] = sorted(ranked, key=lambda row: -row["score"])[:30]
             order = fuse(rankings)
             if any(name.startswith("dense:") for name in rankings):
                 mode = "hybrid"
             if order and not cancelled() and time.monotonic() < timeout:
-                order = rerank(order, query, cross_score, min(10, len(order)), min(8, timeout - time.monotonic()))
+                order = rerank(order, rewrite(query), cross_score, min(10, len(order)),
+                               min(8, timeout - time.monotonic()))
                 mode = "hybrid_reranked"
         except (OSError, ImportError, RuntimeError, ValueError, AttributeError):
             pass
@@ -432,15 +441,19 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
         return conflict, f"{mode}_conflict"
     priority = []
     if purpose == "education":
-        for part in compound_parts(query):
-            wanted_part = set(terms(rewrite(part)))
+        for part in compound_parts(rewrite(query)):
+            wanted_part = set(terms(part))
             match = next((item for item in ranked if wanted_part.intersection(terms(item["title"]))), None)
             if match:
                 priority.append(match)
     results, spans, context_chars = {}, set(), 0
+    source_sections = set()
     fingerprints = []
     for item in [*cards, *priority, *ranked]:
         if item["document"] in results or item["sha256"] in spans or context_chars + len(item["excerpt"]) > 4100:
+            continue
+        section = (item["url"].split("#", 1)[0], " ".join(item["title"].casefold().split()))
+        if section in source_sections:
             continue
         words = re.findall(r"\w+",item["excerpt"].casefold())
         blocks = set(zip(words,words[1:],words[2:],words[3:]))
@@ -449,6 +462,7 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
         results[item["document"]] = item
         fingerprints.append(blocks)
         spans.add(item["sha256"])
+        source_sections.add(section)
         context_chars += len(item["excerpt"])
         if len(results) == 3:
             break

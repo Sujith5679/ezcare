@@ -16,6 +16,7 @@ import tempfile
 import time
 from collections import defaultdict
 from pathlib import Path
+from statistics import median
 from typing import Protocol
 
 from .limits import DocumentError, OCR_EDGE, check_dimensions
@@ -28,12 +29,12 @@ def table_groups(groups):
         heads = [
             i
             for i, w in enumerate(ordered)
-            if w["text"].casefold() in {"test", "analyte", "जांच", "परीक्षण"}
+            if w["text"].casefold() in {"test", "analyte", "जांच", "जाँच", "परीक्षण", "பரிசோதனை"}
         ]
         for a, b in zip(heads, heads[1:], strict=False):
             labels = {w["text"].casefold() for w in ordered[a:b]}
-            if not labels.intersection({"result", "value", "परिणाम"}) or not labels.intersection(
-                {"unit", "units", "इकाई"}
+            if not labels.intersection({"result", "value", "परिणाम", "முடிவு"}) or not labels.intersection(
+                {"unit", "units", "इकाई", "அலகு"}
             ):
                 continue
             left = int(ordered[b - 1]["left"]) + int(ordered[b - 1]["width"])
@@ -62,10 +63,27 @@ def table_groups(groups):
 
 def table_header(words):
     labels = {word["text"].casefold().strip("|:") for word in words}
-    return (bool(labels & {"test", "analyte", "parameter", "investigation"})
-            and bool(labels & {"result", "results", "value"})
-            and bool(labels & {"unit", "units"})
-            and bool(labels & {"range", "interval", "reference"}))
+    return (bool(labels & {"test", "analyte", "parameter", "investigation", "जांच", "जाँच", "परीक्षण", "பரிசோதனை"})
+            and bool(labels & {"result", "results", "value", "परिणाम", "முடிவு"})
+            and bool(labels & {"unit", "units", "इकाई", "அலகு"})
+            and bool(labels & {"range", "interval", "reference", "संदर्भ", "குறிப்பு", "வரம்பு"}))
+
+
+def align_table_lines(groups):
+    """Restore horizontal rows when segmentation has read down table columns."""
+    fragments = []
+    for words in groups.values():
+        height = median(int(word["height"]) for word in words)
+        centre = median(int(word["top"]) + int(word["height"]) / 2 for word in words)
+        fragments.append((centre, height, words))
+    rows = []
+    for centre, height, words in sorted(fragments, key=lambda fragment: fragment[0]):
+        if not rows or centre - rows[-1][0] > max(3, min(rows[-1][1], height) * .60):
+            rows.append((centre, height, list(words)))
+        else:
+            rows[-1][2].extend(words)
+    aligned = {(1, 1, index): row[2] for index, row in enumerate(rows, 1)}
+    return aligned if any(table_header(words) for words in aligned.values()) else groups
 
 
 class OCRAdapter(Protocol):
@@ -87,7 +105,7 @@ def executable():
 
 
 class TesseractOCR:
-    def __init__(self, language=None):
+    def __init__(self, language=None, *, high_contrast_table=False):
         self.binary = executable()
         if self.binary is None:
             raise DocumentError("ocr_unavailable")
@@ -96,6 +114,7 @@ class TesseractOCR:
         if not re.fullmatch(r"(?:eng|hin|tam)(?:\+(?:eng|hin|tam))?", self.language):
             raise ValueError("OCR language not allowlisted")
         self.environment = {**os.environ, "OMP_THREAD_LIMIT": "1", "OMP_NUM_THREADS": "1"}
+        self.high_contrast_table = high_contrast_table
 
     def run(self, image, *options, timeout=8):
         result = subprocess.run(
@@ -174,7 +193,8 @@ class TesseractOCR:
         has_exif_rotation = image.getexif().get(274, 1) != 1
         image = ImageOps.exif_transpose(image).convert("RGB")
         original = image.size
-        image.thumbnail((OCR_EDGE, OCR_EDGE), Image.Resampling.LANCZOS)
+        edge = 3250 if self.high_contrast_table else OCR_EDGE
+        image.thumbnail((edge, edge), Image.Resampling.LANCZOS)
         width, height = image.size
         skew = 0.0
         with tempfile.TemporaryDirectory(prefix="ocr-", dir=temp_parent) as home:
@@ -188,12 +208,14 @@ class TesseractOCR:
                 oriented = oriented.resize(
                     tuple(round(v * scale) for v in oriented.size), Image.Resampling.LANCZOS
                 )
-            grayscale = ImageOps.autocontrast(ImageOps.grayscale(oriented)).filter(
-                ImageFilter.MedianFilter(3)
-            )
-            skew = float(deskew_angle(grayscale))
-            if skew:
-                grayscale = grayscale.rotate(skew, resample=Image.Resampling.BICUBIC, fillcolor=255)
+            grayscale = ImageOps.autocontrast(ImageOps.grayscale(oriented))
+            if self.high_contrast_table:
+                grayscale = grayscale.point(lambda pixel: 255 if pixel >= 130 else 0)
+            else:
+                grayscale = grayscale.filter(ImageFilter.MedianFilter(3))
+                skew = float(deskew_angle(grayscale))
+                if skew:
+                    grayscale = grayscale.rotate(skew, resample=Image.Resampling.BICUBIC, fillcolor=255)
             path = home / "prepared.png"
             grayscale.save(path, dpi=(300, 300))
             timings["preprocessing"] = round((time.monotonic() - before_preprocess) * 1000, 2)
@@ -216,6 +238,12 @@ class TesseractOCR:
             split_header = table_header(word for words in groups.values() for word in words) and not any(
                 table_header(words) for words in groups.values()
             )
+            aligned = False
+            if split_header and (self.high_contrast_table or self.language != "eng"):
+                combined = align_table_lines(groups)
+                aligned = combined is not groups
+                groups = combined
+                split_header = not aligned
             if split_header or len(groups) <= 3 or (page_score is not None and page_score < .76):
                 dense_layout, score = recognize("6")
                 # Select a whole transcription, never stitch competing OCR values.
@@ -310,8 +338,8 @@ class TesseractOCR:
                     *(["bounded_photo_downscale"] if original != (width, height) else []),
                     "grayscale",
                     "autocontrast",
-                    "median_filter",
-                    "bounded_deskew",
+                    *(["binary_table_page"] if self.high_contrast_table else ["median_filter", "bounded_deskew"]),
+                    *(["geometry_aligned_table_rows"] if aligned else []),
                     "bounded_small_text_upscale",
                     *(["alternate_page_segmentation"] if retried else []),
                     *(["bounded_orientation_word_score_probe"] if orientation_probe else []),
@@ -322,13 +350,13 @@ class TesseractOCR:
             }
 
 
-def deskew_angle(grayscale):
+def deskew_angle(grayscale, angles=(-5, -4, -2, 0, 2, 4, 5)):
     from PIL import Image
 
     thumb = grayscale.copy()
     thumb.thumbnail((650, 650))
     scores = []
-    for angle in (-5, -4, -2, 0, 2, 4, 5):
+    for angle in angles:
         sample = thumb.rotate(angle, resample=Image.Resampling.BILINEAR, fillcolor=255)
         margin = round(min(sample.size) * 0.06)
         rows = sample.crop((margin, margin, sample.width-margin, sample.height-margin))

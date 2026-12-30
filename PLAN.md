@@ -1,5 +1,12 @@
 # EzCare Simple plan
 
+## V0.5 Track B closeout
+
+1. Reproduce the V0.4.2 benchmarks and keep the fixtures and judgments fixed.
+2. Close local workflow, evidence, OCR, dictation and primary interface gaps through the existing chat, report and workspace routes.
+3. Verify role, consent, exact-revision approval, cancellation and recovery on an isolated fictional database. Run the existing Edge journeys and the added microphone and keyboard checks.
+4. Freeze the local PoC for owner review after verification. Record any asset, credential, evaluation and release dependencies in the [closeout](docs/TRACK_B_FINAL_CLOSEOUT.md).
+
 ## V0.4.2
 
 1. Add server-owned online consent, guarded routing and progressive chat events. Verify local care and model fallback.

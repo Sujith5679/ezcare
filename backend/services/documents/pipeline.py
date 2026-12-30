@@ -23,9 +23,12 @@ async def extract(path: Path, mime: str, *, language=None) -> Extraction:
     if config.OCR.is_file():
         environment["EZCARE_TESSERACT_PATH"] = str(config.OCR)
     if language == "hi":
-        environment.update(EZCARE_OCR_ENGINE="tesseract",EZCARE_OCR_LANGUAGES="eng+hin")
+        environment.update(EZCARE_OCR_ENGINE="tesseract", EZCARE_OCR_LANGUAGES="eng+hin")
     elif language == "ta":
-        environment.update(EZCARE_OCR_ENGINE="tesseract",EZCARE_OCR_LANGUAGES="eng+tam")
+        environment.update(EZCARE_OCR_ENGINE="tesseract", EZCARE_OCR_LANGUAGES="tam+eng")
+        optional = config.DATA / "ocr-tamil"
+        if all((optional / f"{code}.traineddata").is_file() for code in ("tam", "eng", "osd")):
+            environment.setdefault("TESSDATA_PREFIX", str(optional))
     process = subprocess.Popen(
         [sys.executable, "-m", "backend.services.documents.worker", str(path), mime],
         stdin=subprocess.PIPE,

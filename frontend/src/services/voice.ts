@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Language } from './translations'
+import { api } from './api'
+import { maxRecordingSeconds, recordingWave } from './recording'
 
 const locales = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN' }
 export const spokenLanguage = (text: string, fallback: Language): Language =>
   /[\u0b80-\u0bff]/.test(text) ? 'ta' : /[\u0900-\u097f]/.test(text) ? 'hi' : fallback
 
-type Recognition = EventTarget & { processLocally: boolean; lang: string; start(): void; abort(): void }
+type Recognition = EventTarget & { processLocally: boolean; lang: string; start(): void; stop(): void; abort(): void }
 type RecognitionFactory = {
   new (): Recognition
   available(options: { langs: string[]; processLocally: true }): Promise<string>
@@ -18,60 +20,114 @@ function recognition() {
   return typeof candidate?.available === 'function' ? candidate : undefined
 }
 
-export function useDictation() {
-  const [active, setActive] = useState(false)
+export function useDictation(authenticated: boolean) {
+  const [phase, setPhase] = useState<'idle' | 'starting' | 'listening' | 'transcribing'>('idle')
   const [notice, setNotice] = useState('')
-  const current = useRef<Recognition | null>(null)
-  const sequence = useRef(0)
+  const current = useRef<{ controller: AbortController; stop?: () => void; release?: () => void } | null>(null)
+  const canRecord = typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof MediaRecorder !== 'undefined'
 
   function abort() {
-    sequence.current++
-    current.current?.abort()
+    const session = current.current
     current.current = null
+    session?.controller.abort()
+    session?.release?.()
   }
 
   useEffect(() => () => abort(), [])
 
   async function record(language: Language, complete: (text: string) => void) {
-    const ticket = ++sequence.current
+    abort()
+    const session: NonNullable<typeof current.current> = { controller: new AbortController() }
+    current.current = session
+    const { signal } = session.controller
+    function finish(message = '') {
+      if (signal.aborted) return
+      abort()
+      setPhase('idle')
+      setNotice(message)
+    }
     setNotice('')
-    setActive(true)
+    setPhase('starting')
+    const unavailable = 'On-device dictation is unavailable for this language.'
+    const noSpeech = 'No clear speech was recognized. Try again or type your message.'
     try {
       const factory = recognition()
       const lang = locales[language]
-      if (!factory || await factory.available({ langs: [lang], processLocally: true }) !== 'available') {
-        if (ticket === sequence.current) setNotice('On-device dictation is unavailable for this language.')
+      const browserLocal = await factory?.available({ langs: [lang], processLocally: true }).catch(() => '')
+      if (signal.aborted) return
+      if (factory && browserLocal === 'available') {
+        const browser = new factory()
+        if (!('processLocally' in browser)) { finish(unavailable); return }
+        const stop = () => { browser.stop(); setPhase('transcribing') }
+        const deadline = window.setTimeout(stop, maxRecordingSeconds * 1000)
+        session.release = () => { window.clearTimeout(deadline); browser.abort() }
+        session.stop = stop
+        browser.processLocally = true
+        browser.lang = lang
+        let text = ''
+        browser.addEventListener('result', event => {
+          const results = (event as Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }).results
+          text = Array.from(results).filter(result => result.isFinal).map(result => result[0].transcript).join(' ').trim()
+        })
+        browser.addEventListener('error', () => finish('Dictation could not use the local microphone or speech pack.'))
+        browser.addEventListener('end', () => {
+          if (signal.aborted) return
+          finish(text ? '' : noSpeech)
+          if (text) complete(text)
+        })
+        browser.start()
+        setPhase('listening')
         return
       }
-      if (ticket !== sequence.current) return
-      const session = new factory()
-      if (!('processLocally' in session)) throw new Error('Local recognition unavailable')
-      current.current = session
-      session.processLocally = true
-      session.lang = lang
-      session.addEventListener('result', event => {
-        if (ticket !== sequence.current) return
-        const results = (event as Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }).results
-        const text = Array.from(results).filter(result => result.isFinal).map(result => result[0].transcript).join(' ').trim()
-        if (text) complete(text)
+      if (!canRecord) { finish(unavailable); return }
+      if (!authenticated) await api('/guest', { method: 'POST', signal })
+      const { languages } = await api<{ languages: string[] }>('/conversations/dictation', { signal })
+      if (!languages.includes(language)) { finish(unavailable); return }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, autoGainControl: false, noiseSuppression: false, echoCancellation: false },
       })
-      session.addEventListener('error', () => {
-        if (ticket === sequence.current) setNotice('Dictation could not use the local microphone or speech pack.')
-      })
-      session.addEventListener('end', () => {
-        if (ticket === sequence.current) { current.current = null; setActive(false) }
-      })
-      session.start()
-    } catch {
-      if (ticket === sequence.current) {
-        setNotice('On-device dictation is unavailable for this language.')
-        current.current = null
+      const closeMic = () => stream.getTracks().forEach(track => track.stop())
+      if (signal.aborted) { closeMic(); return }
+      session.release = closeMic
+      const microphone = new MediaRecorder(stream)
+      const chunks: Blob[] = []
+      microphone.addEventListener('dataavailable', event => { if (event.data.size) chunks.push(event.data) })
+      microphone.addEventListener('error', () => finish('Dictation could not use the local microphone or speech pack.'))
+      microphone.addEventListener('stop', async () => {
+        closeMic()
+        window.clearTimeout(deadline)
+        if (signal.aborted) return
+        setPhase('transcribing')
+        try {
+          const wave = await recordingWave(chunks)
+          const response = await fetch('/api/conversations/dictation?language=' + language, {
+            method: 'POST', credentials: 'same-origin', signal,
+            headers: { 'Content-Type': 'audio/wav' }, body: wave,
+          })
+          if (response.status === 503) { finish(unavailable); return }
+          if (!response.ok) { finish(noSpeech); return }
+          const { text } = await response.json() as { text: string }
+          if (!signal.aborted) { finish(); complete(text) }
+        } catch { finish(noSpeech) }
+      }, { once: true })
+      const stop = () => { if (microphone.state !== 'inactive') microphone.stop() }
+      const deadline = window.setTimeout(stop, maxRecordingSeconds * 1000)
+      session.stop = stop
+      session.release = () => { window.clearTimeout(deadline); stop(); closeMic() }
+      microphone.start()
+      setPhase('listening')
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        finish('Microphone access was denied. Allow it in your browser or type your message.')
+      } else {
+        finish(unavailable)
       }
-    } finally {
-      if (ticket === sequence.current && !current.current) setActive(false)
     }
   }
-  return { supported: Boolean(recognition()), active, notice, cancel: () => { abort(); setActive(false) }, record }
+  return {
+    supported: Boolean(recognition()) || canRecord, active: phase !== 'idle', phase, notice, record,
+    stop: () => current.current?.stop?.(), cancel: () => { abort(); setPhase('idle') },
+  }
 }
 
 export function usePlayback() {
