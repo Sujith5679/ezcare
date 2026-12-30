@@ -1,12 +1,16 @@
 # EzCare Simple roadmap
 
-## V0.5 Track B owner review
+## V0.5.0 Track B freeze
 
-The local fictional-data PoC is at the application freeze review. The [Track B final closeout](docs/TRACK_B_FINAL_CLOSEOUT.md) records the final measurements, verification commands and open boundaries. Clinical validation, release identity controls, real-world handwriting and speech evaluation, external appointment services and model research each require a separate owner decision.
+Track B closes with the standalone, loopback-only fictional-data research PoC at `v0.5.0`. The release retains chat, consented records, internal appointments, clinician-reviewed drafts, reference retrieval, OCR and local voice. Independent clinical validation, production identity controls, handwriting and speech evaluation, and external care integrations remain future gates. [Final closeout and recovery](docs/TRACK_B_FINAL_CLOSEOUT.md)
+
+## Track A paused after A1
+
+The A1 audit and feasibility report are complete. The owner can resume at section 4, step 1 after authorizing the independent synthetic mechanics experiment. Confirm no-charge resources and private checkpoint storage, then pin the selected model, stack, seed and frozen synthetic split. The first trial is text-only. There are zero medical records approved for training. [Resumption preflight](docs/TRACK_A_A1_FEASIBILITY.md#4-proposed-qlora-mechanics-experiment) · [Dataset eligibility](docs/TRACK_A_A1_DATASET_AUDIT.md)
 
 ## V0.4.2 historical gates
 
-The seven implementation phases and measured coverage are recorded in the [V0.4.2 report](docs/V042_IMPLEMENTATION_REPORT.md). Remaining gates include a working authorized Groq credential, speech assets and physical microphone evaluation, more varied scanned and handwritten reports, broader medical evidence evaluation and independent clinical and safety review. External appointment availability and MCP require a named, authorized integration.
+At V0.4.2 the live Groq run was credential-blocked. Other open gates included physical microphone evaluation, speech assets, representative scans and handwriting, and clinical and evidence review. See the current V0.5.0 closeout for the verified replacement credential and later results. [V0.4.2 report](docs/V042_IMPLEMENTATION_REPORT.md)
 
 ## V0.4.1 Track B follow-through
 
@@ -23,7 +27,7 @@ The local chat-first workspace covers in-app scheduling, consented records, symp
 - The admin workspace provides account, credential, system and operational activity views with loopback access. Consent is enforced on patient and clinical record reads.
 - The [completion checklist](docs/PRODUCT_COMPLETION_CHECKLIST.md) and [end-to-end test report](docs/END_TO_END_TEST_REPORT.md) show the current results. [Gap analysis](GAP_ANALYSIS.md) tracks remaining scope.
 
-## Remaining product and verification work
+## Deferred product and verification work
 
 | Priority | Area | Acceptance evidence |
 | --- | --- | --- |

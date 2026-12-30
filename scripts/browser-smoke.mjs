@@ -176,20 +176,6 @@ try {
     await setMicrophone('denied')
     await submit('Dictate')
     await waitText('Microphone access was denied.')
-    await evaluate(`(() => {
-      window.voiceProbe = null
-      const fetchOriginal = window.fetch.bind(window)
-      window.fetch = async (path, options) => {
-        const response = await fetchOriginal(path, options)
-        if (typeof path === 'string' && path.startsWith('/api/conversations/dictation?')) {
-          const audio = new Int16Array(options.body, 44)
-          let peak = 0
-          for (const sample of audio) peak = Math.max(peak, Math.abs(sample))
-          window.voiceProbe = { status: response.status, frames: audio.length, peak }
-        }
-        return response
-      }
-    })()`)
     await setMicrophone('granted')
     await submit('Dictate')
     await waitText('Listening on this device')
@@ -201,7 +187,7 @@ try {
         .find(text => /No clear speech|On-device dictation is unavailable|could not use the local microphone/.test(text))
       return transcript || notice ? { transcript, notice } : null
     })()`), 'local transcript or speech feedback in composer')
-    assert(voiceOutcome.transcript, JSON.stringify({ notice: voiceOutcome.notice, capture: await evaluate('window.voiceProbe') }))
+    assert(voiceOutcome.transcript, voiceOutcome.notice || 'Local transcript missing')
     assert.equal(await evaluate('document.querySelectorAll(".thread article.bubble").length'), 0)
     console.log('English virtual microphone transcript:', JSON.stringify(voiceOutcome.transcript))
     await formValue('textarea[aria-label=Message]', 'I cannot breathe')

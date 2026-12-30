@@ -1,14 +1,14 @@
 # EzCare Simple verification
 
-## V0.5 Track B
+## V0.5.0 Track B closed
 
-The local fictional-data build is ready for owner review. Frozen intent recognition reached 34/34 and the printed OCR repeat scored 30/30. Retrieval precision@3 reached 0.5667, with recall@3 at 0.80 and 22/22 returned citations passing integrity checks. The bounded upload route recovered all nine rows on the three-page scan. The [final closeout](docs/TRACK_B_FINAL_CLOSEOUT.md) records the full validation results, including voice and multilingual limits, remaining credential and clinical dependencies, and the reproduction steps.
+Application development is frozen at the standalone, loopback-only fictional-data research PoC. The release rerun passed 51 backend tests, eight frontend tests and the production build. Track B's frozen results were 34/34 intents, 30/30 printed OCR rows on the serial repeat, 0.5667 retrieval precision@3, 0.80 recall@3 and 22/22 citation integrity. Concurrent OCR scored 26/30. English speech recognition matched 1/3 synthesized phrases exactly. Clinical safety, complete multilingual coverage and clinical accuracy remain unvalidated. [Final closeout](docs/TRACK_B_FINAL_CLOSEOUT.md)
 
-## Track A A1
+## Track A paused after A1
 
 Read-only checks confirmed 3,355 retrieval proofs, 2,224 held instruction candidates, 18 synthetic engineering fixtures and zero approved medical training examples. The archive similarity screen found a matching excerpt across the historical training and evaluation partitions.
 
-The 27B Multimodal QLoRA proposal requires a confirmed no-charge GPU with at least 24 GB nominal VRAM for the first short text run. MedGemma 2 E4B is the preferred fallback. A1 is ready for owner review before any dataset preparation or experiment. [Dataset audit](docs/TRACK_A_A1_DATASET_AUDIT.md) · [Feasibility and evaluation plans](docs/TRACK_A_A1_FEASIBILITY.md)
+The next authorized session starts with an owner decision on the synthetic text mechanics experiment, then section 4, step 1 of the A1 feasibility report. Preflight confirms zero charge, hardware, exact versions, model terms and private checkpoint storage before acquiring weights or running an experiment. The preferred 27B Multimodal trial requires a confirmed no-charge GPU with at least 24 GB nominal VRAM. MedGemma 2 E4B is the preferred smaller fallback. [Dataset audit](docs/TRACK_A_A1_DATASET_AUDIT.md) · [Exact resumption point](docs/TRACK_A_A1_FEASIBILITY.md#4-proposed-qlora-mechanics-experiment)
 
 ## V0.4.2
 

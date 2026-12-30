@@ -1,10 +1,17 @@
 # EzCare Simple product gap analysis
 
-## V0.5 closeout
+## V0.5.0 freeze boundaries
 
-The [final closeout](docs/TRACK_B_FINAL_CLOSEOUT.md) supersedes the open V0.4.2 engineering items below wherever it reports new evidence. Open release work includes independent clinical and safety validation, broader translated workspace copy and assistive-technology review, representative OCR and handwriting validation, and speech evaluation across languages and physical microphones. External booking and MCP remain separately authorized scope.
+The frozen release supports local research with fictional data. The entries below this section retain their historical status. [Final closeout and latest measurements](docs/TRACK_B_FINAL_CLOSEOUT.md)
 
-## V0.4.2
+| Area | Verified at closeout | Remaining boundary |
+| --- | --- | --- |
+| OCR | Frozen printed rows scored 30/30 serially and 26/30 with concurrent CPU-heavy work. The three-page upload scored 9/9. One Hindi and one Tamil fixture passed their expected value, unit and range. | Sustained-load reliability, representative handwriting and camera images, and multilingual clinical document coverage require separate evaluation. |
+| Voice and accessibility | Edge exercised keyboard navigation, accessibility tree, microphone denial, an English virtual microphone and playback. SAPI matched 1/3 synthesized English phrases exactly. | Physical microphones, Hindi and Tamil speech assets, and hands-on screen-reader testing remain open. Some workspace forms, backend errors and evidence text are still English. |
+| Evidence and clinical workflows | Live Groq, local MedGemma, source citations and the fictional clinician-approval journey passed. | Independent clinical and safety evaluation, reviewed evidence entailment, privacy and governance review, and doctor/admin MFA remain release gates. |
+| External scope and Track A | Local workflows and read-only public lookup are available. Track A completed its A1 audit and feasibility review. | External booking and remote MCP require separate authorization. Resume Track A at the owner-approved synthetic text preflight in section 4, step 1. [A1 feasibility](docs/TRACK_A_A1_FEASIBILITY.md#4-proposed-qlora-mechanics-experiment) |
+
+## V0.4.2 historical findings
 
 Europe PMC returns public bibliographic records. Article-level claim verification and resolving conflicts between publications require a licensed, reviewed evidence workflow. Authorized external booking, remote MCP, working Groq credentials, Tamil OCR data and additional local voice packs remain open. The image second pass reports literal agreement on readable report text. Clinical photography and handwriting remain unevaluated. [V0.4.2 implementation](docs/V042_IMPLEMENTATION_REPORT.md) · [Multimodal and voice](docs/MULTIMODAL_AND_VOICE.md)
 
