@@ -37,7 +37,7 @@ def widgets(reader):
         field = checked(ref.get_object())
         field_type = field.get("/FT", field_type)
         if field_type and field_type not in TYPES:
-            raise DocumentError("pdf_active")
+            raise DocumentError("pdf_form")
         label = literal(field.get("/T")) or label
         value = literal(field.get("/V"))
         # Inherited parent values for widgets in a radio/select/text field.

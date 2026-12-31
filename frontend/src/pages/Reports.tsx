@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { WorkspaceIcon } from '../components/Icon'
-import { api, cancelUpload, errorText, type FieldName, type Report, type ReportSummary } from '../services/api'
+import { api, cancelUpload, errorText, type FieldName, type Located, type Report, type ReportSummary } from '../services/api'
 import { useLanguage } from '../services/Language'
 
 const fields: [FieldName, string][] = [
   ['test_name', 'Test'], ['value', 'Value'], ['unit', 'Unit'], ['reference_range', 'Report range'], ['report_flag', 'Flag'],
 ]
+const literal = (part?: Located | null) => part ? [part.text, ...(part.continuations ?? []).map(line => line.text)].join('\n') : ''
 
 export function Reports({ temporary = false, profile, reportId }: { temporary?: boolean; profile?: string; reportId?: string }) {
   const {language,t} = useLanguage()
@@ -16,6 +17,7 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [progress, setProgress] = useState('')
   const index = '/reports' + (profile ? `?profile=${encodeURIComponent(profile)}` : '')
   const uploadRequest = useRef<{ controller: AbortController; batch: string } | null>(null)
   function stopExtraction() {
@@ -62,13 +64,23 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
     const batch = crypto.randomUUID().replaceAll('-', '')
     uploadRequest.current = { controller, batch }
     query.set('batch', batch)
+    setProgress('Waiting for local extraction…')
+    const timer = window.setInterval(() => {
+      void api<{ page?: number; pages?: number; phase?: string }>(
+        '/conversations/attachment-progress/' + batch, { signal: controller.signal }
+      ).then(event => {
+        if (event.page && uploadRequest.current?.batch === batch) {
+          setProgress(`${event.phase === 'ocr' ? 'Read scanned page' : 'Checked page'} ${event.page} of ${event.pages}.`)
+        }
+      }).catch(() => {})
+    }, 800)
     try {
       if (temporary) await api('/guest', { method: 'POST' })
       show(await api<Report>('/reports?'+query, { method: 'POST', body, signal: controller.signal }))
       form.reset()
       await load()
     } catch (failure) { setError(controller.signal.aborted ? 'Extraction cancelled.' : errorText(failure)) }
-    finally { uploadRequest.current = null; setBusy(false) }
+    finally { window.clearInterval(timer); uploadRequest.current = null; setProgress(''); setBusy(false) }
   }
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -95,6 +107,7 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
       <p>{temporary ? 'Review a temporary report.' : 'Upload, review and keep your reports together.'} PDF, PNG or JPEG. Default limit 25 MiB per file and 50 pages per PDF.</p></div></header>
     {error && <p className="error" role="alert">{error} <a href="#dashboard">Patient dashboard</a></p>}
     {notice && <p role="status" className="notice">{t(notice)}</p>}
+    {progress && <p role="status">{progress}</p>}
     <div className="report-layout">
       <aside className="stack">
         <form className="card form" onSubmit={upload}>
@@ -146,14 +159,24 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
           </details>}
           <form className="form" onSubmit={review}>
             {selected.findings.map((finding, index) => <fieldset key={index}>
-              <legend>{finding.test_name?.text || `Field set ${index + 1}`}</legend>
+              <legend>{literal(finding.test_name) || `Field set ${index + 1}`}</legend>
+              {(finding.panel || finding.method) && <p className="muted">
+                {finding.panel && `Panel · ${finding.panel.text} (page ${finding.panel.page}, line ${finding.panel.line + 1})`}
+                {finding.method && ` Method · ${finding.method.text} (page ${finding.method.page}, line ${finding.method.line + 1})`}
+              </p>}
               <div className="field-grid">{fields.map(([key, title]) => {
                 const field = finding[key]
                 const editKey = `${index}.${key}`
-                return <label key={key}>{t(title)}<input value={edits[editKey] ?? field?.text ?? ''} maxLength={180} onChange={event => {
-                  updateField(editKey, event.target.value, field?.text || '')
-                }} /><small>{field ? `Original: ${field.text} · page ${field.page}, line ${field.line + 1}${field.confidence == null ? '' : ` · ${Math.round(field.confidence * 100)}% score`}` : 'Not extracted'}</small></label>
+                const original = literal(field)
+                const props = { value: edits[editKey] ?? original, maxLength: 180,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+                    updateField(editKey, event.target.value, original) }
+                return <label key={key}>{t(title)}
+                  {key === 'reference_range' || field?.continuations?.length ? <textarea {...props} /> : <input {...props} />}
+                  <small>{field ? `Original · ${original} · page ${field.page}, line ${field.line + 1}${field.confidence == null ? '' : ` · ${Math.round(field.confidence * 100)}% score`}` : 'Not extracted'}</small></label>
               })}</div>
+              {finding.comparison && finding.comparison !== 'not_compared' &&
+                <small>Arithmetic against the printed range · {finding.comparison.replaceAll('_', ' ')}</small>}
               {finding.uncertainty.map(text => <small key={text}>{text}</small>)}
             </fieldset>)}
             {!selected.findings.length && <p>No recognized table fields. Review the full text below.</p>}

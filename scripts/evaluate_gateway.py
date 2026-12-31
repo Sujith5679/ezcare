@@ -47,7 +47,7 @@ print(json.dumps(rows))
 '''
 
 
-def evaluate(root, settings, samples, live):
+def evaluate(root, settings, samples, live, wheel=None):
     # Each checkout owns its own throwaway database. Reuse the installed local runtime.
     audit = root / "data" / "audit" / "gateway"
     audit.mkdir(parents=True, exist_ok=True)
@@ -56,6 +56,9 @@ def evaluate(root, settings, samples, live):
                    "EZCARE_FICTIONAL_DEMO": "0", "EZCARE_LOCAL_DEVELOPMENT": "false", "LIVE_DISCOVERY": "false",
                    "EZCARE_API_PORT": "8780", "EZCARE_UI_PORT": "5180", "CHAT_PROVIDER": "groq",
                    "EZCARE_GATEWAY_PROBE_ONLINE": str(int(live)), "EZCARE_GATEWAY_PROBE_SAMPLES": str(samples)}
+    environment.pop("PYTHONPATH", None)
+    if wheel is not None:
+        environment["PYTHONPATH"] = str(wheel.resolve())
     result = subprocess.run([sys.executable, "-c", PROBE], cwd=root, env=environment,
                             capture_output=True, text=True, timeout=360, check=True)
     return json.loads(result.stdout)
@@ -64,6 +67,8 @@ def evaluate(root, settings, samples, live):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--baseline-gateway-wheel", type=Path, help="Use this exact Gateway wheel for the baseline subprocess.")
+    parser.add_argument("--baseline-label", default="v0.5.0")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--samples", type=int, choices=range(1, 6), default=3)
     parser.add_argument("--live-groq", action="store_true", help="Use the owner-authorized free Groq key for public probes.")
@@ -78,8 +83,10 @@ def main():
                    "KNOWLEDGE_DATA_PATH": str((root / (config.get("KNOWLEDGE_DATA_PATH") or "data/assets")).resolve())})
     if args.live_groq and not shared["GROQ_API_KEY"]:
         parser.error("Set an authorized free Groq key before running live probes.")
-    rows = {label: evaluate(checkout, shared, args.samples, args.live_groq)
-            for label, checkout in (("v0.5.0", args.baseline.resolve()), ("gateway", root))}
+    rows = {
+        args.baseline_label: evaluate(args.baseline.resolve(), shared, args.samples, args.live_groq, args.baseline_gateway_wheel),
+        "gateway": evaluate(root, shared, args.samples, args.live_groq),
+    }
     summary = {label: {case: round(statistics.median(row["latency_ms"] for row in entries if row["case"] == case), 1)
                        for case in dict.fromkeys(row["case"] for row in entries)} for label, entries in rows.items()}
     args.output.write_text(json.dumps({"samples_per_case": args.samples, "rows": rows, "median_ms": summary}, indent=2) + "\n",

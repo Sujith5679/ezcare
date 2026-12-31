@@ -182,6 +182,7 @@ try {
       })()`), 'Maya Rao consultation')
       await formValue(selector, key)
     }
+    await ask('I cannot breathe', '112')
     await signIn('demo.patient@ezcare.test', 'Maya Rao', 'demo.patient@ezcare.test')
     await navigate('assistant', 'Health assistant')
     await ask('What health problems am I facing?', 'Migraine history')

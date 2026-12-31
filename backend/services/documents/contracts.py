@@ -72,6 +72,7 @@ class Located(Contract):
     start: int
     end: int
     confidence: float | None = Field(default=None, ge=0, le=1)
+    continuations: tuple["Located", ...] = Field(default_factory=tuple, max_length=3)
 
 
 class Finding(Contract):
@@ -80,6 +81,8 @@ class Finding(Contract):
     unit: Located | None = None
     reference_range: Located | None = None
     report_flag: Located | None = None
+    method: Located | None = None
+    panel: Located | None = None
     comparison: Literal[
         "within_report_range",
         "below_report_range",

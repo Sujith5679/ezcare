@@ -25,9 +25,11 @@ export type Directory = {
   links: { title: string; url: string }[]
   area?: string; radius_km?: number; notice?: string
 }
-export type Located = { text: string; page: number; line: number; start: number; end: number; confidence: number | null }
+export type Located = { text: string; page: number; line: number; start: number; end: number; confidence: number | null
+  continuations?: Located[] }
 export type FieldName = 'test_name' | 'value' | 'unit' | 'reference_range' | 'report_flag'
-export type Finding = Record<FieldName, Located | null> & { uncertainty: string[] }
+export type Finding = Record<FieldName, Located | null> & { uncertainty: string[]; method?: Located | null
+  panel?: Located | null; comparison?: string }
 export type RecordItem = { title: string; note: string }
 export type LocalCard = {
   label: string; notice?: string; action?: string

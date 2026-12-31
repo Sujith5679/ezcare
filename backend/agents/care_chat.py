@@ -17,15 +17,26 @@ from ..database import connect
 from ..services.discovery.contracts import PLACES, Preferences
 from ..services.discovery.search import search
 from ..services.documents.vision import compare_photo
+from ..services.documents.review import matched_values, rows as report_rows, value_at
+from ..services.privacy import sensitive
 from ..services.chat_privacy import allowed as online_allowed
 from ..services.chat_progress import activity
 from ..services.workspace import SCOPES, subject
 from ..providers import chat
+from ..rag.reference_cards import references
 from ..tools.care_registry import execute
 from .care_cards import card, choice, field, form, show, table
 from .medical import explain
 from .planning import WORKSPACE_HINT, available, propose
 from .safety import CONTROL, EMERGENCY, IDENTIFIERS, normalized
+
+REPORT_COMPARE = re.compile(r"\b(?:compare|changes? over time|trends? over time)\b.*\b(?:reports?|lab results?)\b", re.I)
+REPORT_OUTSIDE = re.compile(r"\b(?:outside|out of|above|below).{0,35}\b(?:ranges?|intervals?)\b|"
+                           r"\b(?:reported|printed) (?:flags?|abnormalities)\b", re.I)
+REPORT_QUESTION = re.compile(r"\b(?:report|blood test|lab results?)\b.{0,44}\b(?:indicat\w*|mean|significance)\b|"
+                             r"\b(?:explain|interpret)\b.{0,30}\b(?:report|blood test|lab results?)\b", re.I)
+REPORT_FOLLOWUP = re.compile(r"^(?:explain|interpret|what (?:does|is)|tell me about)\b|"
+                             r"\bwhat should i discuss with (?:a|my|the) doctor\b", re.I)
 
 PATIENT = "patient"
 DOCTOR = "doctor"
@@ -305,7 +316,7 @@ async def report_view(request, actor, data):
         values = []
         for name in ("test_name","value","unit","reference_range"):
             key = f"{index}.{name}"
-            values.append(corrections.get(key,(finding.get(name) or {}).get("text","")))
+            values.append(value_at(report, index, finding, name))
             fields.append(field(key, f"Row {index+1} · {name.replace('_',' ')}", initial=values[-1],required=False))
         rows.append([*values,(finding.get("value") or {}).get("page")])
     prescription = []
@@ -332,6 +343,21 @@ async def report_view(request, actor, data):
     intro = card(report["label"], "These fields are a transcription for you to check against the original.",
                  actions=actions,href=f'{scope}/reports/{report["id"]}/original')
     cards = [intro]
+    review = list(report_rows(report))
+    incomplete = [p["number"] for p in report.get("pages", []) if p.get("status", "complete") != "complete"]
+    if incomplete:
+        sample = ", ".join(map(str, incomplete[:12]))
+        cards.append(card("Pages requiring source review", f"{len(incomplete)} pages have partial or unreadable extraction. Page numbers include {sample}."))
+    if data.get("outside"):
+        checked = [entry for entry in review if entry["comparison"] in
+                   {"below_report_range", "above_report_range", "outside_report_range"} or entry["report_flag"]]
+        cards.append(table("Printed flags and comparable values",
+                           ["Test", "Value", "Unit", "Printed range", "Report flag", "Derived comparison", "Page"],
+                           [[row[key] if key != "comparison" else row[key].replace("_", " ") for key in
+                             ("test_name", "value", "unit", "reference_range", "report_flag", "comparison", "page")]
+                            for row in checked[:30]]) if checked else card(
+                            "Review required", "No comparable out-of-range values or literal flags were extracted. "
+                            "Incomplete, ambiguous and unreviewed scanned fields may still need attention."))
     if prescription:
         cards.append(table("Printed prescription",["Medicine as printed","Strength as printed"],prescription))
     if rows:
@@ -347,6 +373,7 @@ async def report_view(request, actor, data):
     if report.get("manual_review_needed"):
         cards.append(card("Manual review needed","No readable OCR text was found. Check the original."))
     explanation = None
+    evidence = []
     if data.get("photo_check"):
         rate_limit(f"chat-vision:{actor.owner}", 3, 60)
         download = care_api.report_original if shared else report_api.original
@@ -359,23 +386,104 @@ async def report_view(request, actor, data):
         detail = ("The local photo comparison was unavailable." if checked is None else
                   f"The separate photo reading matched the test label, value and unit on {checked} displayed rows.")
         cards.append(card("Photo comparison", detail + " Confirm the transcription against the original."))
-    elif (rows or prescription) and data.get("explain"):
+    elif review and data.get("explain") and not data.get("outside"):
+        question = data.get("question") or "Explain the readable fields and reference intervals on this report."
+        terms = normalized(question).casefold()
+        selected = [row for row in review if len(row["test_name"]) >= 3 and
+                    re.search(r"(?<!\w)" + re.escape(" ".join(row["test_name"].casefold().split())) + r"(?!\w)",
+                              " ".join(terms.split()))]
+        if selected:
+            cards.append(table("Requested report parameter", ["Test","Value","Unit","Printed range","Method","Page"],
+                               [[row[key] for key in ("test_name", "value", "unit", "reference_range", "method", "page")]
+                                for row in selected[:6]]))
+        elif data.get("require_parameter"):
+            cards.append(card("Choose the parameter", "Use the exact test label shown in the transcription."))
+        if "discuss" in terms:
+            cards.append(card("Questions for your clinician", "Ask which reference interval applies, whether a flagged or "
+                              "unreadable value needs confirmation, and how the result fits your symptoms or history."))
+        focus = selected or ([] if data.get("require_parameter") else review)
         observations = [
-            {"excerpt": f"Page {row[4]}: {row[0]} was transcribed as {row[1]} {row[2] or ''}. Printed reference interval: {row[3] or 'none recorded'}."}
-            for row in rows[:4] if row[0] and row[1]
-        ] or [
-            {"excerpt": f"Printed prescription entry: {entry[0]} {entry[1] or ''}."}
-            for entry in prescription[:4] if entry[0]
+            {"excerpt": f"Page {row['page']}: {row['test_name']} transcribed as {row['value']} {row['unit']}. "
+                        f"Printed reference interval: {row['reference_range'] or 'unavailable'}. "
+                        f"Printed flag: {row['report_flag'] or 'unavailable'}. "
+                        f"Extraction on this page {'is partial' if row['page'] in incomplete else 'requires source verification'}."}
+            for row in focus[:4] if row["test_name"] and row["value"]
+            and not any(CONTROL.search(str(row[key])) for key in ("test_name", "value", "unit", "reference_range", "report_flag"))
         ]
-        explanation = await explain(data.get("question") or "Explain the readable fields and reference intervals on this report.",
-                                    observations, data.get("language", "en"), personal=True)
+        if selected and not sensitive(selected[0]["test_name"]) and not CONTROL.search(selected[0]["test_name"]):
+            evidence = references(selected[0]["test_name"])
+        if observations:
+            explanation = await explain(question, [*observations[:3], *evidence[:1]],
+                                        data.get("language", "en"), personal=True)
         refreshed=await execute(tool,request,args=args)
         if refreshed != report:
             raise HTTPException(409,"The report was corrected while it was being read. Open it again.")
     follow = {"document": report["id"], "document_pages": len(report.get("pages", [])), "intent": "report_view", "params": args}
     return text_card(explanation or "The extracted values and printed ranges are below. Check them against the original.",
                      cards, follow=follow,
+                     **({"citations": evidence} if explanation and evidence else {}),
                      **({"provider": "ollama", "model": chat.task_model("medical")} if explanation else {}))
+
+
+async def conversational_report(text, request, actor, profile, previous, language):
+    selected = previous.get("document")
+    outside = bool(REPORT_OUTSIDE.search(text))
+    compare_requested = bool(REPORT_COMPARE.search(text) or selected and re.fullmatch(
+        r"(?:show )?(?:changes?|trends?) over time[?.!]*", text, re.I))
+    question = bool(REPORT_QUESTION.search(text))
+    follow = bool(selected and REPORT_FOLLOWUP.search(text))
+    if not (outside or compare_requested or question or follow):
+        return None
+    if actor.role not in {PATIENT, GUEST, DOCTOR} or actor.role == DOCTOR and (not selected or compare_requested):
+        return None
+    if compare_requested or not selected:
+        if actor.role != PATIENT:
+            if compare_requested:
+                return text_card("Sign in and review two reports to compare matching values.", [card("Medical records", href="#reports")])
+            available = report_api.reports(request)
+            selected = available[0]["id"] if available else None
+        else:
+            with connect() as db:
+                try:
+                    key = subject(db, actor, profile)["id"]
+                except HTTPException:
+                    return text_card("Choose an authorized profile with local record access.")
+                reviewed = db.execute("""SELECT * FROM reports WHERE coalesce(profile,patient)=? AND saved=1
+                    ORDER BY created DESC,id LIMIT 15""", (key,)).fetchall()
+                reports = [report_api.details(row) for row in reviewed]
+                labs = [report for report in reports if report.get("findings")]
+            if compare_requested:
+                if len(labs) < 2:
+                    return text_card("Two reviewed reports with extracted lab fields are needed for comparison.",
+                                     [card("Medical records", href="#reports")])
+                newer, older = labs[:2]
+                values = [row for row in matched_values(older, newer) if row["same_unit"]]
+                shown = table("Matched printed lab values",
+                              ["Test", "Earlier value", "Earlier range", "Earlier page",
+                               "Later value", "Later range", "Later page"],
+                              [[row["first"]["name"], row["first"]["value"] + " " + row["first"]["unit"],
+                                row["first"]["range"], row["first"]["page"], row["second"]["value"] + " " + row["second"]["unit"],
+                                row["second"]["range"], row["second"]["page"]] for row in values], href="#reports")
+                return text_card("Here are unique test labels with the same unit in the two most recently uploaded reviewed lab reports."
+                                 if values else "These reports have no unique matching test labels with the same recorded unit.",
+                                 [card("Report order", f"{older['label']} → {newer['label']}"), *([shown] if values else [])],
+                                 follow={"profile": key})
+            selected = labs[0]["id"] if labs else None
+    if not selected:
+        return text_card("Upload or choose an authorized report before asking about a result.",
+                         [card("Medical records", href="#reports")])
+    try:
+        return await report_view(request, actor, {
+            "report": selected, "care": previous.get("params", {}).get("care"), "question": text,
+            "explain": True, "outside": outside, "language": language,
+            "require_parameter": follow and not question and not re.search(
+                r"\b(?:that|this|it|report|discuss|results?)\b", text, re.I),
+        })
+    except HTTPException as error:
+        if error.status_code in {403, 404}:
+            return text_card("This report is no longer available to this conversation. Choose an authorized report.",
+                             [card("Medical records", href="#reports")])
+        raise
 
 
 async def chart_selection(rows, instruction):

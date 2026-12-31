@@ -206,10 +206,22 @@ def model(name):
     home = ROOT / "models/embeddings" / name / revision
     if expected and file_hash(home / "model.safetensors") != expected:
         raise ValueError("Encoder weights failed fingerprint verification.")
+    receipt = json.loads((config.KNOWLEDGE / config.ASSET_MANIFEST).read_bytes())["files"]
+    for filename in ("config.json", "tokenizer_config.json", "tokenizer.json", "special_tokens_map.json", "vocab.txt"):
+        path = home / filename
+        row = receipt.get(path.relative_to(config.KNOWLEDGE).as_posix(), {})
+        if not path.is_file() or path.stat().st_size != row.get("bytes") or file_hash(path) != row.get("sha256"):
+            raise ValueError("Local encoder configuration failed bundle verification.")
+    if (home / "chat_template.jinja").exists() or (home / "chat_templates").exists():
+        raise ValueError("Embedding models do not use chat templates.")
+    if json.loads((home / "config.json").read_bytes()).get("model_type") != "bert":
+        raise ValueError("Unsupported local encoder architecture.")
     torch.set_num_threads(4)
     family = AutoModel if name == "bge_small" else AutoModelForSequenceClassification
     options = {"local_files_only": True, "trust_remote_code": False}
-    return AutoTokenizer.from_pretrained(home, **options), family.from_pretrained(home, **options).eval()
+    tokenizer = AutoTokenizer.from_pretrained(home, **options)
+    encoder = family.from_pretrained(home, use_safetensors=True, attn_implementation="eager", **options)
+    return tokenizer, encoder.eval()
 
 
 def embed(query, *, passage=False):

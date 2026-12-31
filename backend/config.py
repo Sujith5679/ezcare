@@ -92,5 +92,8 @@ def validate():
         raise ValueError("DATABASE_PATH must be outside the knowledge directory.")
     if LIVE:
         endpoint = urlsplit(OVERPASS)
-        if endpoint.scheme != "https" or not endpoint.netloc or endpoint.username or endpoint.fragment:
-            raise ValueError("LIVE_OVERPASS_URL must be an HTTPS Overpass endpoint.")
+        if (endpoint.scheme != "https" or endpoint.hostname not in {
+                "overpass.openstreetmap.fr", "overpass-api.de", "overpass.kumi.systems",
+            } or endpoint.port not in {None, 443} or endpoint.username or endpoint.password
+                or endpoint.path != "/api/interpreter" or endpoint.query or endpoint.fragment):
+            raise ValueError("LIVE_OVERPASS_URL must use an approved public HTTPS Overpass endpoint.")

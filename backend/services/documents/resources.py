@@ -88,25 +88,13 @@ class MemoryJob:
             self.handle = None
 
 def worker_environment(storage_path):
-    environment = {
-        key: value
-        for key, value in os.environ.items()
-        if not any(
-            word in key.upper()
-            for word in (
-                "TOKEN",
-                "KEY",
-                "SECRET",
-                "PASSWORD",
-                "CREDENTIAL",
-                "GROQ",
-                "SUPABASE",
-                "OPENAI",
-            )
-        )
+    permitted = {
+        "PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "PROGRAMDATA",
+        "PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA", "USERPROFILE", "LANG", "LC_ALL",
+        "FONTCONFIG_FILE", "FONTCONFIG_PATH", "TESSDATA_PREFIX", "EZCARE_OCR_ENGINE",
+        "EZCARE_OCR_LANGUAGES", "EZCARE_TESSERACT_PATH",
     }
-    for key in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE"):
-        environment.pop(key, None)
+    environment = {key: value for key, value in os.environ.items() if key.upper() in permitted}
     environment.update(
         {
             key: "1"

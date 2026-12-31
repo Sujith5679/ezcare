@@ -1,6 +1,6 @@
 ﻿# EzCare Simple
 
-EzCare Simple is a local research PoC for fictional healthcare workflows. V0.5.1 is a candidate for owner review. The `v0.5.0` tag identifies the frozen Track B release. Clinical safety and accuracy remain unvalidated.
+EzCare Simple is a local research PoC for fictional healthcare workflows. V0.5.1 is a candidate for owner review, with [release verification](docs/V051_RELEASE_READINESS.md), [document reliability results](docs/V051_DOCUMENT_RELIABILITY.md) and a [privacy and threat model](docs/PRIVACY_AND_THREAT_MODEL.md). The `v0.5.0` tag identifies the frozen Track B release. Clinical safety and accuracy remain unvalidated.
 
 Chat is the first view for guests and patients. Ask to review a report, record a measurement, find a registered doctor, manage an EzCare appointment or schedule a follow-up. Chat and the dashboards use the same records. Doctors and administrators also have a role-specific assistant.
 
@@ -55,6 +55,8 @@ This checkout uses `data/assets`. Routine startup and operation require no sibli
 Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq project. The configured general model is `openai/gpt-oss-20b`. Groq handles eligible general questions automatically, and the installed local model can answer during a provider outage. Medical explanations use verified references and the configured MedGemma. Urgent readings use immediate safety guidance. Private health questions, saved records and reports stay on the workstation.
 
 Local chat uses an independently managed Ollama service. The launcher starts the web and API processes only. See [Model setup](MODEL_SETUP.md) for the optional installation, model selection and loopback endpoint.
+
+Gateway `0.2.0rc2` installs from the bundled wheel. The application checks current preference and privacy before each public round. Private and uncertain requests stay local. Recognized identifiers may be masked before local inference. Originals stay available through authorized record paths. [Gateway contract and package verification](docs/GATEWAY_INTEGRATION.md) · [Privacy and retention](docs/PRIVACY_AND_THREAT_MODEL.md)
 
 PDFs use selectable text, local OCR for scanned pages, and literal values from supported static form fields. Defaults are 50 pages per PDF, 25 MiB per file and 50 MiB total across up to three chat attachments. `EZCARE_REPORT_PAGES`, `EZCARE_REPORT_FILE_MIB` and `EZCARE_REPORT_BATCH_MIB` set the limits. Originals and page-level results remain available for review, including when some pages could not be read. The approved bundle supports English and Hindi OCR. Restore the approved Tamil inference pack into `data/ocr-tamil` when needed. Handwritten entries require manual review. [Document behavior](docs/MULTIMODAL_AND_VOICE.md) · [Asset restoration](docs/TRACK_B_FINAL_CLOSEOUT.md#runtime-and-research-recovery)
 

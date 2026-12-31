@@ -8,6 +8,7 @@ import httpx
 
 from ... import config
 from ...sources import canonical, digest
+from ..privacy import can_send, sensitive
 from .contracts import Listing, PLACES, Preferences
 from .local_map import LocalMap
 from .official_html import DIRECTORY, official_html_records
@@ -37,6 +38,8 @@ async def read_url(client, url, *, params=None, limit, missing_allowed=False):
     global last_request
     # Single-process desktop usage, one outbound request at a time.
     await asyncio.sleep(max(0, 2 - (time.monotonic() - last_request)))
+    if not can_send():
+        raise ValueError("Online discovery is off. Showing the local directory where available.")
     last_request = time.monotonic()
     async with client.stream("GET", url, params=params) as result:
         if missing_allowed and result.status_code == 404:
@@ -144,7 +147,8 @@ async def search(preferences: Preferences):
                 and (not preferences.specialty or preferences.specialty in row.specialties))
 
     rows, mode = [], "unavailable"
-    if config.LIVE and preferences.live and preferences.latitude is None:
+    public = preferences.live and not sensitive(preferences.directory_query or "") and can_send()
+    if config.LIVE and public and preferences.latitude is None:
         try:
             async with asyncio.timeout(12):
                 source_rows, fetched = await live_map(origin, radius, kinds)
@@ -168,7 +172,7 @@ async def search(preferences: Preferences):
             pass
     institutions, official_mode = [], None
     if "hospital" in kinds and preferences.place and preferences.latitude is None and not preferences.specialty:
-        institution_rows, official_mode = await official(preferences.place, live=preferences.live)
+        institution_rows, official_mode = await official(preferences.place, live=public)
         institutions = [listing(row, origin) for row in institution_rows if matches(row)][:8]
     ranked = sorted(deduplicate(rows), key=lambda row: (
         0 if query and " ".join(query) == row.name.casefold() else 1,

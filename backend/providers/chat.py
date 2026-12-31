@@ -10,11 +10,13 @@ from ezcare_gateway import (
     OllamaProvider, ProviderFailure, TaskRoute,
 )
 from ezcare_gateway.healthcare import accept_request, accept_response
+from ezcare_gateway.privacy import minimize_content
 from pydantic import ValidationError
 
 from .. import config
 from ..agents.conversation import domain_allowed
 from ..services.chat_progress import activity
+from ..services.privacy import can_send, sensitive, subject_names
 
 identity = ContextVar("gateway_actor", default=lambda: "local-script")
 PRIVATE_TASKS = ("medical", "planning", "intent", "evidence", "chart", "vision", "local_conversation")
@@ -128,6 +130,15 @@ def _provider_error(code, local):
 
 
 async def _invoke(messages, tools, *, task, private, response_schema=None, max_output_tokens=None):
+    if not private and any(sensitive(row["content"]) for row in messages if row["role"] != "system"):
+        raise OnlineRevoked("Private information stays on this device.")
+    if private:
+        names = subject_names.get()()
+        messages = [
+            {**row, "content": minimize_content(row["content"], names=names)}
+            if row["role"] != "system" else row
+            for row in messages
+        ]
     user_turns = [row["content"] for row in messages if row["role"] == "user"]
     contextual = len(user_turns) > 1 and any(domain_allowed(text, {}) for text in user_turns[:-1])
     if config.FICTIONAL_DEMO and not private:
@@ -138,12 +149,15 @@ async def _invoke(messages, tools, *, task, private, response_schema=None, max_o
             "messages": messages, "tools": tools, "domain_followup": contextual,
             "response_schema": response_schema, "max_output_tokens": max_output_tokens,
         })
-        reply = await gateway().invoke(request, activity)
+        reply = await gateway().invoke(request, activity, authorize=can_send)
     except ProviderFailure as failure:
         raise ProviderError(_provider_error(failure.code, private)) from None
     except (ValidationError, OSError, ValueError, TypeError):
         raise ProviderError("The inference settings or request could not be validated.") from None
-    return {**reply.message.model_dump(exclude_defaults=True),
+    message = reply.message.model_dump(exclude_defaults=True)
+    if private:
+        message["content"] = minimize_content(message["content"], names=names)
+    return {**message,
             "_gateway": {"provider": reply.provider, "model": reply.model_id}}
 
 

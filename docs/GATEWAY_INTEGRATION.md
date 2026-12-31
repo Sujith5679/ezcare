@@ -1,6 +1,6 @@
 # In-process EzCare Gateway
 
-The application uses the existing [EzCare Gateway repository](https://github.com/Sujith5679/ezcare-gateway) and bundles its local `0.2.0rc1` candidate wheel. The [frozen EzCare V0.5.0 release](https://github.com/Sujith5679/ezcare/tree/v0.5.0) remains the comparison baseline. Public GitHub HEAD matched the local base commits for both repositories. The application builds on the existing V0.5.1 working tree.
+The application uses the existing EzCare Gateway repository and bundles `0.2.0rc2` for the V0.5.1 hardening candidate. The sections below document the setup and the earlier `0.2.0rc1` comparison. The current package, privacy hooks and fresh measurements are in the release readiness report. [Gateway repository](https://github.com/Sujith5679/ezcare-gateway) · [Frozen V0.5.0](https://github.com/Sujith5679/ezcare/tree/v0.5.0) · [V0.5.1 hardening results](V051_RELEASE_READINESS.md)
 
 ## Boundaries and routing
 
@@ -40,7 +40,7 @@ An optional `EZCARE_GATEWAY_POLICY` path selects a JSON policy file inside the o
 
 Administrators can query `GET /api/admin/inference/health` for in-process counters. `?probe=true` performs bounded provider catalogue checks and reports only configured IDs. Ordinary status reads cause no provider checks. Latency and reported token use appear at INFO level on the `ezcare_gateway.chat_gateway` logger. Counters and limits reset on restart. Current token budgets use estimates.
 
-## Verification
+## Historical verification for 0.2.0rc1
 
 The Gateway wheel contains 15 Python source files, package metadata and its Apache-2.0 license. Its SHA-256 is `c11080f410913a311299f76cefb178eda1963923b3f52c84e6fb4b2c21180f91`. Build the wheel in the Gateway project with `python -m pip wheel --no-deps --no-build-isolation --wheel-dir <output> .` using the pinned build environment. The workstation build used `SOURCE_DATE_EPOCH=1798675200` and verified the package from its installed wheel in EzCare.
 

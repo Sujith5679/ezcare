@@ -60,6 +60,7 @@ def connect():
     db.row_factory = sqlite3.Row
     try:
         db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA secure_delete=ON")
         with db:
             yield db
     finally:
@@ -92,8 +93,6 @@ def initialize():
         db.execute("DELETE FROM conversations WHERE owner LIKE 'guest:%' AND owner NOT IN "
                    "(SELECT 'guest:' || id FROM sessions WHERE expires > unixepoch())")
         db.execute("DELETE FROM sessions WHERE expires <= unixepoch()")
-        db.execute("DELETE FROM reports WHERE saved=0 AND created <= unixepoch()-86400")
-        db.execute("DELETE FROM guest_reports WHERE expires<=unixepoch()")
         db.execute("""INSERT OR IGNORE INTO health_profiles(id,owner,name,relationship)
                        SELECT id,id,name,'self' FROM users WHERE role='patient'""")
         db.execute("""INSERT OR IGNORE INTO professional_profiles(doctor,status)
@@ -111,9 +110,33 @@ def initialize():
             if name not in note_columns:
                 db.execute(f"ALTER TABLE memory_notes ADD COLUMN {name} TEXT NOT NULL DEFAULT '{default}'")
         db.executescript((services / "chat_schema.sql").read_text(encoding="utf-8"))
+        batch_columns = {row["name"] for row in db.execute("PRAGMA table_info(chat_attachment_batches)")}
+        if "invalidated" not in batch_columns:
+            db.execute("ALTER TABLE chat_attachment_batches ADD COLUMN invalidated INTEGER NOT NULL DEFAULT 0")
+        install_report_cleanup(db)
+        db.execute("DELETE FROM reports WHERE saved=0 AND created <= unixepoch()-86400")
+        db.execute("DELETE FROM guest_reports WHERE expires<=unixepoch()")
         db.execute("""INSERT INTO draft_history(draft,revision,kind,origin,body,state,due,note)
             SELECT d.id,d.revision,d.kind,d.origin,d.body,d.state,d.due,d.review_note FROM clinical_drafts d
             WHERE NOT EXISTS (SELECT 1 FROM draft_history h WHERE h.draft=d.id)""")
+
+
+def install_report_cleanup(db):
+    # Batch tombstones keep old upload receipts from creating a deleted file again.
+    for table in ("reports", "guest_reports"):
+        db.execute(f"""CREATE TRIGGER IF NOT EXISTS {table}_clear_chat_on_delete AFTER DELETE ON {table}
+            BEGIN
+                UPDATE chat_attachment_batches SET invalidated=1 WHERE EXISTS (
+                    SELECT 1 FROM chat_attachment_files f WHERE f.report=OLD.id
+                    AND f.session=chat_attachment_batches.session AND f.batch=chat_attachment_batches.id
+                );
+                DELETE FROM chat_attachment_files WHERE report=OLD.id;
+                UPDATE messages SET metadata=json_remove(metadata,'$._context')
+                WHERE json_extract(metadata,'$._context.document')=OLD.id;
+                DELETE FROM conversation_actions
+                WHERE json_extract(grant_json,'$.params.report')=OLD.id
+                   OR json_extract(grant_json,'$.params.args.report')=OLD.id;
+            END""")
 
 
 PRODUCT_COLUMNS = {

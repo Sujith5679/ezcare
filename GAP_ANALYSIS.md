@@ -2,6 +2,8 @@
 
 ## V0.5.1 candidate gaps
 
+The Sterling sample now returns structured candidates with independently checked literal-field agreement. The earlier reported generic upload error did not recur on this Windows workstation. Representative clinical accuracy, manually adjudicated extraction precision and recall, handwriting, expanded privacy coverage, sustained contention and device-level encryption assessment remain open. [Sample and extraction limits](docs/V051_DOCUMENT_RELIABILITY.md) · [Release gaps](docs/V051_RELEASE_READINESS.md)
+
 The candidate improves the reported conversational and document paths. Symptom coverage and healthcare scope rules need broader English, Hindi and Tamil evaluation. Discovery depends on coverage and recentness of the installed snapshot. Evidence selection, handwritten and scanned report interpretation, physical speech inputs and clinical workflow outcomes require independent validation. A single V0.5.1 OCR run overlapping with backend tests scored 30/30. Sustained contention remains open after V0.5.0’s degraded result. [V0.5.1 findings and evidence](docs/V051_REFINEMENT_REPORT.md)
 
 ## V0.5.0 freeze boundaries

@@ -13,7 +13,8 @@ from ..auth.session import get_actor
 from ..database import connect, consent, identifier
 from ..services.documents import analysis, pipeline
 from ..services.documents.contracts import Extraction
-from ..services.documents.limits import UPLOAD_BYTES, UPLOAD_MIB, DocumentError, MESSAGES, document_type
+from ..services.documents.limits import PDF_SECONDS, UPLOAD_BYTES, UPLOAD_MIB, DocumentError, MESSAGES, document_type
+from ..services.chat_progress import sink
 from ..services.workspace import subject
 from .accounts import rate_limit
 
@@ -56,12 +57,12 @@ def summaries(db, patient, *, saved=False):
 
 
 def details(row):
-    return {"id": row["id"], "label": row["label"], "saved": bool(row["saved"]),
+    return {"id": row["id"], "label": row["label"], "saved": bool(row["saved"]), "created": row["created"],
             **json.loads(row["extraction"]), "corrections": json.loads(row["corrections"])}
 
 
 def render(extraction: Extraction):
-    findings, headings, dates, _ = analysis.fields(extraction)
+    findings, headings, dates, notes = analysis.fields(extraction)
     prescription_entries = []
     prescription = any(PRESCRIPTION_HEADING.fullmatch(line.text) for page in extraction.pages for line in page.lines)
     for page in extraction.pages:
@@ -83,6 +84,7 @@ def render(extraction: Extraction):
         "review_limit": "More fields are present in the page transcription." if len(findings) > 500 else None,
         "dates": [date.model_dump(mode="json") for date in dates[:24]],
         "headings": [heading.model_dump(mode="json") for heading in headings[:24]],
+        "notes": [note.model_dump(mode="json") for note in notes[:24]],
         "prescription_entries": prescription_entries,
     }
 
@@ -110,8 +112,9 @@ def guest_report(db, session, report):
 
 
 def guest_details(row):
+    extracted = json.loads(row["extraction"])
     return {"id": row["id"], "label": row["label"], "saved": False, "temporary": True,
-            "expires": row["expires"], "corrections": {}, **json.loads(row["extraction"])}
+            "expires": row["expires"], "reviewed": "corrections" in extracted, "corrections": {}, **extracted}
 
 
 def own_report(db, actor, report, *, write=False, records=True, allow_expired=False):
@@ -138,10 +141,21 @@ def reports(request: Request, profile: str | None = None):
 async def upload(request: Request, file: Annotated[UploadFile, File()], profile: str | None = None,
                  language: Literal["en","hi","ta"] = "en",
                  batch: Annotated[str | None, Query(pattern=r"^[a-f0-9]{32}$")] = None):
-    from .chat import while_connected
+    from .chat import attachment_progress, publish_document_progress, while_connected
 
     key = (report_actor(request).session, batch) if batch else None
-    return await while_connected(request, upload_report(request, file, profile, language), timeout=160, upload_key=key)
+
+    async def extract():
+        if key is None:
+            return await upload_report(request, file, profile, language)
+        token = publish_document_progress(key, 1, 1)
+        try:
+            return await upload_report(request, file, profile, language)
+        finally:
+            sink.reset(token)
+            attachment_progress.pop(key, None)
+
+    return await while_connected(request, extract(), timeout=PDF_SECONDS + 10, upload_key=key)
 
 
 async def read_document(file):
@@ -162,21 +176,29 @@ async def extract_document(body, mime, language):
     try:
         extracted = await extract_upload(body, mime, language if language in {"hi", "ta"} else None)
     except DocumentError as error:
-        status = 503 if error.code == "ocr_unavailable" else 504 if error.code == "ocr_timeout" else 422
+        status = (503 if error.code in {"ocr_unavailable", "ocr_language", "worker_unavailable"} else
+                  504 if error.code == "ocr_timeout" else 429 if error.code == "worker_busy" else 422)
         raise HTTPException(status, str(error)) from None
     except TimeoutError:
         raise HTTPException(504, MESSAGES["ocr_timeout"]) from None
-    except (ValueError, OSError, RuntimeError, ArithmeticError):
-        raise HTTPException(422, MESSAGES["ocr_failure"]) from None
+    except OSError:
+        raise HTTPException(503, MESSAGES["worker_unavailable"]) from None
+    except (ValueError, RuntimeError, ArithmeticError):
+        raise HTTPException(422, MESSAGES["invalid_output"]) from None
     if not any(line["text"].strip() for page in extracted["pages"] for line in page["lines"]):
         extracted["manual_review_needed"] = True
     return extracted
 
 
 def attachment_report(db, actor, receipt, profile):
-    row = db.execute("SELECT report FROM chat_attachment_files WHERE session=? AND batch=? AND position=?",
-                     (actor.session, *receipt)).fetchone() if receipt else None
-    if row is None:
+    if not receipt:
+        return None
+    row = db.execute("""SELECT b.invalidated,f.report FROM chat_attachment_batches b
+        LEFT JOIN chat_attachment_files f ON f.session=b.session AND f.batch=b.id AND f.position=?
+        WHERE b.session=? AND b.id=?""", (receipt[1], actor.session, receipt[0])).fetchone()
+    if row is not None and row["invalidated"]:
+        raise HTTPException(409, "A report in this batch was deleted. Start a new upload.")
+    if row is None or row["report"] is None:
         return None
     if actor.role == "guest":
         return guest_details(guest_report(db, actor.session, row["report"]))

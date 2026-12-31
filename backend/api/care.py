@@ -416,28 +416,9 @@ def compare_reports(care: str, first: str, second: str, request: Request):
     with connect() as db:
         reports = [details(shared_report(db,actor,care,key)) for key in (first,second)]
 
-    def fields(report):
-        output = {}
-        repeats = set()
-        for index,row in enumerate(report["findings"]):
-            picked = []
-            for field in ("test_name","value","unit","reference_range"):
-                part = row.get(field) or {}
-                picked.append(report["corrections"].get(f"{index}.{field}",part.get("text", "")))
-            name,value,unit,interval = picked
-            key = " ".join(name.casefold().split())
-            if not key or not value or not unit:
-                continue
-            if key in output:
-                repeats.add(key)
-            output[key] = {"name":name,"value":value,"unit":unit,"range":interval,
-                           "page":(row.get("value") or {}).get("page")}
-        return {key:value for key,value in output.items() if key not in repeats}
+    from ..services.documents.review import matched_values
 
-    left,right = map(fields,reports)
-    return {"first":reports[0]["label"],"second":reports[1]["label"],"values":[
-        {"first":item,"second":right[key],"same_unit":item["unit"].casefold()==right[key]["unit"].casefold()}
-        for key,item in left.items() if key in right][:40]}
+    return {"first": reports[0]["label"], "second": reports[1]["label"], "values": matched_values(*reports)}
 
 
 @router.post("/{care}/evidence-draft",status_code=201)

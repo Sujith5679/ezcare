@@ -125,7 +125,7 @@ class TesseractOCR:
             check=False,
         )
         if b"traineddata" in result.stderr and b"Error opening data file" in result.stderr:
-            raise DocumentError("ocr_unavailable")
+            raise DocumentError("ocr_language")
         if result.returncode or len(result.stdout) > 1_200_000:
             raise ValueError("Bounded local OCR failed")
         return result.stdout.decode("utf-8")
@@ -385,14 +385,16 @@ def image_pages(path, kind, adapter=None, numbers=None, render_factor=1.0):
         for index in range(len(document)):
             if numbers is not None and index + 1 not in numbers:
                 continue
-            page = document[index]
-            scale = min(2.5, 2500 / max(page.get_size())) * render_factor
-            bitmap = page.render(scale=scale, draw_annots=False)
-            try:
-                result = adapter.image(bitmap.to_pil(), index + 1, temp_parent=path.parent)
-                result["coordinate_space"] = "rendered_page_pixels"
-                pages.append(result)
-            finally:
-                bitmap.close()
-                page.close()
+            pages.append(ocr_pdf_page(document, index, adapter, path.parent, render_factor))
     return pages
+
+
+def ocr_pdf_page(document, index, adapter, parent, render_factor=1.0):
+    from contextlib import closing
+
+    with closing(document[index]) as page:
+        scale = min(2.5, 2500 / max(page.get_size())) * render_factor
+        with closing(page.render(scale=scale, draw_annots=False)) as bitmap:
+            result = adapter.image(bitmap.to_pil(), index + 1, temp_parent=parent)
+            result["coordinate_space"] = "rendered_page_pixels"
+            return result

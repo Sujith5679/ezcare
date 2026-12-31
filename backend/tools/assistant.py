@@ -14,6 +14,7 @@ from ..rag.retrieval import aeducation
 from ..services.discovery.contracts import PLACES, SPECIALTIES, Preferences
 from ..services.discovery.search import search
 from ..services.terminology import lookup
+from ..services.privacy import sensitive
 from ..services.workspace import subject, visits
 from ..agents.safety import CONTROL, IDENTIFIERS
 
@@ -235,6 +236,8 @@ async def tool_call(name, wire, *, allow_private, purpose):
         if name in PRIVATE:
             # Every outcome uses the same provider payload. Values and even counts stay local.
             return {"status": "local_view"}, ("private", name)
+        if getattr(args, "query", None) and sensitive(args.query):
+            return {"status": "scope_restricted"}, None
         if name in {"doctor_search", "hospital_search"}:
             prefs = Preferences(place=args.place, specialty=args.specialty, radius_km=args.radius_km, directory_query=args.query,
                                 kinds=("doctor",) if name == "doctor_search" else ("hospital", "clinic"), live=True)

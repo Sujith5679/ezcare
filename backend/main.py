@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from functools import cache
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -15,6 +16,7 @@ from .services.discovery.contracts import PLACES, SPECIALTIES, Preferences
 from .services.discovery.search import search
 from .services.discovery.natural import Query as LocalityQuery, search_words
 from .services.documents.limits import ATTACHMENT_BYTES, MAX_ATTACHMENTS, MAX_PAGES, UPLOAD_BYTES
+from .services.privacy import outbound, subject_names
 from .services.scheduler import run_due, schedule
 
 
@@ -34,6 +36,14 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    # Validation internals can echo the complete submitted value or exception context.
+    return JSONResponse({"detail": [{"loc": list(item["loc"])[:1], "msg": "Check this input.",
+                                      "type": item["type"]} for item in error.errors()[:12]]},
+                        status_code=422, headers={"Cache-Control": "no-store"})
 
 
 @app.middleware("http")
@@ -56,19 +66,30 @@ async def local_requests(request: Request, next_handler):
         if request.headers.get("transfer-encoding") or not 0 <= length <= limit:
             return JSONResponse({"detail": "This request exceeds the local upload limit."}, 413)
     @cache
-    def inference_actor():
-        actor = get_actor(request)
-        return actor.owner if actor else "unauthenticated"
+    def principal():
+        return get_actor(request)
 
-    scope = identity.set(inference_actor)
+    def discovery_allowed():
+        from .services.chat_privacy import allowed
+        actor = principal()
+        return not config.FICTIONAL_DEMO and (actor is None or allowed(request, actor))
+
+    scope = identity.set(lambda: principal().owner if principal() else "unauthenticated")
+    names = subject_names.set(lambda: (principal().name,) if principal() and principal().id else ())
+    gate = outbound.set(discovery_allowed) if request.url.path.startswith("/api/discovery") else None
     try:
         response = await next_handler(request)
     finally:
+        if gate is not None:
+            outbound.reset(gate)
+        subject_names.reset(names)
         identity.reset(scope)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; sandbox"
     return response
 
 

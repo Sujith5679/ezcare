@@ -2,7 +2,7 @@
 
 ## V0.5.1 refinement for owner review
 
-The proposed update focuses on chat relevance, authorized memory, locality search and report review. The [refinement report](docs/V051_REFINEMENT_REPORT.md) records acceptance checks and outstanding validation. The V0.5.0 baseline and Track A pause remain the published release and research milestones.
+The candidate combines chat relevance, authorized memory, locality search and report review with document, privacy and Gateway hardening. Owner review uses the local release readiness report. Representative document and clinical validation, production identity controls and dependency review remain future gates. The V0.5.0 baseline remains the published release. [Refinement report](docs/V051_REFINEMENT_REPORT.md) · [Hardening verification](docs/V051_RELEASE_READINESS.md)
 
 ## V0.5.0 Track B freeze
 

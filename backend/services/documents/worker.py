@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import os
 import re
 import subprocess
@@ -12,7 +13,7 @@ from pathlib import Path
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from .limits import (DocumentError, MAX_PAGES, MAX_TEXT_CHARS, MAX_WIRE_BYTES, UPLOAD_BYTES,
+from .limits import (DocumentError, MAX_PAGES, MAX_TEXT_CHARS, MAX_WIRE_BYTES, MESSAGES, OCR_SECONDS, UPLOAD_BYTES,
                      check_dimensions, document_type)
 from .static_forms import widgets
 
@@ -63,6 +64,11 @@ def uncertain_table(page):
         return False
     numeric, total = table_rows(page)
     has_ranges = any(re.search(r"\b(?:reference range|reference interval|ref\.? range)\b",line["text"],re.I) for line in page["lines"])
+    for line in page["lines"]:
+        numeric_words = [word for word in line.get("words", []) if any(char.isdecimal() for char in word["text"])]
+        if len(numeric_words) >= 2 and any(word["confidence"] < .75 for word in numeric_words
+                                            if word.get("confidence") is not None):
+            return True
     return not numeric or numeric < total or (has_ranges and intact_ranges(page) < numeric)
 
 
@@ -179,26 +185,96 @@ def native(path, kind, numbers=None):
     return json.loads(result.stdout.decode("utf-8-sig"))["pages"]
 
 
-def pdf_pages(path, progress):
-    reader = PdfReader(path, strict=True)
-    if reader.is_encrypted:
-        raise DocumentError("pdf_protected")
-    total = len(reader.pages)
+def open_pdf(path):
+    repaired = False
+    try:
+        reader = PdfReader(path, strict=True)
+        if reader.is_encrypted:
+            raise DocumentError("pdf_protected")
+        total = len(reader.pages)
+    except PdfReadError as error:
+        if not re.search(r"startxref|xref table|xref pointer|eof marker|trailer cannot", str(error), re.I):
+            raise DocumentError("pdf_structure") from None
+        # Relax structural recovery only. The same active-content and page checks follow.
+        try:
+            reader = PdfReader(path, strict=False)
+            if reader.is_encrypted:
+                raise DocumentError("pdf_protected")
+            total = len(reader.pages)
+        except PdfReadError:
+            raise DocumentError("pdf_structure") from None
+        repaired = True
     if not 1 <= total <= MAX_PAGES:
         raise DocumentError("pdf_pages")
+    return reader, total, repaired
+
+
+class LayoutWarnings(logging.Handler):
+    rotated = False
+    encoding = False
+
+    def emit(self, record):
+        message = record.getMessage().casefold()
+        self.rotated |= "rotated text" in message
+        self.encoding |= "font" in message or "encoding" in message
+
+
+def embedded_page(page, number, form_lines, repaired):
+    log = logging.getLogger("pypdf")
+    warnings = LayoutWarnings()
+    propagates = log.propagate
+    log.propagate = False
+    log.addHandler(warnings)
+    notes = []
+    secondary = []
+    extraction_failed = False
+    try:
+        try:
+            text = page.extract_text(extraction_mode="layout") or ""
+        except (PdfReadError, KeyError, ValueError, TypeError, UnicodeError, NotImplementedError):
+            extraction_failed = True
+            text = ""
+        if warnings.rotated or extraction_failed or warnings.encoding:
+            try:
+                fallback = page.extract_text(orientations=(90, 180, 270)) if text and warnings.rotated else page.extract_text()
+                secondary = [line[:2000] for line in (fallback or "").splitlines() if line.strip()]
+            except (PdfReadError, KeyError, ValueError, TypeError, UnicodeError, NotImplementedError):
+                secondary = []
+    finally:
+        log.removeHandler(warnings)
+        log.propagate = propagates
+    if warnings.rotated:
+        notes.append("Rotated glyphs were omitted from the main layout. Check the alternate text and original.")
+    if warnings.encoding or extraction_failed or (text and text.count("\ufffd") > 1):
+        notes.append(MESSAGES["pdf_fonts"])
+    if form_lines:
+        notes.append("Static form values were read from field labels. Verify them against the original.")
+    if repaired:
+        notes.append("The PDF reader recovered its cross-reference structure. Verify the original layout.")
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines and secondary:
+        lines, secondary = secondary, []
+    result = {"number": number, "method": "embedded_pdf_text", "rotation": page.rotation % 360,
+              "lines": [{"text": line} for line in (*lines, *form_lines)],
+              "review_notes": tuple(notes), "alternate_lines": tuple(secondary[:24])}
+    if warnings.rotated or warnings.encoding or extraction_failed:
+        result["status"] = "partial" if result["lines"] else "unreadable"
+    return result, sum(len(line.strip()) for line in lines)
+
+
+def pdf_pages(path, progress):
+    reader, total, repaired = open_pdf(path)
     forms = widgets(reader)
     pages, scans = [], []
     for number, page in enumerate(reader.pages, 1):
-        text = page.extract_text(extraction_mode="layout") or ""
-        form_lines = forms.get(number, [])
-        lines = [line for line in text.splitlines() if line.strip()]
-        rendered = {"number": number, "method": "embedded_pdf_text", "lines": [{"text": line} for line in lines]}
-        if form_lines:
-            rendered["review_notes"] = ("Static form values were read as printed labels. Verify them against the original.",)
-        if not lines or (len("".join(text.split())) < 35 and page.images):
-            if not form_lines or page.images:
-                scans.append(number)
-        rendered["lines"].extend({"text": line} for line in form_lines)
+        rendered, count = embedded_page(page, number, forms.get(number, []), repaired)
+        try:
+            needs_scan = not rendered["lines"] or (count < 35 and bool(page.images))
+        except (PdfReadError, KeyError, TypeError, ValueError, NotImplementedError):
+            needs_scan = True
+            mark_scan(rendered, "A page resource could not be read from the PDF. The original remains available.")
+        if needs_scan:
+            scans.append(number)
         pages.append(rendered)
         progress(number, total, "read")
     if scans and total <= 6:
@@ -223,31 +299,44 @@ def pdf_pages(path, progress):
     elif scans:
         # Reuse one page adapter for long documents. Keep successful pages if a
         # later image fails or the document's OCR time budget runs out.
-        from .ocr import TesseractOCR, image_pages
+        import pypdfium2
+        from .ocr import TesseractOCR, ocr_pdf_page
 
-        deadline = time.monotonic() + 92
+        deadline = time.monotonic() + OCR_SECONDS
         try:
             adapter = TesseractOCR()
-        except DocumentError:
-            adapter = None
-        for number in scans:
-            page = pages[number - 1]
-            if adapter is None or time.monotonic() >= deadline:
-                page["status"] = "partial" if page["lines"] else "not_processed"
-                page["review_notes"] = ("Scanned image was not processed within the OCR availability or time budget.",)
-                continue
-            try:
-                recovered = image_pages(path, "pdf", adapter, {number})[0]
-            except (DocumentError, ValueError, OSError, RuntimeError, subprocess.TimeoutExpired):
-                page["status"] = "partial" if page["lines"] else "unreadable"
-                page["review_notes"] = ("Image text could not be extracted from this page. Check the original.",)
-                continue
-            recovered["lines"].extend({"text": line} for line in forms.get(number, []))
-            if forms.get(number):
-                recovered["review_notes"] = (*recovered.get("review_notes", ()), *page["review_notes"])
-            pages[number - 1] = recovered
-            progress(number, total, "ocr")
+            with pypdfium2.PdfDocument(str(path)) as document:
+                if len(document) != total:
+                    raise DocumentError("pdf_structure")
+                for number in scans:
+                    page = pages[number - 1]
+                    if time.monotonic() >= deadline:
+                        mark_scan(page, "The page was not processed before the OCR time budget expired.", "not_processed")
+                        continue
+                    try:
+                        recovered = ocr_pdf_page(document, number - 1, adapter, path.parent)
+                    except (DocumentError, ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+                        message = str(error) if isinstance(error, DocumentError) else "Image text could not be read. Check the original."
+                        mark_scan(page, message)
+                        continue
+                    if recovered["lines"]:
+                        recovered["lines"].extend({"text": line} for line in forms.get(number, []))
+                        recovered["review_notes"] = (*recovered.get("review_notes", ()), *page["review_notes"])
+                        pages[number - 1] = recovered
+                    else:
+                        mark_scan(page, "The rendered page contained no confirmed OCR lines.")
+                    progress(number, total, "ocr")
+        except (DocumentError, ValueError, OSError, RuntimeError):
+            for number in scans:
+                if pages[number - 1]["method"] == "embedded_pdf_text":
+                    mark_scan(pages[number - 1], "The local OCR adapter or PDF renderer could not open this document.",
+                              "not_processed")
     return pages
+
+
+def mark_scan(page, message, empty="unreadable"):
+    page["status"] = "partial" if page["lines"] else empty
+    page["review_notes"] = (*page.get("review_notes", ()), message)
 
 
 def bounded(pages):
@@ -339,7 +428,10 @@ def main():
     except Exception as error:
         code = (
             error.code if isinstance(error, DocumentError) else
-            "invalid_document" if isinstance(error, PdfReadError) or type(error).__name__ in {"UnidentifiedImageError", "DecompressionBombError"} else
+            "pdf_structure" if isinstance(error, PdfReadError) else
+            "resource_limit" if isinstance(error, MemoryError) else
+            "invalid_output" if type(error).__name__ == "ValidationError" else
+            "invalid_document" if type(error).__name__ in {"UnidentifiedImageError", "DecompressionBombError"} else
             "ocr_timeout" if isinstance(error, subprocess.TimeoutExpired) else
             "ocr_unavailable" if isinstance(error, ImportError) else "ocr_failure"
         )

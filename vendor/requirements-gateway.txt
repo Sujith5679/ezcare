@@ -1,4 +1,4 @@
-./vendor/ezcare_gateway-0.2.0rc1-py3-none-any.whl
+./vendor/ezcare_gateway-0.2.0rc2-py3-none-any.whl
 attrs==26.1.0
 groq==1.7.0
 jsonschema==4.26.0

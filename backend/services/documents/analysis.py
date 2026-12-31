@@ -77,215 +77,218 @@ def compare(value, unit, interval, *, ocr=False, qualified=False):
     )
 
 
+ALIASES = {
+    "test": "test", "test name": "test", "analyte": "test", "parameter": "test", "investigation": "test",
+    "result": "value", "results": "value", "observed value": "value", "test result": "value", "value": "value",
+    "unit": "unit", "units": "unit", "uom": "unit",
+    "range": "range", "reference range": "range", "reference interval": "range",
+    "biological reference interval": "range", "biological ref interval": "range",
+    "biological ref range": "range", "normal range": "range", "normal interval": "range",
+    "ref interval": "range", "ref range": "range", "reference limits": "range",
+    "flag": "flag", "status flag": "flag", "abnormal flag": "flag", "h l": "flag",
+    "method": "method", "assay method": "method", "methodology": "method",
+    "जांच": "test", "जाँच": "test", "परीक्षण": "test", "परिणाम": "value", "इकाई": "unit", "संदर्भ सीमा": "range",
+    "பரிசோதனை": "test", "முடிவு": "value", "அலகு": "unit",
+    "குறிப்பு வரம்பு": "range", "குறிப்பு வரம்புகள்": "range",
+}
+COLUMN = re.compile(r"\S.*?(?=\s{2,}|$)")
+RESULT = re.compile(
+    rf"(?:[<>]=?|[≤≥])?\s*{NUMBER}|(?:non[ -]?)?reactive|negative|positive|not detected|detected|"
+    r"absent|present|trace|normal|within limits|borderline|equivocal|indeterminate|"
+    r"pending|not performed|not available|n/?a|[-–—]+", re.I,
+)
+STOP = re.compile(
+    r"^(?:interpretation|comments?|notes?|disclaimer|remarks?|clinical significance|"
+    r"specimen details|patient details|end of report|references?)\s*(?::|$)", re.I,
+)
+PANEL = re.compile(
+    r"\b(?:panel|profile|haematology|hematology|biochemistry|complete blood count|"
+    r"clinical pathology|immunology|serology|urinalysis|kidney function|liver function)\b", re.I,
+)
+METHOD = re.compile(r"^\s*(?:test\s+)?(?:method|methodology|technique)\s*:\s*(\S.+)$", re.I)
+DATE = re.compile(
+    r"\b(?:date|collect(?:ed|ion)|report(?:ed|ing)|received|released|verified)\b"
+    r"[^;\n]{0,24}?\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|"
+    r"\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[- ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+    r"[a-z]*[- ]\d{2,4})\b", re.I,
+)
+QUALIFIED = re.compile(r"\b(?:female|male|children|pregnan\w*|pediatric|paediatric|age|fasting|nonfasting|adult)\b", re.I)
+
+
+def columns(text):
+    if "|" not in text:
+        return [match.span() for match in COLUMN.finditer(text)]
+    dividers = [match.start() for match in re.finditer(r"\|", text)]
+    spans = list(zip([-1, *dividers], [*dividers, len(text)], strict=True))
+    if text.lstrip().startswith("|"):
+        spans = spans[1:]
+    if text.rstrip().endswith("|"):
+        spans = spans[:-1]
+    return [(left + 1, right) for left, right in spans]
+
+
+def column_name(text):
+    normalized = " ".join(re.sub(r"[./()-]", " ", text.casefold()).split())
+    return ALIASES.get(normalized)
+
+
+def anchor(line, start, end):
+    word = next((word for word in line.words if word.start is not None and start <= word.start < end), None)
+    if word and word.layout_x is not None:
+        return word.layout_x
+    if word and word.bbox:
+        return word.bbox[0]
+    return start
+
+
+def read_columns(page, index, line, spans, names, anchors):
+    if "|" in line.text:
+        if len(spans) != len(names):
+            return {}
+        return {name: locate(page, index, line.text, *span) for name, span in zip(names, spans, strict=True)}
+    values = {}
+    for start, end in spans:
+        position = anchor(line, start, end)
+        nearest = min(range(len(anchors)), key=lambda i: abs(anchors[i] - position))
+        key = names[nearest]
+        candidate = line.text[start:end].strip()
+        # A split label can extend toward the result column. Merge only the preceding
+        # non-numeric fragment, while keeping its exact source span.
+        if (key == "value" and "test" in values and "value" not in values and not RESULT.fullmatch(candidate)
+                and anchors[names.index("test")] < position < anchors[nearest]):
+            test = values["test"]
+            values["test"] = locate(page, index, line.text, test.start, end)
+            continue
+        if key in values:
+            if key == "test" and values[key]:
+                values[key] = locate(page, index, line.text, values[key].start, end)
+                continue
+            if key == "range" and values[key]:
+                values[key] = locate(page, index, line.text, values[key].start, end)
+                continue
+            # Two candidates for a result, unit, flag or method make the alignment ambiguous.
+            return {}
+        values[key] = locate(page, index, line.text, start, end)
+    return values
+
+
+def literal_with_score(line, value):
+    if value is None:
+        return None
+    scores = [word.confidence for word in line.words
+              if word.start is not None and word.end is not None
+              and word.start < value.end and word.end > value.start]
+    return value.model_copy(update={"confidence": min(scores) if scores and None not in scores else None})
+
+
+def displayed(value):
+    if not value:
+        return None
+    if isinstance(value, dict):
+        return "\n".join([value["text"], *(item["text"] for item in value.get("continuations", []))])
+    return "\n".join([value.text, *(item.text for item in value.continuations)])
+
+
+def extend_literal(value, continuation):
+    if value is None:
+        return continuation
+    return value.model_copy(update={"continuations": (*value.continuations, continuation)[:3]})
+
+
 def fields(extraction):
     findings, headings, dates, qualifications = [], [], [], []
     for page in extraction.pages:
-        table_schema = None
-        table_anchors = None
+        start_page = len(findings)
+        names, anchors, panel, pending_name = None, None, None, None
+        ocr = page.method in {"windows_ocr", "tesseract_ocr", "paddle_ocr"}
         for index, line in enumerate(page.lines):
             text = line.text
             full = locate(page.number, index, text)
-            if full is None:
+            if not full:
                 continue
-            if re.search(
-                r"\b(?:report|section|panel|profile|haematology|hematology|biochemistry)\b",
-                text,
-                re.I,
-            ) and not PART.match(text):
-                headings.append(full)
-            if re.search(r"\b(?:date|collected|reported|received)\b", text, re.I):
+            stripped = full.text
+            if DATE.search(text) and not re.search(r"\b(?:dob|d\.o\.b|birth)\b", text, re.I):
                 dates.append(full)
-            if re.search(
-                r"\b(?:qualification|comment|note|method|fasting|pregnan\w*|female|male|children|age)\b",
-                text,
-                re.I,
-            ):
+            if qualification := METHOD.match(text):
                 qualifications.append(full)
-            parts = list(PART.finditer(text))
-            values = {}
-            for match in parts:
-                key = match[1].casefold()
-                if key in values:
-                    values = {}
-                    break
-                values[key] = locate(page.number, index, text, *match.span(2))
-            # Only a recognized header establishes table column meaning/order.
-            if not values and ("|" in text or re.search(r"\s{2,}", text)):
-                pipe = "|" in text
-                columns = (
-                    list(re.finditer(r"(?:^|\|)([^|]*)", text))
-                    if pipe
-                    else list(re.finditer(r"\S.*?(?=\s{2,}|$)", text))
-                )
-                if pipe and text.startswith("|"):
-                    columns = columns[1:]
-                if pipe and text.endswith("|"):
-                    columns = columns[:-1]
-                mapping = {
-                    "test": "test",
-                    "test name": "test",
-                    "analyte": "test",
-                    "parameter": "test",
-                    "investigation": "test",
-                    "result": "value",
-                    "results": "value",
-                    "observed value": "value",
-                    "value": "value",
-                    "unit": "unit",
-                    "units": "unit",
-                    "range": "range",
-                    "reference range": "range",
-                    "reference interval": "range",
-                    "biological reference interval": "range",
-                    "normal range": "range",
-                    "ref interval": "range",
-                    "ref. range": "range",
-                    "ref range": "range",
-                    "जांच": "test",
-                    "जाँच": "test",
-                    "परीक्षण": "test",
-                    "परिणाम": "value",
-                    "इकाई": "unit",
-                    "संदर्भ सीमा": "range",
-                    "பரிசோதனை": "test",
-                    "முடிவு": "value",
-                    "அலகு": "unit",
-                    "குறிப்பு வரம்பு": "range",
-                    "குறிப்பு வரம்புகள்": "range",
-                    "flag": "flag",
-                }
-                names = [mapping.get((m[1] if pipe else m[0]).strip().casefold()) for m in columns]
-
-                def anchor(column, *, pipe=pipe, line=line):
-                    start, end = column.span(1 if pipe else 0)
-                    word = next(
-                        (
-                            w
-                            for w in line.words
-                            if w.start is not None and w.start >= start and w.start < end
-                        ),
-                        None,
-                    )
-                    return (
-                        word.layout_x
-                        if word and word.layout_x is not None
-                        else word.bbox[0]
-                        if word and word.bbox
-                        else start
-                    )
-
-                if (
-                    "test" in names
-                    and "value" in names
-                    and all(names)
-                    and len(set(names)) == len(names)
-                ):
-                    table_schema = names
-                    table_anchors = [anchor(m) for m in columns]
-                    continue
-                if table_schema and pipe and len(columns) == len(table_schema):
-                    values = {
-                        key: locate(page.number, index, text, *m.span(1 if pipe else 0))
-                        for key, m in zip(table_schema, columns, strict=True)
-                    }
-                elif (
-                    table_schema
-                    and not pipe
-                    and table_anchors
-                    and 2 <= len(columns) <= len(table_schema)
-                ):
-                    values = {}
-                    for column in columns:
-                        index_key = min(
-                            range(len(table_anchors)),
-                            key=lambda i: abs(table_anchors[i] - anchor(column)),
-                        )
-                        key = table_schema[index_key]
-                        if key in values:
-                            values = {}
-                            break
-                        values[key] = locate(page.number, index, text, *column.span())
-            if not values.get("test"):
+                if len(findings) > start_page and findings[-1][0].test_name.line + 2 >= index:
+                    method = locate(page.number, index, text, *qualification.span(1))
+                    findings[-1] = (findings[-1][0].model_copy(update={"method": literal_with_score(line, method)}),
+                                    *findings[-1][1:])
                 continue
-            finding = Finding(
-                test_name=values["test"],
-                value=values.get("value"),
-                unit=values.get("unit"),
-                reference_range=values.get("range"),
-                report_flag=values.get("flag"),
-            )
-            scores = []
-            uncertain_score = False
-            for field_name, located in values.items():
-                if located is None:
+            if STOP.match(stripped):
+                names, anchors, pending_name = None, None, None
+                qualifications.append(full)
+                continue
+            parts = list(PART.finditer(text))
+            values = {match[1].casefold(): locate(page.number, index, text, *match.span(2)) for match in parts}
+            if parts and len(values) != len(parts):
+                pending_name = None
+                continue
+            if not parts:
+                spans = columns(text)
+                labels = [column_name(text[start:end].strip()) for start, end in spans]
+                if {"test", "value"}.issubset(labels) and all(labels) and len(set(labels)) == len(labels):
+                    names, anchors = labels, [anchor(line, start, end) for start, end in spans]
+                    pending_name = None
                     continue
-                field_scores = []
-                field_unknown = False
-                for word in line.words:
-                    if (
-                        word.start is not None
-                        and word.end is not None
-                        and word.start < located.end
-                        and word.end > located.start
-                    ):
-                        if word.confidence is None:
-                            uncertain_score = True
-                            field_unknown = True
-                        else:
-                            scores.append(word.confidence)
-                            field_scores.append(word.confidence)
-                values[field_name] = located.model_copy(
-                    update={
-                        "confidence": min(field_scores)
-                        if field_scores and not field_unknown
-                        else None
-                    }
-                )
-            finding = finding.model_copy(
-                update={
-                    name: values.get(key)
-                    for name, key in (
-                        ("test_name", "test"),
-                        ("value", "value"),
-                        ("unit", "unit"),
-                        ("reference_range", "range"),
-                        ("report_flag", "flag"),
-                    )
-                }
-            )
-            finding = finding.model_copy(
-                update={"confidence": min(scores) if scores and not uncertain_score else None}
-            )
-            findings.append(
-                (finding, page.method in {"windows_ocr", "tesseract_ocr", "paddle_ocr"})
-            )
+                if len(spans) == 1 and PANEL.search(stripped) and len(stripped) <= 100:
+                    panel = full
+                    headings.append(full)
+                    pending_name = None
+                    continue
+                if names:
+                    values = read_columns(page.number, index, line, spans, names, anchors)
+                if (names and len(findings) > start_page and not values.get("test") and not values.get("value")
+                        and values.get("range") and findings[-1][0].test_name.line + 3 >= index
+                        and (QUALIFIED.search(values["range"].text) or findings[-1][0].reference_range is None)):
+                    last = findings[-1][0]
+                    range_ = extend_literal(last.reference_range, literal_with_score(line, values["range"]))
+                    findings[-1] = (last.model_copy(update={"reference_range": range_}), *findings[-1][1:])
+                    qualifications.append(full)
+                    continue
+            name, value = values.get("test"), values.get("value")
+            valid_name = name and len(name.text) <= 150 and any(char.isalpha() for char in name.text)
+            if valid_name and not value and not values.get("unit") and not values.get("range"):
+                pending_name = name if names and not parts and len(columns(text)) == 1 else None
+                continue
+            if value and not valid_name and pending_name and pending_name.line + 1 == index:
+                name, valid_name = pending_name, True
+            elif valid_name and value and pending_name and pending_name.line + 1 == index and name.text[:1].islower():
+                name = extend_literal(pending_name, name)
+            pending_name = None
+            if not valid_name or (not parts and value and not RESULT.fullmatch(value.text)):
+                continue
+            if not value and not (values.get("unit") or values.get("range")):
+                continue
+            if not parts and (DATE.search(name.text) or re.search(
+                    r"\b(?:patient|registration|barcode|sample id|report id|age\s*:|gender\s*:)\b", name.text, re.I)):
+                continue
+            parsed = {key: literal_with_score(line, item) for key, item in values.items()}
+            name = name if name.line != index else literal_with_score(line, name)
+            scores = [item.confidence for item in parsed.values() if item]
+            findings.append((Finding(
+                test_name=name, value=parsed.get("value"), unit=parsed.get("unit"),
+                reference_range=parsed.get("range"), report_flag=parsed.get("flag"),
+                method=parsed.get("method"), panel=panel,
+                confidence=min(scores) if scores and None not in scores else None,
+            ), ocr, page.status != "complete"))
     result = []
-    qualified = any(
-        re.search(r"\b(?:female|male|children|pregnan\w*|age|fasting|nonfasting)\b", q.text, re.I)
-        for q in qualifications
-    )
-    for finding, ocr in findings:
+    for finding, ocr, partial in findings:
+        literal_range = displayed(finding.reference_range)
         comparison, reason = compare(
-            *(
-                getattr(finding, name).text if getattr(finding, name) else None
-                for name in ("value", "unit", "reference_range")
-            ),
-            ocr=ocr,
-            qualified=qualified,
+            displayed(finding.value), displayed(finding.unit), literal_range, ocr=ocr,
+            qualified=bool(literal_range and QUALIFIED.search(literal_range)),
         )
         uncertainty = (reason,) if reason else ()
+        if partial:
+            comparison = "not_compared"
+            uncertainty += ("The page extraction is partial. Check the printed source before comparing this result.",)
         if ocr and finding.confidence is not None and finding.confidence < 0.8:
-            uncertainty += (
-                "Low OCR engine score in a report field; explicit source review/correction is required.",
-            )
+            uncertainty += ("Low OCR engine score in a report field; explicit source review/correction is required.",)
         flag = finding.report_flag.text.upper() if finding.report_flag else ""
         if comparison == "within_report_range" and flag in {"H", "L", "HIGH", "LOW"}:
-            uncertainty += (
-                "Report-provided flag differs from the arithmetic comparison; preserve both and confirm with the source.",
-            )
-        result.append(
-            finding.model_copy(update={"comparison": comparison, "uncertainty": uncertainty})
-        )
+            uncertainty += ("Report-provided flag differs from the arithmetic comparison; preserve both and confirm with the source.",)
+        result.append(finding.model_copy(update={"comparison": comparison, "uncertainty": uncertainty}))
     return tuple(result), tuple(headings), tuple(dates), tuple(qualifications)
-
 

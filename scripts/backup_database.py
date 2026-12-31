@@ -24,7 +24,7 @@ def backup(path):
     path.parent.mkdir(parents=True,exist_ok=True)
     if path.exists() or path.with_suffix(".sha256").exists():
         raise ValueError("Choose a new backup name.")
-    path.touch(exist_ok=False)
+    path.touch(mode=0o600, exist_ok=False)
     try:
         with closing(sqlite3.connect(config.DB.resolve().as_uri()+"?mode=ro",uri=True)) as source, closing(sqlite3.connect(path)) as target:
             source.backup(target)
@@ -42,6 +42,11 @@ def restore(path, safety):
         raise ValueError("The restored file does not match its checksum.")
     with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as source:
         database_check(source)
+        demo = bool(source.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='fictional_clinic_v051'"
+        ).fetchone())
+        if demo != config.FICTIONAL_DEMO:
+            raise ValueError("Use a backup from the same environment. Fictional clinic and ordinary databases stay separate.")
         if config.DB.is_file():
             backup(safety)
         config.DB.parent.mkdir(parents=True,exist_ok=True)

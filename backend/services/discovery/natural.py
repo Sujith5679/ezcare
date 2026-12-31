@@ -5,6 +5,7 @@ import re
 from pydantic import BaseModel, ConfigDict, Field
 
 from ... import config
+from ..privacy import sensitive
 from .contracts import PLACES, Preferences, SPECIALTIES
 from .search import cached_map, search
 
@@ -95,7 +96,7 @@ async def search_words(query):
     preferences = Preferences(place=city, latitude=origin[0] if origin else None,
                               longitude=origin[1] if origin else None, radius_km=radius,
                               kinds=kinds, specialty=specialty, directory_query=query.directory_query,
-                              live=query.live and not origin)
+                              live=query.live and not origin and not sensitive(text))
     result = await search(preferences)
     result["area"] = label
     result["radius_km"] = radius
