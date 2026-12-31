@@ -32,25 +32,25 @@ def test_automatic_routing_honors_isolated_server_side_local_only_choice(isolate
         assert ok(guest.get(route))["enabled"]
         private = ok(guest.post("/api/conversations/message", json={"text": "My name is Fictional Person"}))
         assert private["assistant"]["kind"] == "privacy"
-        direct = ok(guest.post("/api/conversations/message", json={"text": "Write a fictional greeting."}))
+        direct = ok(guest.post("/api/conversations/message", json={"text": "Write a welcome line for a healthcare waiting room."}))
         assert direct["assistant"]["provider"] == "groq" and len(received) == 1
         assert not ok(guest.put(route, json={"enabled": False}))["enabled"]
         assert not ok(guest.get(route))["enabled"]
         assert ok(other.get(route))["enabled"]
-        local_turn = ok(guest.post("/api/conversations/message", json={"text":"Write a fictional song title.", "cloud":True}))
+        local_turn = ok(guest.post("/api/conversations/message", json={"text":"Describe a fictional wellness information stand.", "cloud":True}))
         assert local_turn["assistant"]["provider"] == "ollama" and len(received) == 1
         assert ok(guest.put(route, json={"enabled": True}))["enabled"]
         turn = ok(guest.post("/api/conversations/message", json={
-            "text":"Give it a happy ending.", "conversation":local_turn["conversation"],
+            "text":"Can you explain that in fewer words?", "conversation":local_turn["conversation"],
         }))
         assert turn["assistant"]["provider"] == "groq" and len(received) == 2
-        assert "fictional song title" not in str(received)
+        assert "fictional wellness information stand" not in str(received)
         private_followup = ok(guest.post("/api/conversations/message", json={
             "text":"What do you think about this now?", "conversation":private["conversation"],
         }))
         assert private_followup["assistant"]["provider"] == "ollama"
         assert not ok(guest.put(route, json={"enabled": False}))["enabled"]
-        assert ok(guest.post("/api/conversations/message", json={"text":"Tell a fictional joke."}))["assistant"]["provider"] == "ollama"
+        assert ok(guest.post("/api/conversations/message", json={"text":"Write a welcome line for a healthcare event."}))["assistant"]["provider"] == "ollama"
         assert len(received) == 2
 
 
@@ -66,7 +66,7 @@ def test_progress_and_fresh_regeneration_do_not_replay_a_workspace_action(isolat
     monkeypatch.setattr(chat, "local_medical", model)
     with local() as guest:
         ok(guest.post("/api/guest"), 204)
-        question = "Invent a lighthouse story title."
+        question = "Write a welcome line for a healthcare waiting room."
         response = guest.post("/api/conversations/message", json={"text": question, "cloud": False},
                               headers={"Accept": "application/x-ndjson"})
         events = [json.loads(line) for line in response.text.splitlines()]

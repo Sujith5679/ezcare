@@ -106,6 +106,10 @@ def initialize():
              JOIN users d ON d.id=c.grantee AND d.demo=1
             WHERE c.scope='doctor' AND c.granted=1""")
         db.executescript((services / "product_schema.sql").read_text(encoding="utf-8"))
+        note_columns = {row["name"] for row in db.execute("PRAGMA table_info(memory_notes)")}
+        for name, default in (("category", "observation"), ("state", "unspecified")):
+            if name not in note_columns:
+                db.execute(f"ALTER TABLE memory_notes ADD COLUMN {name} TEXT NOT NULL DEFAULT '{default}'")
         db.executescript((services / "chat_schema.sql").read_text(encoding="utf-8"))
         db.execute("""INSERT INTO draft_history(draft,revision,kind,origin,body,state,due,note)
             SELECT d.id,d.revision,d.kind,d.origin,d.body,d.state,d.due,d.review_note FROM clinical_drafts d

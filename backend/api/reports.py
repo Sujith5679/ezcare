@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -13,14 +13,14 @@ from ..auth.session import get_actor
 from ..database import connect, consent, identifier
 from ..services.documents import analysis, pipeline
 from ..services.documents.contracts import Extraction
-from ..services.documents.limits import UPLOAD_BYTES, DocumentError, MESSAGES, document_type
+from ..services.documents.limits import UPLOAD_BYTES, UPLOAD_MIB, DocumentError, MESSAGES, document_type
 from ..services.workspace import subject
 from .accounts import rate_limit
 
 router = APIRouter(prefix="/reports")
 LIMIT = UPLOAD_BYTES
 ACCEPT = {"application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg"}
-CORRECTION_KEY = re.compile(r"^(\d{1,2})\.(test_name|value|unit|reference_range|report_flag)$")
+CORRECTION_KEY = re.compile(r"^(\d{1,3})\.(test_name|value|unit|reference_range|report_flag)$")
 DATE_KEY = re.compile(r"^date\.(\d{1,2})$")
 PRESCRIPTION_KEY = re.compile(r"^rx\.(\d{1,2})\.(medicine|strength)$")
 PRESCRIPTION_HEADING = re.compile(r"^\s*(?:(?:printed|medical)\s+)?(?:prescription(?:\s+form)?|rx|℞)\s*:?\s*$", re.I)
@@ -79,7 +79,8 @@ def render(extraction: Extraction):
     return {
         "sha256": extraction.sha256,
         "pages": [page.model_dump(mode="json") for page in extraction.pages],
-        "findings": [finding.model_dump(mode="json") for finding in findings[:100]],
+        "findings": [finding.model_dump(mode="json") for finding in findings[:500]],
+        "review_limit": "More fields are present in the page transcription." if len(findings) > 500 else None,
         "dates": [date.model_dump(mode="json") for date in dates[:24]],
         "headings": [heading.model_dump(mode="json") for heading in headings[:24]],
         "prescription_entries": prescription_entries,
@@ -135,8 +136,12 @@ def reports(request: Request, profile: str | None = None):
 
 @router.post("", status_code=201)
 async def upload(request: Request, file: Annotated[UploadFile, File()], profile: str | None = None,
-                 language: Literal["en","hi","ta"] = "en"):
-    return await upload_report(request, file, profile, language)
+                 language: Literal["en","hi","ta"] = "en",
+                 batch: Annotated[str | None, Query(pattern=r"^[a-f0-9]{32}$")] = None):
+    from .chat import while_connected
+
+    key = (report_actor(request).session, batch) if batch else None
+    return await while_connected(request, upload_report(request, file, profile, language), timeout=160, upload_key=key)
 
 
 async def read_document(file):
@@ -144,7 +149,7 @@ async def read_document(file):
     mime = file.content_type
     label = re.sub(r"[\x00-\x1f\x7f]", "", (file.filename or "Document").replace("\\", "/").rsplit("/", 1)[-1])[:120]
     if len(body) > LIMIT:
-        raise HTTPException(413, "The file exceeds 8 MiB.")
+        raise HTTPException(413, f"The file exceeds {UPLOAD_MIB} MiB.")
     detected = document_type(body)
     if not detected:
         raise HTTPException(415, "The file is empty or does not contain a valid PDF, PNG or JPEG header.")

@@ -1,5 +1,9 @@
 # EzCare Simple product gap analysis
 
+## V0.5.1 candidate gaps
+
+The candidate improves the reported conversational and document paths. Symptom coverage and healthcare scope rules need broader English, Hindi and Tamil evaluation. Discovery depends on coverage and recentness of the installed snapshot. Evidence selection, handwritten and scanned report interpretation, physical speech inputs and clinical workflow outcomes require independent validation. A single V0.5.1 OCR run overlapping with backend tests scored 30/30. Sustained contention remains open after V0.5.0’s degraded result. [V0.5.1 findings and evidence](docs/V051_REFINEMENT_REPORT.md)
+
 ## V0.5.0 freeze boundaries
 
 The frozen release supports local research with fictional data. The entries below this section retain their historical status. [Final closeout and latest measurements](docs/TRACK_B_FINAL_CLOSEOUT.md)

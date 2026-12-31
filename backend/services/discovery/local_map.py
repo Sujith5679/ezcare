@@ -4,6 +4,7 @@ import json
 import math
 import re
 import time
+from statistics import median
 
 from ...sources import file_hash, readonly
 from .contracts import Listing
@@ -83,3 +84,29 @@ class LocalMap:
                     ),
                 ):
                     yield Listing.model_validate_json(record)
+
+    def locality(self, label, city=None):
+        """Find a compact public locality cluster in the installed snapshot."""
+        if self.expires_at <= time.time():
+            return None
+        pattern = re.compile(r"(?<!\w)" + re.escape(label) + r"(?!\w)", re.I)
+        points = set()
+        for path, _ in self.databases:
+            with readonly(path) as db:
+                for lat, lon, record in db.execute("""
+                    SELECT latitude,longitude,record FROM listings WHERE instr(lower(record),?) > 0
+                    ORDER BY latitude,longitude LIMIT 400
+                """, (label.casefold(),)):
+                    item = json.loads(record)
+                    if (lat is not None and lon is not None and (not city or distance(city, (lat, lon)) <= 45)
+                            and pattern.search(f"{item.get('name', '')} {item.get('address') or ''}")):
+                        points.add((lat, lon))
+        if not points:
+            return None
+        clusters = sorted(([other for other in points if distance(point, other) <= 4] for point in sorted(points)),
+                          key=len, reverse=True)
+        best = clusters[0]
+        if not city and any(len(set(other) & set(best)) == 0 and len(other) >= max(1, len(best) * .7)
+                            for other in clusters[1:]):
+            return None
+        return round(median(point[0] for point in best), 5), round(median(point[1] for point in best), 5)

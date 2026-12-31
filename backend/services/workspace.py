@@ -40,6 +40,15 @@ def subject(db, actor, profile=None, *, write=False, owner=False, records=True):
     return row
 
 
+def clear_profile_context(db, *, profile=None, owner=None, caregiver=None):
+    """Discard cached chat selections and observations when their authorization is withdrawn."""
+    db.execute("""UPDATE messages SET metadata=json_remove(metadata,'$._context')
+        WHERE json_extract(metadata,'$._context.profile') IN
+            (SELECT id FROM health_profiles WHERE id=? OR owner=?)
+        AND (? IS NULL OR conversation IN (SELECT id FROM conversations WHERE owner=?))""",
+        (profile, owner, caregiver, caregiver))
+
+
 def professional(db, doctor):
     return db.execute("""SELECT p.*,u.name,u.demo,u.active FROM professional_profiles p JOIN users u ON u.id=p.doctor
                          WHERE p.doctor=?""", (doctor,)).fetchone()

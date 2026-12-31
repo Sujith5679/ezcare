@@ -7,7 +7,7 @@ from pydantic import Field
 from .. import config
 from ..auth.session import require
 from ..database import connect, identifier
-from ..providers.chat import configured
+from ..providers.chat import configured, conversation_model
 from ..rag.retrieval import proof_path
 from ..services.operations import audit, recovery_code
 from ..services.workspace import confirmed, fail, notify, professional
@@ -84,7 +84,8 @@ def system(request: Request, verify: bool = False):
             integrity = "verification_failed"
     paddle = (config.DATA / "paddle-runtime/Scripts/python.exe").is_file() and (
         config.KNOWLEDGE / "local-data/pretraining-runtime/paddle-models").is_dir()
-    return {"provider":config.PROVIDER,"model":config.MODEL,"configuration":configured() or "configured",
+    selected = conversation_model()
+    return {"provider":selected.provider,"model":selected.model_id,"configuration":configured() or "configured",
             "knowledge":integrity,"verified_files":checked,"retrieval":evidence,
             "tesseract":config.OCR.is_file() or executable() is not None,"paddle":paddle}
 

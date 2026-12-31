@@ -2,9 +2,10 @@ import asyncio
 import json
 from datetime import UTC, datetime
 from typing import Literal
+from unicodedata import category
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from ..api.accounts import rate_limit
 from ..api.reports import details, extract_upload, summaries
@@ -34,7 +35,14 @@ class Place(Arguments):
     place: Literal[tuple(PLACES)]
     specialty: Literal[tuple(SPECIALTIES)] | None = None
     radius_km: float = Field(default=5, ge=0.5, le=15)
-    query: str | None = Field(default=None, max_length=80, pattern=r"^[\p{L}\p{M}\p{N} .,&'-]+$")
+    query: str | None = Field(default=None, min_length=1, max_length=80, description="Name or address terms")
+
+    @field_validator("query")
+    @classmethod
+    def validate_query_characters(cls, query):
+        if query and any(category(char)[0] not in "LMN" and char not in " .,&'-" for char in query):
+            raise ValueError("Enter only public name or address terms.")
+        return query
 
 
 PRIVATE = {"patient_profile", "medical_history", "patient_medications", "medical_reports", "report_ocr",

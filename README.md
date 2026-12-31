@@ -1,14 +1,14 @@
 ﻿# EzCare Simple
 
-EzCare Simple v0.5.0 is the frozen Track B release for local research with fictional data. Clinical safety and accuracy remain unvalidated. Use the application only as a research PoC.
+EzCare Simple is a local research PoC for fictional healthcare workflows. V0.5.1 is a candidate for owner review. The `v0.5.0` tag identifies the frozen Track B release. Clinical safety and accuracy remain unvalidated.
 
 Chat is the first view for guests and patients. Ask to review a report, record a measurement, find a registered doctor, manage an EzCare appointment or schedule a follow-up. Chat and the dashboards use the same records. Doctors and administrators also have a role-specific assistant.
 
-React and Vite talk to a standalone FastAPI server on loopback. SQLite holds local workspaces, consent and transcripts. LangGraph handles chat routing and bounded tool calls. Backend services authorize record access and require explicit confirmation or clinician approval for changes. Groq handles eligible general prompts, Ollama serves local MedGemma, and permitted public lookups use existing directory and literature sources. **Chat privacy** lets the account or guest session keep processing local. [Architecture](ARCHITECTURE.md) · [Model routing](docs/MODEL_ROUTING.md) · [Tool registry](docs/TOOL_REGISTRY.md)
+React and Vite talk to a standalone FastAPI server on loopback. SQLite holds local workspaces, consent and transcripts. LangGraph handles chat orchestration and bounded tool calls. All LLM requests pass through the bundled, in-process EzCare Gateway. It routes eligible general prompts to Groq and medical and private prompts to local MedGemma through Ollama. Backend services authorize record access and require explicit confirmation or clinician approval for changes. **Chat privacy** lets the account or guest session keep processing local. [Architecture](ARCHITECTURE.md) · [Gateway integration](docs/GATEWAY_INTEGRATION.md) · [Tool registry](docs/TOOL_REGISTRY.md)
 
 ## Start
 
-Use 64-bit Windows Python 3.13 and Node 24.15 LTS or Node 26+. On a new workstation, clone the release checkout.
+Use 64-bit Windows Python 3.13 and Node 24.15 LTS or Node 26+. Run the launcher from the candidate checkout to review the Gateway integration. Use the following checkout to reproduce the frozen release.
 
 ```powershell
 git clone --branch v0.5.0 https://github.com/Sujith5679/ezcare.git ezcare-simple
@@ -30,11 +30,16 @@ If Windows blocks execution of the script for the current process, run `powershe
 | `CHAT_PROVIDER`, `CHAT_MODEL` | The default provider is `groq` and its default model is `openai/gpt-oss-20b`. Use `ollama` and the exact installed tag for a local primary provider. |
 | `GROQ_API_KEY` | Optional. Supply an authorized free-only key in the ignored `.env` for eligible cloud chat. |
 | `OLLAMA_BASE_URL`, `OLLAMA_MEDICAL_MODEL` | The endpoint defaults to `http://127.0.0.1:11434`. Set the exact installed model tag to enable medical inference and the local fallback when Groq is primary. The verified tag was `medgemma2:e4b`. |
+| `EZCARE_GATEWAY_POLICY` | Optional JSON file for registered models, task routes and budgets. The default configuration uses the variables above. [Policy format](docs/GATEWAY_INTEGRATION.md#setup-and-policy) |
 | `DATABASE_PATH`, `KNOWLEDGE_DATA_PATH` | Default to `data/ezcare.sqlite3` and `data/assets`. Use a separate ignored database for tests and rehearsals. |
 | `EZCARE_UI_PORT`, `EZCARE_API_PORT` | Default to `5180` and `8780`. Set both to distinct free ports for another local instance. |
 | `EZCARE_LOCAL_DEVELOPMENT`, `LIVE_DISCOVERY` | Development sign-in defaults to off. Live public map discovery defaults to on. Use `LIVE_DISCOVERY=false` for cached map discovery and **Chat privacy** for local-only chat routing. |
 
 For the optional local development accounts, set `EZCARE_LOCAL_DEVELOPMENT=true` in the ignored `.env` and run `.\.venv\Scripts\python.exe -m scripts.configure_local_accounts`. Enter the local passwords at the hidden prompts for `patient@ezcare.test` and `doctor@ezcare.test`. The setup stores password hashes in `data/local-account-hashes.json` and provisions the fictional care relationship. The flag defaults to off, and both accounts require a loopback connection. The legacy sample accounts keep their separately generated credentials in `data/demo-credentials.json`.
+
+### Isolated fictional clinic
+
+From the V0.5.1 candidate checkout, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-demo.ps1`. It seeds `data/demo-v051.sqlite3` on the first run and opens [the clinic](http://127.0.0.1:5181). The API defaults to port 8781. Sign in as `demo.patient@ezcare.test`, `demo.doctor@ezcare.test` or `demo.admin@ezcare.test`. The password is the full email address. These deliberately weak credentials work only in the explicitly enabled, loopback-only demo. Re-running the launcher keeps existing demo activity. [Demo details and verification](docs/V051_REFINEMENT_REPORT.md)
 
 ## Private knowledge assets
 
@@ -51,14 +56,15 @@ Set `GROQ_API_KEY` in the ignored `.env` for an authorized free-only Groq projec
 
 Local chat uses an independently managed Ollama service. The launcher starts the web and API processes only. See [Model setup](MODEL_SETUP.md) for the optional installation, model selection and loopback endpoint.
 
-Text PDFs use direct extraction. Printed scans and images use Tesseract with optional PaddleOCR for uncertain pages. Upload up to three attachments totaling 8 MiB, with at most six pages per PDF. The worker checks the document type, resizes large phone photos within a pixel budget and preserves originals. The approved bundle supports English and Hindi OCR. Restore the separately approved Tamil inference pack into `data/ocr-tamil` when needed. Handwritten entries require manual review. [Runtime asset restoration](docs/TRACK_B_FINAL_CLOSEOUT.md#runtime-and-research-recovery)
+PDFs use selectable text, local OCR for scanned pages, and literal values from supported static form fields. Defaults are 50 pages per PDF, 25 MiB per file and 50 MiB total across up to three chat attachments. `EZCARE_REPORT_PAGES`, `EZCARE_REPORT_FILE_MIB` and `EZCARE_REPORT_BATCH_MIB` set the limits. Originals and page-level results remain available for review, including when some pages could not be read. The approved bundle supports English and Hindi OCR. Restore the approved Tamil inference pack into `data/ocr-tamil` when needed. Handwritten entries require manual review. [Document behavior](docs/MULTIMODAL_AND_VOICE.md) · [Asset restoration](docs/TRACK_B_FINAL_CLOSEOUT.md#runtime-and-research-recovery)
 
 Image reports can use a second local model transcription. The comparison reports agreement with OCR values for manual review. Voice playback uses an installed browser or Windows voice. Dictation uses an installed browser recognition pack or the Windows speech recognizer where available. The transcript stays editable in the composer until the user sends it and uses local routing. [Multimodal and voice](docs/MULTIMODAL_AND_VOICE.md)
 
 ## Local workflows
 
-- Guests can use general chat, medicine lookup, discovery, temporary reports and health tracking. Report files expire after one hour or when the guest session ends. To bring reviewed and pending guest reports and measurements into a new patient account, select the transfer consent box when registering.
+- Guests can use healthcare chat, medicine lookup, discovery, temporary reports and health tracking. Report files expire after one hour or when the guest session ends. The registration transfer checkbox covers reports, measurements and the latest structured symptom observations. Those observations enter the new profile as an unconfirmed note.
 - Patients can manage profiles and caregiver grants, track measurements and symptoms, review their timeline, search the registered doctor directory and confirm internal appointments. Select the record categories to share in each consultation. Profile exports and health-data erasure are on **Health timeline**.
+- Chat answers questions about selected profile history, medication, reviewed results, measurements, approved care and upcoming visits using authorized local records. Edit or delete personal memory notes in **Health timeline**. Try “Find hospitals near Whitefield, Bangalore” for public map listings or “Find a registered EzCare doctor” for internal appointment options.
 - Doctors submit each revised professional profile with evidence. Under **Professional verification**, the operator can review it, request clarification, reject or approve the displayed revision. Local approval applies to the EzCare profile. Public directory credentials and demo credentials remain unverified.
 - Doctors can view the authorized chart, compare report values with matching labels and units, and review private draft revisions. Patients can acknowledge approved items and record outcomes for scheduled follow-ups. The scheduler catches up on missed tasks on restart.
 - The language selector covers English, Hindi and Tamil entry points. The Track B suite exercises multilingual appointment paraphrases and Tamil emergency guidance. Further translation and accessibility validation are listed in the [gap analysis](GAP_ANALYSIS.md).
@@ -93,7 +99,7 @@ npm.cmd --prefix frontend run build
 .\.venv\Scripts\python.exe -m scripts.evaluate_v02 --output data/v02-evaluation.json
 ```
 
-Release verification passed 51 backend tests, eight frontend tests and the production build. Track B exercised all four roles in Edge, live Groq and MedGemma, and isolated restart and restore. Printed OCR scored 30/30 on the serial repeat and 26/30 alongside other CPU-heavy work. English speech accuracy, Hindi and Tamil speech assets, remaining translated copy, representative handwriting and clinical validation remain open. [V0.5 Track B closeout](docs/TRACK_B_FINAL_CLOSEOUT.md) · [Gap analysis](GAP_ANALYSIS.md)
+The frozen V0.5.0 verification passed 51 backend tests, eight frontend tests and the production build. Printed OCR scored 30/30 serially and 26/30 alongside other CPU-heavy work. The V0.5.1 report records the candidate runs, the isolated Edge journey and the open evaluation gaps. [V0.5.0 closeout](docs/TRACK_B_FINAL_CLOSEOUT.md) · [V0.5.1 refinement](docs/V051_REFINEMENT_REPORT.md) · [Gap analysis](GAP_ANALYSIS.md)
 
 ## Track A
 

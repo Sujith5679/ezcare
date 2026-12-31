@@ -23,6 +23,19 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Python dependency installation failed." }
         Set-Content -LiteralPath $pythonStamp -Value $requirements
     }
+    $gatewayRequirements = 'vendor\requirements-gateway.txt'
+    $gatewayWheel = Get-ChildItem -LiteralPath 'vendor' -Filter 'ezcare_gateway-*.whl' -File
+    if (@($gatewayWheel).Count -ne 1) { throw "The checkout must contain one EzCare Gateway wheel." }
+    $gatewayDigest = (Get-FileHash -LiteralPath $gatewayRequirements).Hash + (Get-FileHash -LiteralPath $gatewayWheel.FullName).Hash
+    $gatewayStamp = '.venv\ezcare-gateway-dependencies'
+    if (-not (Test-Path -LiteralPath $gatewayStamp) -or (Get-Content -Raw -LiteralPath $gatewayStamp).Trim() -ne $gatewayDigest) {
+        # Reinstall the candidate wheel by path even when its release-candidate version is unchanged.
+        & $python -m pip install --disable-pip-version-check -r $gatewayRequirements
+        if ($LASTEXITCODE -ne 0) { throw "EzCare Gateway installation failed." }
+        & $python -m pip install --disable-pip-version-check --no-deps --force-reinstall $gatewayWheel.FullName
+        if ($LASTEXITCODE -ne 0) { throw "EzCare Gateway wheel installation failed." }
+        Set-Content -LiteralPath $gatewayStamp -Value $gatewayDigest
+    }
     if ((Test-Path -LiteralPath 'data\ezcare-assets.zip') -and -not (Test-Path -LiteralPath 'data\assets')) {
         & $python -m scripts.setup_assets --install 'data\ezcare-assets.zip'
         if ($LASTEXITCODE -ne 0) { throw "The local asset bundle failed verification or installation." }

@@ -26,14 +26,16 @@ REPORT_LINES = (
 )
 
 
-def report_pdf():
+def report_pdf(lines=REPORT_LINES):
     writer = PdfWriter()
     page = writer.add_blank_page(612, 792)
     font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
                              NameObject("/BaseFont"): NameObject("/Courier")})
     page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
     stream = DecodedStreamObject()
-    stream.set_data(("BT /F1 12 Tf 54 730 Td " + " 0 -24 Td ".join(f"({line}) Tj" for line in REPORT_LINES) + " ET").encode("ascii"))
+    stream.set_data(("BT /F1 12 Tf 54 730 Td " + " 0 -24 Td ".join(
+        "(" + line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") + ") Tj"
+        for line in lines) + " ET").encode("ascii"))
     page[NameObject("/Contents")] = stream
     output = BytesIO()
     writer.write(output)

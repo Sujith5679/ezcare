@@ -29,7 +29,7 @@ class Action(BaseModel):
 
 class Card(BaseModel):
     title: str
-    type: Literal["card", "table", "trend", "form"] = "card"
+    type: Literal["card", "table", "trend", "form", "diagram"] = "card"
     text: str = ""
     columns: list[str] = Field(default_factory=list)
     rows: list[list[str | int | float | None]] = Field(default_factory=list)

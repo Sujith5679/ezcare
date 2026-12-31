@@ -171,7 +171,7 @@ async def select_evidence(question, claims, language):
         )},
     ]
     try:
-        reply = await chat.local_medical(messages, response_schema=schema, max_output_tokens=60)
+        reply = await chat.local_medical(messages, response_schema=schema, max_output_tokens=60, task="evidence")
         data = json.loads(reply["content"])
         indices = data.get("indices") if isinstance(data, dict) and set(data) == {"indices"} else None
         if (isinstance(indices, list) and len(indices) <= 3

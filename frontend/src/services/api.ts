@@ -7,7 +7,8 @@ export type Account = {
   email: string | null
   demo: boolean
 }
-export type Status = { provider: 'groq' | 'ollama'; model: string; provider_notice: string | null; native_tools: boolean }
+export type Status = { provider: 'groq' | 'ollama'; model: string; provider_notice: string | null; native_tools: boolean
+  report_limits?: { file_bytes: number; batch_bytes: number; files: number; pages: number } }
 export type Citation = { title: string; url: string; excerpt: string; locator: string; attribution: string
   license_url?: string; kind?: string; published_on?: string | null; revised_on?: string | null }
 export type Place = { key: string; title: string }
@@ -22,6 +23,7 @@ export type Listing = {
 export type Directory = {
   mode: string; listings: Listing[]; official: Listing[]; official_mode: string | null
   links: { title: string; url: string }[]
+  area?: string; radius_km?: number; notice?: string
 }
 export type Located = { text: string; page: number; line: number; start: number; end: number; confidence: number | null }
 export type FieldName = 'test_name' | 'value' | 'unit' | 'reference_range' | 'report_flag'
@@ -47,10 +49,12 @@ export type Conversation = { id: string; title: string; updated: number }
 export type ReportSummary = { id: string; label: string; saved: boolean; created: number }
 export type Report = ReportSummary & {
   manual_review_needed?: boolean
+  review_limit?: string | null
   findings: Finding[]; corrections: Record<string, string>; dates?: Located[]
   prescription_entries?: { medicine: Located | null; strength: Located | null; requires_confirmation: boolean; engine_score: number | null }[]
   pages: {
     number: number; method: string; confidence: number | null; confidence_source: string
+    status?: 'complete' | 'partial' | 'unreadable' | 'not_processed'
     lines: { text: string }[]; review_notes?: string[]; alternate_lines?: string[]
   }[]
 }
@@ -110,6 +114,10 @@ function responseError(body: { detail?: string | { msg?: string }[] } | null) {
   const detail = body?.detail
   const validation = Array.isArray(detail) ? detail.map(item => item.msg).filter(Boolean).join(' ') : ''
   return new Error(typeof detail === 'string' ? detail : validation || 'The request could not be completed.')
+}
+
+export function cancelUpload(batch: string) {
+  void api('/conversations/attachment-progress/' + batch, { method: 'DELETE', keepalive: true }).catch(() => {})
 }
 
 export function uploadWithProgress<T>(path: string, body: FormData, signal: AbortSignal, uploaded: () => void): Promise<T> {

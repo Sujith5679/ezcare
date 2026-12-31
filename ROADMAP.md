@@ -1,5 +1,9 @@
 # EzCare Simple roadmap
 
+## V0.5.1 refinement for owner review
+
+The proposed update focuses on chat relevance, authorized memory, locality search and report review. The [refinement report](docs/V051_REFINEMENT_REPORT.md) records acceptance checks and outstanding validation. The V0.5.0 baseline and Track A pause remain the published release and research milestones.
+
 ## V0.5.0 Track B freeze
 
 Track B closes with the standalone, loopback-only fictional-data research PoC at `v0.5.0`. The release retains chat, consented records, internal appointments, clinician-reviewed drafts, reference retrieval, OCR and local voice. Independent clinical validation, production identity controls, handwriting and speech evaluation, and external care integrations remain future gates. [Final closeout and recovery](docs/TRACK_B_FINAL_CLOSEOUT.md)

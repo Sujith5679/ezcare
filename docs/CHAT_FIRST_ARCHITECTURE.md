@@ -12,6 +12,8 @@ The guest entry point and patient sign-in open the health assistant. Doctor and 
 
 6. Authorized report explanations and clinician chart draft summaries use bounded source rows. The server rechecks current access and the source snapshot after local generation. Public discovery keeps fresh, recent and snapshot results labelled separately.
 
+7. V0.5.1 selects relevant profile records locally for specific questions. Symptom follow-ups carry a small structured patient-reported snapshot. The assistant asks for missing details and uses emergency rules independently of inference. Public patient education applies title and excerpt relevance, source type and population checks before choosing citation-linked claims. See [memory and proactive assistance](MEMORY_AND_PROACTIVE_ASSISTANCE.md) and [V0.5.1 verification](V051_REFINEMENT_REPORT.md).
+
 Cards expire after 15 minutes. Cancelling an action before confirmation prevents it from running. A confirmed action has the normal authorization and conflict checks. An unexpected process exit between the database mutation and receipt finalization leaves the action in an uncertain state. Users can check the dashboard before submitting a new transaction.
 
 ## Connected care and alerts

@@ -6,12 +6,15 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from .limits import DocumentError, MAX_PAGES, UPLOAD_BYTES, check_dimensions, document_type
+from .limits import (DocumentError, MAX_PAGES, MAX_TEXT_CHARS, MAX_WIRE_BYTES, UPLOAD_BYTES,
+                     check_dimensions, document_type)
+from .static_forms import widgets
 
 
 def table_rows(page):
@@ -176,14 +179,114 @@ def native(path, kind, numbers=None):
     return json.loads(result.stdout.decode("utf-8-sig"))["pages"]
 
 
-def extract(path, mime):
-    raw = path.read_bytes()
-    if len(raw) > UPLOAD_BYTES:
+def pdf_pages(path, progress):
+    reader = PdfReader(path, strict=True)
+    if reader.is_encrypted:
+        raise DocumentError("pdf_protected")
+    total = len(reader.pages)
+    if not 1 <= total <= MAX_PAGES:
+        raise DocumentError("pdf_pages")
+    forms = widgets(reader)
+    pages, scans = [], []
+    for number, page in enumerate(reader.pages, 1):
+        text = page.extract_text(extraction_mode="layout") or ""
+        form_lines = forms.get(number, [])
+        lines = [line for line in text.splitlines() if line.strip()]
+        rendered = {"number": number, "method": "embedded_pdf_text", "lines": [{"text": line} for line in lines]}
+        if form_lines:
+            rendered["review_notes"] = ("Static form values were read as printed labels. Verify them against the original.",)
+        if not lines or (len("".join(text.split())) < 35 and page.images):
+            if not form_lines or page.images:
+                scans.append(number)
+        rendered["lines"].extend({"text": line} for line in form_lines)
+        pages.append(rendered)
+        progress(number, total, "read")
+    if scans and total <= 6:
+        try:
+            recovered = {page["number"]: page for page in native(path, "pdf", set(scans))}
+        except (DocumentError, ValueError, OSError, RuntimeError, subprocess.TimeoutExpired):
+            if len(scans) == total and not forms:
+                raise
+            recovered = {}
+        for number in scans:
+            if number in recovered:
+                scanned = recovered[number]
+                scanned["lines"].extend({"text": line} for line in forms.get(number, []))
+                if forms.get(number):
+                    scanned["review_notes"] = (*scanned.get("review_notes", ()), *pages[number - 1]["review_notes"])
+                pages[number - 1] = scanned
+                progress(number, total, "ocr")
+            else:
+                page = pages[number - 1]
+                page["status"] = "partial" if page["lines"] else "unreadable"
+                page["review_notes"] = (*page.get("review_notes", ()), "Image text could not be extracted. Check the original.")
+    elif scans:
+        # Reuse one page adapter for long documents. Keep successful pages if a
+        # later image fails or the document's OCR time budget runs out.
+        from .ocr import TesseractOCR, image_pages
+
+        deadline = time.monotonic() + 92
+        try:
+            adapter = TesseractOCR()
+        except DocumentError:
+            adapter = None
+        for number in scans:
+            page = pages[number - 1]
+            if adapter is None or time.monotonic() >= deadline:
+                page["status"] = "partial" if page["lines"] else "not_processed"
+                page["review_notes"] = ("Scanned image was not processed within the OCR availability or time budget.",)
+                continue
+            try:
+                recovered = image_pages(path, "pdf", adapter, {number})[0]
+            except (DocumentError, ValueError, OSError, RuntimeError, subprocess.TimeoutExpired):
+                page["status"] = "partial" if page["lines"] else "unreadable"
+                page["review_notes"] = ("Image text could not be extracted from this page. Check the original.",)
+                continue
+            recovered["lines"].extend({"text": line} for line in forms.get(number, []))
+            if forms.get(number):
+                recovered["review_notes"] = (*recovered.get("review_notes", ()), *page["review_notes"])
+            pages[number - 1] = recovered
+            progress(number, total, "ocr")
+    return pages
+
+
+def bounded(pages):
+    remaining = MAX_TEXT_CHARS
+    for page in pages:
+        kept = []
+        clipped = False
+        for line in page["lines"]:
+            value = line["text"]
+            if not value.strip():
+                continue
+            if len(kept) == 500 or not remaining:
+                break
+            limit = min(2000, remaining)
+            clipped |= len(value) > limit
+            kept.append(line if len(value) <= limit else {"text": value[:limit]})
+            remaining -= len(kept[-1]["text"])
+        if clipped or len(kept) < sum(
+                bool(line["text"].strip()) for line in page["lines"]):
+            page["status"] = "partial"
+            page["review_notes"] = (*page.get("review_notes", ()), "Some text exceeded the extraction limit. Open the original for the full page.")
+        elif page.get("status") is None and not kept:
+            page["status"] = "unreadable"
+            page["review_notes"] = (*page.get("review_notes", ()), "No readable text was found on this page.")
+        page["lines"] = kept
+    return pages
+
+
+def extract(path, mime, progress=lambda *_: None):
+    if path.stat().st_size > UPLOAD_BYTES:
         raise DocumentError("invalid_document")
-    if mime != "text/plain" and document_type(raw) != mime:
+    with path.open("rb") as stream:
+        header = stream.read(24)
+        stream.seek(0)
+        sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+    if mime != "text/plain" and document_type(header) != mime:
         raise DocumentError("invalid_document")
     if mime == "text/plain":
-        text = raw.decode("utf-8-sig")
+        text = path.read_text(encoding="utf-8-sig")
         if "\x00" in text:
             raise ValueError("Invalid text")
         pages = [
@@ -194,42 +297,18 @@ def extract(path, mime):
             }
         ]
     elif mime == "application/pdf":
-        reader = PdfReader(path, strict=True)
-        if reader.is_encrypted:
-            raise DocumentError("pdf_protected")
-        if not 1 <= len(reader.pages) <= MAX_PAGES:
-            raise DocumentError("pdf_pages")
-        root = reader.trailer["/Root"]
-        if any(name in root for name in ("/OpenAction", "/AA", "/AcroForm", "/Names")):
-            raise DocumentError("pdf_active")
-        pages, needs_ocr = [], []
-        for number, page in enumerate(reader.pages, 1):
-            if "/AA" in page or "/Annots" in page:
-                raise DocumentError("pdf_active")
-            text = page.extract_text(extraction_mode="layout") or ""
-            pages.append(
-                {
-                    "number": number,
-                    "method": "embedded_pdf_text",
-                    "lines": [{"text": line} for line in text.splitlines()],
-                }
-            )
-            if not text.strip() or (len("".join(text.split())) < 35 and page.images):
-                needs_ocr.append(number)
-        if needs_ocr:
-            scanned = {p["number"]: p for p in native(path, "pdf", set(needs_ocr))}
-            pages = [scanned[p["number"]] if p["number"] in needs_ocr else p for p in pages]
+        pages = pdf_pages(path, progress)
     elif mime in {"image/png", "image/jpeg"}:
         # Header dimensions are checked before native bitmap allocation.
         if mime == "image/png":
-            width, height = int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+            width, height = int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
             check_dimensions(width, height)
         pages = native(path, "image")
     else:
         raise ValueError("Unsupported type")
     from .contracts import Extraction
 
-    return Extraction.model_validate({"sha256": hashlib.sha256(raw).hexdigest(), "pages": pages})
+    return Extraction.model_validate({"sha256": sha256, "pages": bounded(pages)})
 
 
 def main():
@@ -237,14 +316,26 @@ def main():
         import resource
 
         resource.setrlimit(resource.RLIMIT_AS, (2 * 1024**3, 2 * 1024**3))
-        resource.setrlimit(resource.RLIMIT_CPU, (40, 40))
+        resource.setrlimit(resource.RLIMIT_CPU, (135, 135))
         resource.setrlimit(resource.RLIMIT_FSIZE, (16 * 1024**2, 16 * 1024**2))
     # Parent attaches the process-tree memory/kill boundary before permitting parsing.
     if sys.stdin.buffer.readline(16) != b"run\n":
         return
     try:
-        value = extract(Path(sys.argv[1]), sys.argv[2])
-        sys.stdout.buffer.write(value.model_dump_json().encode("utf-8"))
+        def progress(page, total, phase):
+            print(f"EZCARE_PAGE {phase} {page} {total}", file=sys.stderr, flush=True)
+
+        value = extract(Path(sys.argv[1]), sys.argv[2], progress)
+        output = value.model_dump_json().encode("utf-8")
+        if len(output) > MAX_WIRE_BYTES:
+            pages = [page.model_copy(update={
+                "lines": tuple(line.model_copy(update={"words": ()}) for line in page.lines),
+                "review_notes": (*page.review_notes, "Word positions were omitted to keep this report within the review limit."),
+            }) for page in value.pages]
+            output = value.model_copy(update={"pages": tuple(pages)}).model_dump_json().encode("utf-8")
+        if len(output) > MAX_WIRE_BYTES:
+            raise DocumentError("output_limit")
+        sys.stdout.buffer.write(output)
     except Exception as error:
         code = (
             error.code if isinstance(error, DocumentError) else

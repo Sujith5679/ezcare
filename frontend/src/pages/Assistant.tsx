@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { DirectoryCards } from '../components/Directory'
 import { WorkspaceIcon } from '../components/Icon'
-import { api, chatStream, errorText, safeLink, uploadWithProgress, type Account, type Conversation, type Message, type Status } from '../services/api'
+import { api, cancelUpload, chatStream, errorText, safeLink, uploadWithProgress, type Account, type Conversation, type Message, type Status } from '../services/api'
 import { useLanguage } from '../services/Language'
 import { useLoad } from './WorkspaceSupport'
 import { AssistantCards, type Interact } from './AssistantCards'
@@ -90,7 +90,7 @@ type TurnResult = {
   assistant?: Message
   failed_attachments?: { index: number; message: string }[]
 }
-const FILE_LIMIT = 8 * 1024 * 1024
+const MIB = 1024 * 1024
 const FILE_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg'])
 
 function FilePreview({ file, remove }: { file: File; remove?: () => void }) {
@@ -137,11 +137,16 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   const fileInput = useRef<HTMLInputElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const sending = useRef<AbortController | null>(null)
+  const uploadBatch = useRef<string | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const mayAttach = account.role !== 'admin'
 
   async function history(signal?: AbortSignal) {
     setConversations(await api<Conversation[]>('/conversations', { signal }))
+  }
+  function stopSending() {
+    if (uploadBatch.current) cancelUpload(uploadBatch.current)
+    sending.current?.abort()
   }
   useEffect(() => {
     const cancel = new AbortController()
@@ -150,7 +155,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
       await history(cancel.signal)
     }
     void init().catch(failure => { if (!cancel.signal.aborted) setError(errorText(failure)) })
-    return () => { cancel.abort(); sending.current?.abort() }
+    return () => { cancel.abort(); stopSending() }
   }, [account.authenticated])
   useLayoutEffect(() => {
     if (!composer.current) return
@@ -215,8 +220,10 @@ export function Assistant({ account, status, initialPrompt = '' }: {
   function queue(incoming: FileList | null) {
     if (!incoming) return
     const next = [...files, ...incoming]
-    if (next.length > 3 || next.reduce((sum, file) => sum + file.size, 0) > FILE_LIMIT) {
-      setError('Attach up to three files totaling 8 MiB.')
+    const limits = status?.report_limits ?? { files: 3, file_bytes: 25 * MIB, batch_bytes: 50 * MIB }
+    if (next.length > limits.files || next.some(file => file.size > limits.file_bytes)
+        || next.reduce((sum, file) => sum + file.size, 0) > limits.batch_bytes) {
+      setError(`Attach up to ${limits.files} files, ${limits.file_bytes / MIB} MiB each and ${limits.batch_bytes / MIB} MiB total.`)
       return
     }
     if (next.some(file => !file.size ||
@@ -234,8 +241,10 @@ export function Assistant({ account, status, initialPrompt = '' }: {
     if (busy || sending.current) return
     const controller = new AbortController()
     sending.current = controller
+    uploadBatch.current = job.files.length ? job.batch : null
     setBusy(true); setError(''); setFeedback(''); setRetry(undefined)
     setProgress(job.files.length ? 'Sending attachments…' : 'Preparing a reply…')
+    let polling: number | undefined
     try {
       if (!account.authenticated) await api('/guest', { method: 'POST', signal: controller.signal })
       let result: TurnResult
@@ -247,7 +256,17 @@ export function Assistant({ account, status, initialPrompt = '' }: {
         if (job.conversation) body.set('conversation', job.conversation)
         job.files.forEach(file => body.append('files', file))
         result = await uploadWithProgress<TurnResult>('/conversations/attachments', body, controller.signal, () => {
-        setProgress(job.files.length === 1 ? 'Extracting text on this device…' : 'Extracting text from your documents…')
+          setProgress(job.files.length === 1 ? 'Extracting text on this device…' : 'Extracting text from your documents…')
+          polling = window.setInterval(() => {
+            void api<{ file?: number; files?: number; phase?: string; page?: number; pages?: number }>(
+              '/conversations/attachment-progress/' + job.batch, { signal: controller.signal },
+            ).then(event => {
+              if (sending.current === controller && event.file && event.page) {
+                const phase = event.phase === 'ocr' ? 'Recovered scanned page' : 'Checked page'
+                setProgress(`File ${event.file} of ${event.files ?? 1}. ${phase} ${event.page} of ${event.pages ?? event.page}.`)
+              }
+            }).catch(() => {})
+          }, 800)
         })
       } else {
         result = await chatStream<TurnResult>(
@@ -282,7 +301,8 @@ export function Assistant({ account, status, initialPrompt = '' }: {
       setError(controller.signal.aborted ? 'Response stopped. Your message is ready to retry.' : errorText(failure))
       setRetry(job)
     } finally {
-      sending.current = null; setBusy(false); setProgress('')
+      if (polling !== undefined) window.clearInterval(polling)
+      sending.current = null; uploadBatch.current = null; setBusy(false); setProgress('')
     }
   }
   function submit(event: FormEvent) {
@@ -418,7 +438,7 @@ export function Assistant({ account, status, initialPrompt = '' }: {
                 })
               }>{t('Dictate')}</button>)}
             {busy && progress ? <button className="button secondary composer-icon" type="button" aria-label={t('Stop generation')}
-              title={t('Stop generation')} onClick={() => sending.current?.abort()}><WorkspaceIcon name="stop" /></button> :
+              title={t('Stop generation')} onClick={stopSending}><WorkspaceIcon name="stop" /></button> :
               <button className={retry ? 'button retry-button' : 'button composer-icon'} type="submit"
                 aria-label={retry ? t('Retry') : t('Send')} title={retry ? t('Retry') : t('Send')}
                 disabled={busy || dictation.active || (!text.trim() && !files.length)}>

@@ -30,6 +30,7 @@ OLLAMA = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 LOCAL_MEDICAL_MODEL = os.environ.get("OLLAMA_MEDICAL_MODEL", "").strip()
 LOCAL_MEDICAL_TIMEOUT = int(os.environ.get("OLLAMA_MEDICAL_TIMEOUT", "14"))
 OLLAMA_KEEP_ALIVE = int(os.environ.get("OLLAMA_KEEP_ALIVE_SECONDS", "0"))
+GATEWAY_POLICY = path("EZCARE_GATEWAY_POLICY", "") if os.environ.get("EZCARE_GATEWAY_POLICY") else None
 KNOWLEDGE = path("KNOWLEDGE_DATA_PATH", "data/assets")
 ASSET_MANIFEST = "bundle.json"
 DATA = ROOT / "data"
@@ -47,9 +48,20 @@ LOCAL_DEVELOPMENT = flag("EZCARE_LOCAL_DEVELOPMENT", False)
 LOCAL_ACCOUNTS = ("patient@ezcare.test", "doctor@ezcare.test")
 TRACK_B_ACCOUNTS = ("patient1@ezcare.test", "doctor1@ezcare.test")
 ALL_LOCAL_ACCOUNTS = LOCAL_ACCOUNTS + TRACK_B_ACCOUNTS
+FICTIONAL_DEMO = flag("EZCARE_FICTIONAL_DEMO", False)
+DEMO_DATABASE = DATA / "demo-v051.sqlite3"
+DEMO_ACCOUNTS = tuple(f"demo.{label}@ezcare.test" for label in (
+    "patient", "doctor", "admin", "family", "dermatologist", "cardiologist",
+))
+if FICTIONAL_DEMO:
+    GROQ_KEY = ""
+    LIVE = False
 
 
 def uses_local_account(request, email):
+    if email in DEMO_ACCOUNTS:
+        return bool(FICTIONAL_DEMO and DB.resolve() == DEMO_DATABASE.resolve()
+                    and request.client and request.client.host in {"127.0.0.1", "::1"})
     return email not in ALL_LOCAL_ACCOUNTS or (
         LOCAL_DEVELOPMENT and request.client is not None
         and request.client.host in {"127.0.0.1", "::1"}
@@ -57,6 +69,8 @@ def uses_local_account(request, email):
 
 
 def validate():
+    if FICTIONAL_DEMO != (DB.resolve() == DEMO_DATABASE.resolve()):
+        raise ValueError("The fictional clinic requires EZCARE_FICTIONAL_DEMO=1 and DATABASE_PATH=data/demo-v051.sqlite3.")
     if not all(1024 <= port <= 65535 for port in (UI_PORT, API_PORT)) or UI_PORT == API_PORT:
         raise ValueError("Use distinct local frontend and API ports between 1024 and 65535.")
     if PROVIDER not in {"groq", "ollama"}:

@@ -69,7 +69,8 @@ def main():
         public_env = {key: value for key, value in os.environ.items()
                       if not any(fragment in key.upper() for fragment in ("KEY", "TOKEN", "SECRET", "PASSWORD", "GROQ"))}
         processes.append(subprocess.Popen(
-            [arguments.node, str(FRONTEND / "node_modules/vite/bin/vite.js")],
+            [arguments.node, str(FRONTEND / "node_modules/vite/bin/vite.js"),
+             *(["--bypass-lock"] if config.FICTIONAL_DEMO else [])],
             cwd=FRONTEND, env=public_env, creationflags=flags,
         ))
         deadline = time.monotonic() + 35
@@ -78,10 +79,13 @@ def main():
                 raise ValueError("EzCare did not become ready. Check the service output.")
             time.sleep(0.35)
         print(f"EzCare Simple is ready at {URL}. Press Ctrl+C to stop the local services.", flush=True)
-        print(f"Demo credentials file: {CREDENTIALS}", flush=True)
+        if config.FICTIONAL_DEMO:
+            print("Isolated fictional clinic. Use demo.patient, demo.doctor or demo.admin @ezcare.test; the password matches the email.", flush=True)
+        else:
+            print(f"Demo credentials file: {CREDENTIALS}", flush=True)
         if not (config.KNOWLEDGE / config.ASSET_MANIFEST).is_file():
             print("Optional local assets are missing. See README.md for installing the approved bundle.", flush=True)
-        if config.PROVIDER == "groq" and not config.GROQ_KEY:
+        if not config.FICTIONAL_DEMO and config.PROVIDER == "groq" and not config.GROQ_KEY:
             print("Groq is unconfigured. Set GROQ_API_KEY in .env and restart when ready.", flush=True)
         if config.PROVIDER == "ollama":
             print(f"Local chat uses your Ollama at {config.OLLAMA} with {config.MODEL}. See MODEL_SETUP.md.", flush=True)

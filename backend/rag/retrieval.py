@@ -318,12 +318,41 @@ def opposing_pair(sources, wanted):
     return []
 
 
-def education(query, *, purpose="education", published_after=None, cancelled=lambda: False, seconds=20, allow_models=True):
+SPECIAL_POPULATION = re.compile(
+    r"\b(?:neonat\w*|newborn\w*|infan\w*|p(?:ae|e)diatr\w*|children|adolescent\w*|"
+    r"pregnan\w*|postpartum|rodent\w*|mice|murine|rat model\w*|animal model\w*|dent\w*|in vitro)\b", re.I,
+)
+
+
+def patient_relevance(source, query, wanted):
+    title = source["title"]
+    source_population = {word.casefold()[:5] for word in SPECIAL_POPULATION.findall(title)}
+    query_population = {word.casefold()[:5] for word in SPECIAL_POPULATION.findall(query)}
+    if source_population - query_population:
+        return False
+    topic = set(terms(title))
+    if not wanted & topic:
+        return False
+    excerpt = set(terms(source["excerpt"]))
+    return bool(wanted & excerpt)
+
+
+def education(query, *, purpose="education", published_after=None, cancelled=lambda: False, seconds=20,
+              allow_models=True, patient_facing=False):
     import numpy as np
 
     if CONTROL.search(query) or IDENTIFIERS.search(query) or PERSONAL.search(query):
         return [], "scope_restricted"
     cards = references(query) if purpose == "education" and not published_after else []
+    if patient_facing and purpose == "education":
+        public_topics = re.findall(
+            r"\b(?:high blood pressure|blood pressure|diabetes|dengue|asthma|an[ae]mia|"
+            r"hypertension|influenza|migraine|cholesterol|tuberculosis|kidney disease|vitamin d|fever)\b",
+            query, re.I,
+        )
+        anchors = {term for topic in public_topics for term in terms(rewrite(topic))}
+    else:
+        anchors = set()
     if cards and re.fullmatch(r"(?:what (?:is|are|does)|define|meaning of|explain)?\s*(?:a1c|hba1c|egfr|uacr|hemoglobin a1c|glomerular filtration rate|urine albumin)(?:\s+(?:test|mean|definition))*[?.!]*", query.strip(), re.I):
         return cards, "reviewed_reference"
     paths = query_paths(query, purpose)
@@ -436,6 +465,9 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
     if cancelled():
         return [], "cancelled"
     ranked = [bank[row.id] for row in order]
+    if patient_facing and purpose == "education":
+        ranked = [item for item in ranked if patient_relevance(item, query, anchors or wanted)]
+        ranked.sort(key=lambda item: 0 if re.search(r"guideline|health education|patient information", item["kind"], re.I) else 1)
     conflict = opposing_pair(ranked[:10], wanted)
     if conflict:
         return conflict, f"{mode}_conflict"

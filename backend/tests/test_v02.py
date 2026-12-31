@@ -119,14 +119,14 @@ def test_public_context_and_model_first_routing(isolated, monkeypatch):
     monkeypatch.setattr("backend.agents.workflow.aeducation", evidence)
     with TestClient(app, base_url=BASE) as guest:
         ok(guest.post("/api/guest"), 204)
-        assert ok(turn(guest, "Tell me a story about a lighthouse", cloud=True))["assistant"]["kind"] == "model"
+        assert ok(turn(guest, "Write a welcome line for a healthcare waiting room", cloud=True))["assistant"]["kind"] == "model"
         assert not queries
         local = ok(turn(guest, "Asthma", cloud=False))
         topic = local["conversation"]
         assert ok(turn(guest, "And its symptoms?", conversation=topic))["assistant"]["kind"] == "evidence"
         assert queries[-1].startswith("asthma ")
         assert "_topic" not in guest.get("/api/conversations/" + topic).text
-        assert ok(turn(guest, "Tell me a joke", conversation=topic, cloud=True))["assistant"]["kind"] == "model"
+        assert ok(turn(guest, "Describe a fictional healthcare waiting room", conversation=topic, cloud=True))["assistant"]["kind"] == "model"
         assert "Asthma" not in str(model_messages[-1])
 
 

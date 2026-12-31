@@ -74,7 +74,7 @@ async def compare_photo(raw, rows, page=None, selected=()):
                                           "Copy numbers and units literally. Skip anything uncertain. Do not interpret results. "
                                           "Return only a JSON object with a lines array."},
             {"role": "user", "content": "Transcribe the visible printed table.", "images": [image]},
-        ], response_schema=VisibleText.model_json_schema(), max_output_tokens=200)
+        ], response_schema=VisibleText.model_json_schema(), max_output_tokens=200, task="vision")
         text = VisibleText.model_validate_json(response["content"])
         return agreed_rows(rows, text.lines)
     except (chat.ProviderError, ValueError, OSError, Image.DecompressionBombError):

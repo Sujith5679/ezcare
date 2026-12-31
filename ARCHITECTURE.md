@@ -1,5 +1,13 @@
 ﻿# EzCare Simple architecture
 
+## In-process inference Gateway
+
+LangGraph orchestrates conversation and tools. The Gateway provides the only LLM transport boundary and owns provider selection, budgets, admission control, healthcare checks, circuit state and validated replies. The backend still owns patient context, retrieval, OCR, authorized tool execution and clinical release. The launcher installs a versioned wheel from this checkout. [Gateway contract and handover](docs/GATEWAY_INTEGRATION.md)
+
+## V0.5.1 conversational refinement
+
+The standalone React, FastAPI, SQLite and LangGraph deployment stays on loopback. The chat route checks emergencies and healthcare scope, selects authorized local memory and uses the existing tool paths for care and clinician approval. Patient-facing evidence adds relevance checks to the existing retrieval stack. Natural locality search uses the installed map snapshot. Long document extraction continues in the isolated worker. [Chat request flow](docs/CHAT_FIRST_ARCHITECTURE.md) · [Refinement report](docs/V051_REFINEMENT_REPORT.md)
+
 ## V0.4.2 chat and privacy
 
 The message endpoint negotiates newline-delimited progress events with the browser. The stream carries fixed activity labels and a validated final result. Routing starts in automatic mode. SQLite stores the optional local-only choice by account or guest session. The backend rechecks the preference before live model calls and public searches from chat, and separates eligible online history from on-device context. [Web search](docs/WEB_SEARCH_ARCHITECTURE.md) · [Memory and scheduler](docs/MEMORY_AND_PROACTIVE_ASSISTANCE.md)
@@ -12,7 +20,7 @@ Track B extends that flow with a bounded local intent proposal for ambiguous wor
 
 ## Runtime boundaries
 
-Vite proxies same-origin API requests to FastAPI. Both bind to loopback with default ports 5180 and 8780. The launcher supervises both. The inference adapter calls Groq or an operator-managed Ollama endpoint. Application readiness is independent of inference availability. The browser uses HTTP-only same-site sessions. SQLite stores password and session hashes, consent, workspaces and transcripts. The asset root is separate from database, cache and upload paths. Immutable reference indexes are read through SQLite's read-only URI with fingerprinted source proofs.
+Vite proxies same-origin API requests to FastAPI. Both bind to loopback with default ports 5180 and 8780. The launcher supervises both. The in-process Gateway calls Groq or an operator-managed Ollama endpoint. Application readiness is independent of provider availability. The browser uses HTTP-only same-site sessions. SQLite stores password and session hashes, consent, workspaces and transcripts. The asset root is separate from database, cache and upload paths. Immutable reference indexes are read through SQLite's read-only URI with fingerprinted source proofs.
 
 Model preparation is an explicit offline CLI operation using `data/datasets`. Its rights decisions, private raw input and versioned outputs are separate from `data/assets` and application records. Held-out synthetic cases and OCR fixtures are installed by their own receipt. The launcher reads no sibling repositories and has no model artifact provisioning path. [Dataset preparation](DATASET_PREPARATION.md) · [Model setup](MODEL_SETUP.md)
 

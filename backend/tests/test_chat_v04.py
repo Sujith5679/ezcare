@@ -193,7 +193,7 @@ def test_simultaneous_model_contract_and_local_failure(monkeypatch):
     monkeypatch.setattr(config,"OLLAMA","http://127.0.0.1:11485")
     monkeypatch.setattr(config,"LOCAL_MEDICAL_MODEL","medgemma2:e4b")
     monkeypatch.setattr(config,"OLLAMA_KEEP_ALIVE",0)
-    http_client=httpx.AsyncClient
+    groq_adapter, ollama_adapter = chat.GroqProvider, chat.OllamaProvider
     calls=[]
 
     def provider(request):
@@ -208,16 +208,20 @@ def test_simultaneous_model_contract_and_local_failure(monkeypatch):
         assert request.headers.get("Authorization")=="Bearer mock-public-key"
         assert "synthetic private row" not in json.dumps(body)
         return httpx.Response(200,json={"choices":[{"finish_reason":"stop","message":{"content":"General answer"}}]})
-    monkeypatch.setattr(chat.httpx,"AsyncClient",lambda **kwargs:http_client(transport=httpx.MockTransport(provider),**kwargs))
+    monkeypatch.setattr(chat, "GroqProvider",
+                        lambda *args: groq_adapter(*args, transport=httpx.MockTransport(provider)))
+    monkeypatch.setattr(chat, "OllamaProvider",
+                        lambda *args, **kwargs: ollama_adapter(*args, transport=httpx.MockTransport(provider), **kwargs))
     local_reply=asyncio.run(chat.local_medical([{"role":"user","content":"synthetic private row"}]))
     assert local_reply["content"]=="0"
-    assert asyncio.run(chat.generate([{"role":"user","content":"ordinary question"}],[]))["content"]=="General answer"
+    assert asyncio.run(chat.generate([{"role":"user","content":"Write a greeting for a healthcare waiting room."}],[]))["content"]=="General answer"
     assert [model for _,model in calls]==["medgemma2:e4b","openai/gpt-oss-20b"]
 
     def outage(request):
         assert request.url.host=="127.0.0.1"
         raise httpx.ConnectError("synthetic outage",request=request)
-    monkeypatch.setattr(chat.httpx,"AsyncClient",lambda **kwargs:http_client(transport=httpx.MockTransport(outage),**kwargs))
+    monkeypatch.setattr(chat, "OllamaProvider",
+                        lambda *args, **kwargs: ollama_adapter(*args, transport=httpx.MockTransport(outage), **kwargs))
     with pytest.raises(chat.ProviderError,match="Could not reach Ollama"):
         asyncio.run(chat.local_medical([{"role":"user","content":"synthetic private row"}]))
 
@@ -291,7 +295,7 @@ def test_pressure_reading_and_private_followups_never_offer_online_assistance(is
 
     async def provider(messages, _):
         online.extend(messages)
-        return {"role": "assistant", "content": "A fictional lighthouse stands on the coast."}
+        return {"role": "assistant", "content": "A fictional healthcare waiting room is open."}
 
     async def medical(messages, **_):
         local_questions.append(json.loads(messages[-1]["content"])["question"])
@@ -328,13 +332,13 @@ def test_pressure_reading_and_private_followups_never_offer_online_assistance(is
         assert "348" in repeated["assistant"]["text"] and repeated["assistant"].get("provider") is None
         assert say(guest, "My pulse is 92", cloud=True)["assistant"]["kind"] == "privacy"
         monkeypatch.setattr(config, "LOCAL_MEDICAL_MODEL", "")
-        local_only = say(guest, "Describe a fictional lighthouse", local_only=True, cloud=True)
+        local_only = say(guest, "Describe a fictional healthcare waiting room", local_only=True, cloud=True)
         assert local_only["assistant"]["kind"] == "abstention"
         assert "On-device generation is unavailable" in local_only["assistant"]["text"]
         assert not online
         assert all("105/57" not in str(row) for row in ok(guest.get("/api/conversations/" + conversation)))
-        assert say(guest, "Describe a fictional lighthouse", conversation)["assistant"]["kind"] == "abstention"
-        general = say(guest, "Describe a fictional lighthouse")
+        assert say(guest, "Describe a fictional healthcare waiting room", conversation)["assistant"]["kind"] == "abstention"
+        general = say(guest, "Describe a fictional healthcare waiting room")
         assert general["assistant"]["provider"] == "groq"
         assert say(guest, "Hey")["assistant"]["provider"] == "groq"
         assert all("105/57" not in message["content"] and "345" not in message["content"] for message in online)

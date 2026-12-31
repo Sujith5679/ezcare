@@ -135,7 +135,7 @@ async def propose(text, role, context, profile):
     try:
         response = await chat.local_medical([
             {"role": "system", "content": guide}, {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-        ], response_schema=Proposal.model_json_schema(), max_output_tokens=160)
+        ], response_schema=Proposal.model_json_schema(), max_output_tokens=160, task="planning")
         proposal = Proposal.model_validate_json(response["content"])
     except (chat.ProviderError, ValidationError):
         return []

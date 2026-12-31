@@ -33,7 +33,7 @@ def test_optional_provider_has_actionable_errors(monkeypatch, missing_server):
     monkeypatch.setattr(config, "PROVIDER", "ollama")
     monkeypatch.setattr(config, "MODEL", "medgemma2:e4b")
     monkeypatch.setattr(config, "OLLAMA", "http://127.0.0.1:11485")
-    original = httpx.AsyncClient
+    original = chat.OllamaProvider
 
     def handle(request):
         assert str(request.url) == "http://127.0.0.1:11485/api/chat"
@@ -43,8 +43,8 @@ def test_optional_provider_has_actionable_errors(monkeypatch, missing_server):
             raise httpx.ConnectError("Unavailable", request=request)
         return httpx.Response(404, json={"error": "model not found"})
 
-    monkeypatch.setattr(chat.httpx, "AsyncClient",
-                        lambda **kwargs: original(transport=httpx.MockTransport(handle), **kwargs))
+    monkeypatch.setattr(chat, "OllamaProvider",
+                        lambda *args, **kwargs: original(*args, transport=httpx.MockTransport(handle), **kwargs))
     with pytest.raises(chat.ProviderError, match="OLLAMA_BASE_URL" if missing_server else "ollama list"):
         asyncio.run(chat.generate([{"role": "user", "content": "Fictional greeting"}], []))
 

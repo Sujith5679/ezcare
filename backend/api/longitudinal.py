@@ -19,6 +19,8 @@ monitoring = APIRouter(prefix="/care")
 
 class Note(Input):
     body: str = Field(min_length=1,max_length=1200)
+    category: Literal["observation", "condition", "allergy", "medication", "symptom"] = "observation"
+    state: Literal["unspecified", "current", "historical", "resolved", "unconfirmed"] = "unspecified"
 
 
 class Task(Input):
@@ -57,7 +59,8 @@ def add_note(profile: str, payload: Note, request: Request):
         db.execute("BEGIN IMMEDIATE")
         view = subject(db,actor,profile,owner=True)
         key = identifier()
-        db.execute("INSERT INTO memory_notes(id,profile,actor,body) VALUES(?,?,?,?)",(key,view["id"],actor.id,payload.body))
+        db.execute("INSERT INTO memory_notes(id,profile,actor,body,category,state) VALUES(?,?,?,?,?,?)",
+                   (key,view["id"],actor.id,payload.body,payload.category,payload.state))
     return {"id":key}
 
 
@@ -67,8 +70,10 @@ def edit_note(profile: str, note: str, payload: Note, request: Request):
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         view = subject(db,actor,profile,owner=True)
-        if not db.execute("UPDATE memory_notes SET body=?,updated=unixepoch() WHERE id=? AND profile=?",
-                          (payload.body,note,view["id"])).rowcount:
+        values = payload.model_dump(exclude_unset=True)
+        if not db.execute("""UPDATE memory_notes SET body=?,category=coalesce(?,category),
+                             state=coalesce(?,state),updated=unixepoch() WHERE id=? AND profile=?""",
+                          (payload.body,values.get("category"),values.get("state"),note,view["id"])).rowcount:
             fail(404,"Personal note not found.")
 
 

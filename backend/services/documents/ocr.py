@@ -19,7 +19,7 @@ from pathlib import Path
 from statistics import median
 from typing import Protocol
 
-from .limits import DocumentError, OCR_EDGE, check_dimensions
+from .limits import DocumentError, MAX_PAGES, OCR_EDGE, check_dimensions
 
 def table_groups(groups):
     """Split repeated complete headers only across an empty geometric gutter."""
@@ -380,14 +380,14 @@ def image_pages(path, kind, adapter=None, numbers=None, render_factor=1.0):
 
     pages = []
     with pdfium.PdfDocument(str(path)) as document:
-        if not 1 <= len(document) <= 6:
+        if not 1 <= len(document) <= MAX_PAGES:
             raise ValueError("Page limit")
         for index in range(len(document)):
             if numbers is not None and index + 1 not in numbers:
                 continue
             page = document[index]
             scale = min(2.5, 2500 / max(page.get_size())) * render_factor
-            bitmap = page.render(scale=scale)
+            bitmap = page.render(scale=scale, draw_annots=False)
             try:
                 result = adapter.image(bitmap.to_pil(), index + 1, temp_parent=path.parent)
                 result["coordinate_space"] = "rendered_page_pixels"

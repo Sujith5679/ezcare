@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import Field, model_validator
 
 from pydantic import BaseModel, ConfigDict
+from .limits import MAX_PAGES, MAX_TEXT_CHARS
 
 
 class Contract(BaseModel):
@@ -28,8 +29,9 @@ class Line(Contract):
 
 
 class Page(Contract):
-    number: int = Field(ge=1, le=6)
+    number: int = Field(ge=1, le=MAX_PAGES)
     method: Literal["embedded_pdf_text", "plain_text", "windows_ocr", "tesseract_ocr", "paddle_ocr"]
+    status: Literal["complete", "partial", "unreadable", "not_processed"] = "complete"
     confidence: float | None = Field(default=None, ge=0, le=1)
     width: int | None = None
     height: int | None = None
@@ -51,13 +53,13 @@ class Page(Contract):
 
 class Extraction(Contract):
     sha256: str
-    pages: tuple[Page, ...] = Field(min_length=1, max_length=6)
+    pages: tuple[Page, ...] = Field(min_length=1, max_length=MAX_PAGES)
 
     @model_validator(mode="after")
     def bounds(self):
         if (
             len({p.number for p in self.pages}) != len(self.pages)
-            or sum(len(line.text) for p in self.pages for line in p.lines) > 60000
+            or sum(len(line.text) for p in self.pages for line in p.lines) > MAX_TEXT_CHARS
         ):
             raise ValueError("Document extraction budget exceeded.")
         return self

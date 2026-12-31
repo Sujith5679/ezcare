@@ -12,8 +12,8 @@ def verify():
         assert client.post("/api/guest").status_code == 204
         assert client.get("/api/conversations/online-assistance").json()["enabled"]
         for label, text, mode, follow in [
-            ("direct", "A fictional character is named Nimble Finch. Reply with 'ready' only.", "ask", False),
-            ("follow_up", "What is the character's name? Give only the name.", "ask", True),
+            ("direct", "Write a welcome line for a fictional healthcare waiting room named Nimble Finch.", "ask", False),
+            ("follow_up", "What is the name of that healthcare waiting room? Give only the name.", "ask", True),
             ("native_chain", "For a software check, use terminology_lookup for 4548-4, then use "
                              "medication_information for acetaminophen. Show the two result cards.", "ask", False),
             ("tool", "Use your hospital_search tool now to find hospitals in Connaught Place, Delhi, within 3 km.", "ask", False),

@@ -1,8 +1,23 @@
 """Shared admission limits and public, non-document-specific failure codes."""
+import os
 
-UPLOAD_BYTES = 8 * 1024**2
+
+def limit(name, default, ceiling):
+    value = int(os.environ.get(name, default))
+    if not 1 <= value <= ceiling:
+        raise ValueError(f"{name} must be in the range 1–{ceiling}.")
+    return value
+
+
+MIB = 1024**2
+UPLOAD_MIB = limit("EZCARE_REPORT_FILE_MIB", 25, 50)
+ATTACHMENT_MIB = limit("EZCARE_REPORT_BATCH_MIB", 50, 75)
+UPLOAD_BYTES = UPLOAD_MIB * MIB
+ATTACHMENT_BYTES = ATTACHMENT_MIB * MIB
 MAX_ATTACHMENTS = 3
-MAX_PAGES = 6
+MAX_PAGES = limit("EZCARE_REPORT_PAGES", 50, 100)
+MAX_TEXT_CHARS = 240_000
+MAX_WIRE_BYTES = 8 * MIB
 INPUT_EDGE = 5400
 INPUT_PIXELS = 19_000_000
 OCR_EDGE = 2600
@@ -10,9 +25,9 @@ OCR_EDGE = 2600
 MESSAGES = {
     "invalid_document": "The file could not be decoded as a complete PDF, PNG, or JPEG. Export it again and retry.",
     "image_dimensions": "The image exceeds the safe pixel limit. Crop or resize the photo so its longest edge is at most 5,400 pixels and it has at most 19 megapixels.",
-    "pdf_pages": "Use a PDF with one to six pages. Split longer reports and upload the parts separately.",
+    "pdf_pages": f"Use a PDF with 1–{MAX_PAGES} pages. Split longer reports and upload the parts separately.",
     "pdf_protected": "This PDF is password-protected. Open it locally and export an unlocked copy you are authorized to share.",
-    "pdf_active": "The PDF contains interactive content. Print it to a new PDF and try the flattened copy.",
+    "pdf_active": "This PDF contains unsupported interactive or active content. Export a static copy from a trusted viewer.",
     "ocr_unavailable": "The local OCR engine or requested language is unavailable. Verify the installed OCR assets and try again.",
     "ocr_timeout": "The local reader ran out of time. Try one document at a time or split the PDF into smaller sections.",
     "ocr_failure": "The local reader could not complete extraction. Try another scan or use a PDF with selectable text.",

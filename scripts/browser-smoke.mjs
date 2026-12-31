@@ -10,7 +10,8 @@ const base = `http://127.0.0.1:${process.env.EZCARE_UI_PORT ?? 5180}`
 await mkdir('data/browser-checks', { recursive: true })
 const home = await mkdtemp(resolve('data/browser-checks/run-'))
 const profile = join(home, 'profile')
-const credentials = JSON.parse(await readFile('data/demo-credentials.json', 'utf8'))
+const v051 = process.env.EZCARE_V051_BROWSER === '1'
+const credentials = v051 ? {} : JSON.parse(await readFile('data/demo-credentials.json', 'utf8'))
 const localAccounts = process.env.EZCARE_SMOKE_ACCOUNTS ? JSON.parse(process.env.EZCARE_SMOKE_ACCOUNTS) : undefined
 const patient = localAccounts ? ['patient@ezcare.test', 'Leena Menon', 'Saline nasal spray'] : ['patient2@ezcare.test', 'Aarav Kulkarni', 'Saline nasal spray']
 const doctor = localAccounts ? ['doctor@ezcare.test', 'Dr. Nikhil Rao'] : ['doctor2@ezcare.test', 'Dr. Meera Iyer']
@@ -158,7 +159,92 @@ try {
     await screen(temporary ? 'temporary-report' : 'report')
   }
 
-  if (spokenFixture) {
+  if (v051) {
+    assert(fixture, 'Set EZCARE_SMOKE_OCR to the generated 50-page mixed PDF.')
+    await waitText('Health assistant')
+    await cdp('Page.enable')
+    ws.addEventListener('message', event => {
+      if (JSON.parse(event.data).method === 'Page.javascriptDialogOpening') {
+        void cdp('Page.handleJavaScriptDialog', { accept: true })
+      }
+    })
+    async function ask(question, reply) {
+      await formValue('textarea[aria-label="Message"]', question)
+      await submit('Send')
+      await waitText(reply)
+    }
+    async function selectMaya() {
+      const selector = 'main label select'
+      const key = await until(() => evaluate(`(() => {
+        const matches = Array.from(document.querySelector('main label select')?.options || [])
+          .filter(node => node.textContent.includes('Maya Rao'))
+        return (matches.find(node => node.textContent.includes('Dr. Aarav Iyer')) || matches[0])?.value
+      })()`), 'Maya Rao consultation')
+      await formValue(selector, key)
+    }
+    await signIn('demo.patient@ezcare.test', 'Maya Rao', 'demo.patient@ezcare.test')
+    await navigate('assistant', 'Health assistant')
+    await ask('What health problems am I facing?', 'Migraine history')
+    await ask('I am getting tired, have fever at night, and my temperature is high.', 'What was the highest reading')
+    await ask('For 3 days and the highest was 38.6 C.', 'measured temperature: 38.6')
+    await ask('Could it be dengue?', 'can’t distinguish dengue')
+    await ask('Write Python code implementing linear search.', 'healthcare')
+    await until(() => evaluate("document.body.innerText.includes('I can help with health')"), 'scope redirect')
+    await ask('Visualize the effects of low vitamin D.', 'Less calcium absorbed')
+    assert(await evaluate(`Boolean(document.querySelector('a[href*="ods.od.nih.gov"]'))`))
+    await screen('v051-conversation')
+    await navigate('discovery', 'Find care')
+    await formValue('input[name=query]', 'Find hospitals near Whitefield, Bangalore.')
+    await submit('Search directory')
+    await waitText('Cached India OpenStreetMap directory')
+    await waitText('Whitefield')
+    await screen('v051-locality')
+    await navigate('reports', 'Upload report')
+    const { root } = await cdp('DOM.getDocument')
+    const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' })
+    await cdp('DOM.setFileInputFiles', { nodeId, files: [resolve(fixture)] })
+    await submit('Extract text')
+    await waitText('Page 50')
+    await evaluate("document.querySelector('main input[type=checkbox]').click()")
+    await submit('Save reviewed report')
+    await waitText('Reviewed transcription saved.')
+    await screen('v051-long-pdf')
+    await navigate('appointments', 'Appointments')
+    await waitText('Dr. Aarav Iyer')
+    await signOut()
+    await signIn('demo.doctor@ezcare.test', 'Dr. Aarav Iyer', 'demo.doctor@ezcare.test')
+    await navigate('shared-reports', 'Medical records')
+    await selectMaya()
+    await waitText('Fictional lab panel')
+    await waitText(basename(fixture))
+    await submit(basename(fixture))
+    await waitText('Download original shared report')
+    await navigate('clinical-drafts', 'Clinical draft review')
+    await selectMaya()
+    const note = 'Fictional browser review ' + randomBytes(4).toString('hex')
+    await evaluate("Array.from(document.querySelectorAll('summary')).find(node => node.textContent === 'Write a new clinical draft').click()")
+    await formValue('details[open] textarea[name=body]', note)
+    await submit('Save private draft')
+    await waitText(note)
+    await evaluate(`Array.from(document.querySelectorAll('article.care-row')).find(node => node.innerText.includes(${JSON.stringify(note)})).id = 'browser-draft'`)
+    await formValue('#browser-draft select[name=state]', 'approved')
+    await evaluate("document.querySelector('#browser-draft form:has(select[name=state]) button').click()")
+    await waitText('Review decision recorded.')
+    await screen('v051-doctor-review')
+    await signOut()
+    await signIn('demo.patient@ezcare.test', 'Maya Rao', 'demo.patient@ezcare.test')
+    await navigate('care-plans', 'Reviewed care plans and follow-ups')
+    await selectMaya()
+    await waitText(note)
+    await evaluate(`Array.from(document.querySelectorAll('article.care-row')).find(node => node.innerText.includes(${JSON.stringify(note)})).querySelector('button').click()`)
+    await waitText('Acknowledgement recorded.')
+    await signOut()
+    await signIn('demo.admin@ezcare.test', 'Administration', 'demo.admin@ezcare.test')
+    await navigate('assistant', 'Administration assistant')
+    await ask('Show system status', 'Local operational data and credential actions.')
+    await screen('v051-administration')
+    console.log('V0.5.1 Edge conversation, public discovery, 50-page report, connected clinical review and administrator passed:', home)
+  } else if (spokenFixture) {
     await waitText('Health assistant')
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
     await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
@@ -293,7 +379,7 @@ try {
     console.log('Track B browser: Tamil emergency, connected patient booking, doctor schedule, shared report and draft passed. Screenshots:', home)
   } else if (process.env.EZCARE_CHAT_PRIVACY_BROWSER === '1') {
     const composer = 'textarea[aria-label=Message]'
-    const general = 'Write one short sentence about a fictional lighthouse.'
+    const general = 'Write one short welcome line for a fictional healthcare waiting room.'
     async function ask(question) {
       await formValue(composer, question)
       await submit('Send')

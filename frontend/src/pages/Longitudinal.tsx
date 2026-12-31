@@ -3,7 +3,8 @@ import { api } from '../services/api'
 import { useLanguage } from '../services/Language'
 import { dateLabel, iso, jsonRequest, confirmation, LoadError, ActionStatus, useAction, useLoad } from './WorkspaceSupport'
 
-export type TimelineEvent = { id:string; title:string; text:string; category:string; timestamp:number|null; origin:string; source:string }
+export type TimelineEvent = { id:string; title:string; text:string; category:string; timestamp:number|null; origin:string; source:string
+  state?: string; note_category?: string | null }
 export type CareTask = {id:string; title:string; kind:string; due:number; outcome:string|null; reported:number|null}
 
 export function TimelineEntries({ entries }: {entries:TimelineEvent[]}) {
@@ -15,7 +16,7 @@ export function TimelineEntries({ entries }: {entries:TimelineEvent[]}) {
     {!entries.length && <p>No entries for this profile.</p>}
     {entries.filter(item=>!filter || item.category===filter).map(item=><article className="care-row" key={item.source+'-'+item.id}>
       <strong>{item.title.replaceAll('_',' ')}</strong>
-      <small>{item.origin.replaceAll('_',' ')} · {item.timestamp ? dateLabel(item.timestamp) : 'Original date unavailable'}</small>
+      <small>{item.origin.replaceAll('_',' ')} · {item.state?.replaceAll('_',' ') || 'unspecified'} · {item.timestamp ? dateLabel(item.timestamp) : 'Original date unavailable'}</small>
       {item.text && <p>{item.text}</p>}
     </article>)}
   </div>
@@ -27,6 +28,7 @@ export function PatientTimeline({ base, owned }: {base:string; owned:boolean}) {
   const action = useAction(source.refresh)
   const [editing,setEditing] = useState('')
   const notes = source.value?.filter(item=>item.source==='memory_note') || []
+  const selected = notes.find(item => item.id === editing)
   return <div className="workspace-grid">
     <section className="card stack"><h2>{t('Health timeline')}</h2><LoadError message={source.error} />
       {!source.value && !source.error && <p role="status">{t('Loading…')}</p>}
@@ -36,15 +38,28 @@ export function PatientTimeline({ base, owned }: {base:string; owned:boolean}) {
       <form className="form" onSubmit={event=>{
         event.preventDefault()
         const form=event.currentTarget
-        const body=new FormData(form).get('body')
-        void action.act(()=>api(base+'/timeline/notes'+(editing?'/'+editing:''),jsonRequest(editing?'PUT':'POST',{body})), 'Note saved.')
+        const data=Object.fromEntries(new FormData(form))
+        void action.act(()=>api(base+'/timeline/notes'+(editing?'/'+editing:''),jsonRequest(editing?'PUT':'POST',data)), 'Note saved.')
           .then(ok=>{if(ok){setEditing('');form.reset()}})
       }}><label>{editing ? 'Correct personal note' : 'Add a personal note'}<textarea key={editing} name="body" required maxLength={1200}
-        defaultValue={notes.find(item=>item.id===editing)?.text || ''} /></label>
+        defaultValue={selected?.text || ''} /></label>
+        <div className="form-grid" key={editing || 'new-note'}>
+          <label>Category<select name="category" defaultValue={selected?.note_category || 'observation'}>
+            <option value="observation">Observation</option><option value="condition">Condition</option>
+            <option value="allergy">Allergy</option><option value="medication">Medication</option>
+            <option value="symptom">Symptom</option>
+          </select></label>
+          <label>Status<select name="state" defaultValue={selected?.state || 'unspecified'}>
+            <option value="unspecified">Unspecified</option><option value="current">Current</option>
+            <option value="historical">Historical</option><option value="resolved">Resolved</option>
+            <option value="unconfirmed">Unconfirmed</option>
+          </select></label>
+        </div>
         <div className="actions"><button className="button" disabled={action.busy}>Save note</button>
           {editing && <button type="button" className="button secondary" onClick={()=>setEditing('')}>Cancel edit</button>}</div>
       </form>
-      {notes.map(item=><article className="care-row" key={item.id}><p>{item.text}</p>
+      {notes.map(item=><article className="care-row" key={item.id}>
+        <small>{item.note_category || 'observation'} · {item.state || 'unspecified'} · patient-reported</small><p>{item.text}</p>
         <div className="actions"><button className="button secondary compact" onClick={()=>setEditing(item.id)}>Edit note</button>
           <button className="button danger compact" onClick={()=>{
             if(window.confirm('Delete this personal note?'))void action.act(()=>api(base+'/timeline/notes/'+item.id,{method:'DELETE'}),'Note deleted.')

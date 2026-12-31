@@ -12,7 +12,7 @@ from .. import config
 from ..auth.demo import DOCTOR, PATIENT
 from ..auth.session import COOKIE, DUMMY, EMAIL, get_actor, is_loopback, new_session, password_hash, remove, require, token_hash, verify_password
 from ..database import connect, consent, identifier, record_summary
-from ..services.workspace import now, summary, visits
+from ..services.workspace import clear_profile_context, now, summary, visits
 from ..services.operations import audit, recovery_code
 
 router = APIRouter()
@@ -84,6 +84,23 @@ def transfer_guest(db, previous, user):
         db.execute("INSERT INTO reports(id,patient,profile,label,extraction,corrections,saved) VALUES(?,?,?,?,?,?,?)",
                    (report,user,user,row["label"],json.dumps(extraction),json.dumps(corrections or {}),int(corrections is not None)))
         db.execute("INSERT INTO report_files VALUES(?,?,?)", (report,row["mime"],row["body"]))
+    note = db.execute("""SELECT json_extract(m.metadata,'$._context.symptoms') AS state,c.updated
+        FROM conversations c JOIN messages m ON m.conversation=c.id
+        WHERE c.owner=? AND json_type(m.metadata,'$._context.symptoms')='object' ORDER BY m.id DESC LIMIT 1""",
+                      (previous.owner,)).fetchone()
+    if note:
+        state = json.loads(note["state"])
+        observed = [str(state[field])[:60] for field in ("family", "duration", "temperature") if state.get(field)]
+        if state.get("night"):
+            observed.append("at night")
+        if state.get("fatigue"):
+            observed.append("tiredness")
+        if observed:
+            observed_at = state.get("observed_at", note["updated"])
+            db.execute("""INSERT INTO memory_notes(id,profile,actor,body,created,updated,category,state)
+                VALUES(?,?,?,?,?,?,'symptom','unconfirmed')""",
+                       (identifier(), user, user, "Patient-reported guest symptom details: " + ", ".join(observed),
+                        observed_at, observed_at))
     remove(db, previous)
     audit(db,user,"guest_data_transferred",user)
 
@@ -111,7 +128,7 @@ def guest(request: Request, response: Response):
 def register(payload: Signup, request: Request, response: Response):
     rate_limit("register", 12, 60)
     email = payload.email.strip().lower()
-    if not EMAIL.fullmatch(email) or email in {PATIENT, DOCTOR, *config.ALL_LOCAL_ACCOUNTS}:
+    if not EMAIL.fullmatch(email) or email in {PATIENT, DOCTOR, *config.ALL_LOCAL_ACCOUNTS, *config.DEMO_ACCOUNTS}:
         raise HTTPException(422, "Enter a valid email address available for registration.")
     if len(payload.password) < 12 or not payload.name.strip():
         raise HTTPException(422, "Enter your display name and a password of at least 12 characters.")
@@ -146,8 +163,10 @@ def guest_transfer_available(request: Request):
         return {"available":False}
     with connect() as db:
         return {"available": bool(db.execute("""SELECT 1 FROM guest_measurements WHERE session=?
-            UNION ALL SELECT 1 FROM guest_reports WHERE session=? AND expires>unixepoch() LIMIT 1""",
-            (actor.session,actor.session)).fetchone())}
+            UNION ALL SELECT 1 FROM guest_reports WHERE session=? AND expires>unixepoch()
+            UNION ALL SELECT 1 FROM conversations c JOIN messages m ON m.conversation=c.id
+              WHERE c.owner=? AND json_type(m.metadata,'$._context.symptoms')='object' LIMIT 1""",
+            (actor.session,actor.session,actor.owner)).fetchone())}
 
 
 @router.post("/login", status_code=204)
@@ -309,6 +328,7 @@ def records_consent(payload: Consent, request: Request):
             (actor.id, payload.granted),
         )
         if not payload.granted:
+            clear_profile_context(db, owner=actor.id)
             db.execute("""UPDATE conversation_actions SET state='cancelled',grant_json='{}' WHERE state='ready'
                 AND conversation IN (SELECT id FROM conversations WHERE owner=?)""",(actor.owner,))
             db.execute("DELETE FROM reports WHERE patient=? AND saved=0", (actor.id,))

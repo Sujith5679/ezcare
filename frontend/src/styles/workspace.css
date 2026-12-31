@@ -173,3 +173,5 @@ a.portal-row:hover { color: var(--green); text-decoration: underline; }
   .portal-columns { grid-template-columns: minmax(0,1fr); }
   .portal-title { padding: .78rem; }
 }
+.education-diagram { display: grid; gap: .7rem; margin: 0; padding-inline-start: 1.8rem; }
+.education-diagram li { padding: .5rem .75rem; border-inline-start: .2rem solid var(--green); background: var(--surface, #f3f8f5); }

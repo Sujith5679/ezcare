@@ -1,5 +1,11 @@
 # Multimodal and voice
 
+## V0.5.1 documents
+
+Default admission limits are 50 pages per PDF, 25 MiB per file and 50 MiB total across up to three attachments. The worker reads pages individually and OCRs scanned pages within a time budget. It shows individual page failures or output caps when part of a long report needs review. Extracted text is bounded to 240,000 characters and the worker response to 8 MiB. Supported plain AcroForm widget values are read as text. PDFs with actions, XFA, embedded files or unsupported annotations must be exported as static documents first. The original bytes and manual corrections are retained by the existing workspace storage.
+
+Chat reports upload and extraction progress by file and page, with cancel and retry controls. **Medical records** offers direct upload and cancellation with page statuses after extraction. Both stop controls signal the backend using the current session and upload identifier. The [refinement report](V051_REFINEMENT_REPORT.md) records the mixed-layout and cancellation checks and the bounds of the OCR evaluation.
+
 ## V0.5
 
 For an uncertain scanned table, the worker can try a bounded high-contrast render and recover horizontal rows from word geometry. It selects an entire transcription with more complete literal fields, keeps the alternate for manual review and retains the original upload. Reports offer English, Hindi plus English, and Tamil plus English. The owner-authorized optional Tamil inference pack lives in ignored `data/ocr-tamil`, outside the approved evidence and OCR bundle.

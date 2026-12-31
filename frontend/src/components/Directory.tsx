@@ -31,6 +31,8 @@ export function DirectoryCards({ result }: { result: Directory }) {
   }
   return <section className="directory-results">
     <h3>{caption[result.mode] || 'Map directory'}</h3>
+    {result.area && <p>{result.area} · {result.radius_km} km</p>}
+    {result.notice && <p role="status">{result.notice}</p>}
     {result.listings.length ? <Rows rows={result.listings} /> : <p>No mapped listings matched these filters.</p>}
     {result.official.length > 0 && <>
       <h3>{result.official_mode === 'live_official' ? 'Live institutional directory' :

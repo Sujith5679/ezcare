@@ -1,5 +1,13 @@
 # EzCare Simple verification
 
+## Gateway integration candidate
+
+The standalone app installs the existing Gateway as an in-process package. All LLM calls use its task router and validated provider adapters. Live Groq conversation and tool chaining, local MedGemma, the standalone Edge journey and existing application regressions passed. The comparison leaves the frozen release and Track A pause intact. [Verification, latency and configuration](docs/GATEWAY_INTEGRATION.md)
+
+## V0.5.1 candidate for owner review
+
+The candidate adds consented profile answers, focused symptom follow-ups, healthcare scope checks, local neighbourhood discovery and a longer PDF review path. Verification passed 58 backend tests, eight frontend tests, the production build and the fictional Edge journey. Intent held at 34/34, OCR at 30/30 serially, and frozen retrieval at 0.5667 precision@3, 0.80 recall@3 and 22/22 citation integrity. The [refinement report](docs/V051_REFINEMENT_REPORT.md) records the observed load results, browser evidence and remaining clinical, data coverage and platform limitations.
+
 ## V0.5.0 Track B closed
 
 Application development is frozen at the standalone, loopback-only fictional-data research PoC. The release rerun passed 51 backend tests, eight frontend tests and the production build. Track B's frozen results were 34/34 intents, 30/30 printed OCR rows on the serial repeat, 0.5667 retrieval precision@3, 0.80 recall@3 and 22/22 citation integrity. Concurrent OCR scored 26/30. English speech recognition matched 1/3 synthesized phrases exactly. Clinical safety, complete multilingual coverage and clinical accuracy remain unvalidated. [Final closeout](docs/TRACK_B_FINAL_CLOSEOUT.md)

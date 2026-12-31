@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { WorkspaceIcon } from '../components/Icon'
-import { api, errorText, type FieldName, type Report, type ReportSummary } from '../services/api'
+import { api, cancelUpload, errorText, type FieldName, type Report, type ReportSummary } from '../services/api'
 import { useLanguage } from '../services/Language'
 
 const fields: [FieldName, string][] = [
@@ -17,6 +17,14 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const index = '/reports' + (profile ? `?profile=${encodeURIComponent(profile)}` : '')
+  const uploadRequest = useRef<{ controller: AbortController; batch: string } | null>(null)
+  function stopExtraction() {
+    const active = uploadRequest.current
+    if (!active) return
+    cancelUpload(active.batch)
+    active.controller.abort()
+  }
+  useEffect(() => stopExtraction, [])
   function updateField(key: string, value: string, original: string) {
     setEdits(current => {
       const updated = { ...current }
@@ -50,12 +58,17 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
     if (profile) query.set('profile',profile)
     body.delete('language')
     setBusy(true); setError(''); setNotice('')
+    const controller = new AbortController()
+    const batch = crypto.randomUUID().replaceAll('-', '')
+    uploadRequest.current = { controller, batch }
+    query.set('batch', batch)
     try {
       if (temporary) await api('/guest', { method: 'POST' })
-      show(await api<Report>('/reports?'+query, { method: 'POST', body }))
+      show(await api<Report>('/reports?'+query, { method: 'POST', body, signal: controller.signal }))
       form.reset()
       await load()
-    } catch (failure) { setError(errorText(failure)) } finally { setBusy(false) }
+    } catch (failure) { setError(controller.signal.aborted ? 'Extraction cancelled.' : errorText(failure)) }
+    finally { uploadRequest.current = null; setBusy(false) }
   }
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -79,7 +92,7 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
   }
   return <section>
     <header className="page-heading"><div><h1>{t('Medical records')}</h1>
-      <p>{temporary ? 'Review a temporary report.' : 'Upload, review and keep your reports together.'} PDF, PNG or JPEG up to 4 MiB.</p></div></header>
+      <p>{temporary ? 'Review a temporary report.' : 'Upload, review and keep your reports together.'} PDF, PNG or JPEG. Default limit 25 MiB per file and 50 pages per PDF.</p></div></header>
     {error && <p className="error" role="alert">{error} <a href="#dashboard">Patient dashboard</a></p>}
     {notice && <p role="status" className="notice">{t(notice)}</p>}
     <div className="report-layout">
@@ -96,6 +109,8 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
           <p className="muted">{temporary ? 'Guest files expire after one hour or when the guest session ends.' :
             'Handwriting is unverified. Files awaiting review expire after 24 hours.'}</p>
           <button className="button" disabled={busy}>{busy ? t('Loading…') : t('Extract text')}</button>
+          {busy && uploadRequest.current && <button type="button" className="button secondary"
+            onClick={stopExtraction}>Cancel extraction</button>}
         </form>
         <div className="card"><h2>{t('Your reports')}</h2>
           {!list.length && <p className="muted">{t('No reports uploaded yet.')}</p>}
@@ -108,6 +123,9 @@ export function Reports({ temporary = false, profile, reportId }: { temporary?: 
         {!selected ? <><h2>{t('Transcription')}</h2><p className="muted">Select a report or extract a new one to review its values and source text.</p></> : <>
           <div className="section-heading"><h2>{selected.label}</h2><a href={`/api/reports/${selected.id}/original`}>{t('Download original')}</a></div>
           <p className="muted">Compare the values with your original copy. Engine scores estimate text recognition quality.</p>
+          {selected.review_limit && <p role="status">{selected.review_limit}</p>}
+          {selected.pages.some(page => page.status && page.status !== 'complete') &&
+            <p role="status">Some pages need review. Check the page notes and the original file.</p>}
           {selected.dates && selected.dates.length > 0 && <details><summary>Reported dates and source locations</summary>
             <div className="stack">{selected.dates.map((date, index) => <label key={date.page + '.' + date.line}>
               Date from page {date.page}, line {date.line + 1}

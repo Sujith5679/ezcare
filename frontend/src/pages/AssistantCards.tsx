@@ -21,7 +21,7 @@ export type ChatAction = {
 export type ChatCard = {
   title: string
   text: string
-  type: 'card' | 'table' | 'trend' | 'form'
+  type: 'card' | 'table' | 'trend' | 'form' | 'diagram'
   columns: string[]
   rows: (string | number | null)[][]
   actions: ChatAction[]
@@ -118,6 +118,9 @@ export function AssistantCards({ items, busy, interact }: { items: ChatCard[]; b
       <h3>{t(item.title)}</h3>
       {item.text && <p className="chat-card-text">{t(item.text)}</p>}
       {(item.type === 'table' || item.type === 'trend') && <ValuesTable item={item} />}
+      {item.type === 'diagram' && <ol className="education-diagram">
+        {item.rows.map((row, index) => <li key={index}>{row[0]}</li>)}
+      </ol>}
       {item.actions.map(action => <ActionControl key={action.id} action={action} busy={busy} interact={interact} />)}
       {link && <a href={link} className="text-link">{link.startsWith('/api/') ? t('Download original') : t('Open details')}</a>}
     </section>

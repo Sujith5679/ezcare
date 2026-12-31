@@ -13,6 +13,11 @@ DOCTOR_NAME = "Dr. Meera Iyer"
 
 
 def seed():
+    if config.FICTIONAL_DEMO:
+        from scripts.seed_demo_clinic import provision
+
+        provision()
+        return
     # Reserve both demonstration email addresses in public registration.
     initialize()
     provision_local_development()

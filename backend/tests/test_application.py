@@ -71,7 +71,7 @@ def test_accounts_persistence_and_emergency(isolated):
         assert outside.get(f"/api/conversations/{conversation}").status_code == 404
         assert outside.delete(f"/api/conversations/{conversation}").status_code == 404
         assert outside.post("/api/logout", headers={"origin": "https://other.example"}).status_code == 403
-        missing_key = turn(patient, "Write a sentence about a fictional lighthouse", cloud=True)
+        missing_key = turn(patient, "Write a welcome line for a healthcare waiting room", cloud=True)
         assert missing_key.status_code == 503 and "GROQ_API_KEY" in missing_key.json()["detail"]
     with TestClient(app, base_url=BASE, cookies={"ezcare_simple": cookie}) as reopened:
         assert len(reopened.get(f"/api/conversations/{conversation}").json()) == 2

@@ -61,7 +61,8 @@ export function Authentication({ register, signedIn }: { register: boolean; sign
       {register && <label>{t('Account type')}<select name="role" value={role} onChange={event => setRole(event.target.value)}><option value="patient">{t('Patient')}</option><option value="doctor">{t('Doctor')}</option></select>
         <small>{t('Doctor accounts need a credential review before accepting consultations.')}</small></label>}
       {register && role === 'patient' && transferAvailable && <label className="check"><input type="checkbox" name="transfer_guest" value="yes" />
-        {t('I consent to saving my guest reports and measurements to this patient account and enabling local record access.')}</label>}
+        {t('I consent to saving my guest reports and measurements to this patient account and enabling local record access.')}
+        {' '}{t('This also saves the latest reported symptom details, when available.')}</label>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button" disabled={busy}>{t(busy ? 'Working…' : register ? 'Create account' : 'Sign in')}</button>
     </form>

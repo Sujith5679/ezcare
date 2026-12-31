@@ -112,15 +112,15 @@ def test_general_provider_failure_can_use_the_configured_local_model(isolated, m
         raise chat.ProviderError("Synthetic provider outage.")
 
     async def local_reply(messages, **_):
-        assert messages[-1]["content"] == "Write a sentence about a fictional lighthouse."
-        return {"role": "assistant", "content": "The lighthouse shone across the bay."}
+        assert messages[-1]["content"] == "Write a welcome line for a healthcare waiting room."
+        return {"role": "assistant", "content": "Welcome. Please have a seat."}
 
     monkeypatch.setattr(chat, "generate", unavailable)
     monkeypatch.setattr(chat, "local_medical", local_reply)
     with local() as guest:
         ok(guest.post("/api/guest"), 204)
         result = ok(guest.post("/api/conversations/message", json={
-            "text": "Write a sentence about a fictional lighthouse.",
+            "text": "Write a welcome line for a healthcare waiting room.",
         }))["assistant"]
         assert result["provider"] == "ollama" and result["fallback"] == "primary_unavailable"
 
