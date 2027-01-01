@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from ..database import connect
 from ..services.timeline import timeline
+from ..services.record_access import report_stamp
 from ..services.workspace import SCOPES, subject
 from .care_cards import card, table
 
@@ -43,6 +44,7 @@ def response(text, actor, selected, previous):
     if not category:
         return None
     with connect() as db:
+        db.execute("BEGIN")
         try:
             profile = subject(db, actor, selected)
         except HTTPException as error:
@@ -81,6 +83,7 @@ def response(text, actor, selected, previous):
             lab = bool(re.search(r"\b(?:blood test|lab)\b", text, re.I))
             for record in db.execute("""SELECT * FROM reports WHERE coalesce(profile,patient)=? AND saved=1
                                         ORDER BY created DESC,id LIMIT 15""", (key,)):
+                report_stamp(db, record["id"])
                 document = details(record)
                 if lab and not document["findings"]:
                     continue

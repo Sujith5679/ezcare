@@ -11,7 +11,9 @@ from pydantic import BaseModel, Field, StrictBool, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from .. import config
-from ..agents.safety import CONTROL, EMERGENCY, HIGH_RISK, IDENTIFIERS, PERSONAL, normalized
+from ..agents.safety import CONTROL, HIGH_RISK, IDENTIFIERS, PERSONAL, normalized
+from ..agents.clinical_safety import Urgency, assess, emergency_reply
+from ..agents.lab_safety import assess_report, guidance as lab_guidance
 from ..agents.conversation import CASUAL, REDIRECT, UNRELATED, domain_allowed, explain_app, symptoms, vitamin_diagram
 from ..agents.patient_memory import response as patient_memory
 from ..agents.workflow import EDUCATION_TOPIC, FOLLOWUP, PRIVATE_HEALTH, PRIVATE_INTENT, run
@@ -21,7 +23,8 @@ from ..agents.medical import FOLLOWUP as MEDICAL_FOLLOWUP, explain, glucose_repl
 from ..agents.pressure import pressure_reply
 from ..services.chat_actions import Interaction, expose_cards, interact
 from ..services.chat_privacy import allowed, set_preference
-from ..services.privacy import outbound, sensitive
+from ..services.privacy import encounter, outbound, personal_clinical_question, sensitive
+from ..services.record_access import validate as validate_record_access
 from ..services.chat_progress import activity, sink
 from ..services.literature import INTENT as LITERATURE_INTENT
 from ..services.speech import MAX_WAV, available_dictation, valid_recording, windows_dictation, windows_voice
@@ -306,14 +309,7 @@ async def answer_message(payload, request, *, streaming=False):
     language = payload.language
     if language == "en" and INDIC_TEXT.search(clean):
         language = "ta" if re.search(r"[\u0b80-\u0bff]", clean) else "hi"
-    critical = bool(EMERGENCY.search(clean))
-    if not critical:
-        rate_limit(f"chat:{actor.owner}", 12, 60)
-        rate_limit("chat_total", 30, 60)
-        if actor.owner in pending:
-            raise HTTPException(409, "Wait for the current reply or cancel it.")
-        if len(pending) >= 4:
-            raise HTTPException(429, "The local assistant is busy. Try again shortly.")
+    assessment = assess(clean, timestamp=now())
     conversation = payload.conversation or identifier()
     history, local_history, revision, previous = [], [], None, {}
     tainted_history = False
@@ -321,14 +317,12 @@ async def answer_message(payload, request, *, streaming=False):
         with connect() as db:
             entry = owned(db, actor.owner, conversation)
             revision = entry["revision"]
-            if revision >= 150:
-                raise HTTPException(409, "Start a new conversation to keep the context manageable.")
             last = db.execute("SELECT metadata FROM messages WHERE conversation=? AND role='assistant' ORDER BY id DESC LIMIT 1",
                               (conversation,)).fetchone()
             if last:
                 previous = json.loads(last["metadata"])
             omit_after = None
-            if payload.regenerate:
+            if payload.regenerate and assessment.urgency != Urgency.EMERGENCY:
                 original = db.execute("""SELECT id,text FROM messages WHERE conversation=? AND role='user'
                                          ORDER BY id DESC LIMIT 1""", (conversation,)).fetchone()
                 if not original or original["text"] != payload.text or previous.get("kind") not in {"model", "evidence"}:
@@ -348,10 +342,38 @@ async def answer_message(payload, request, *, streaming=False):
                         tainted_history = True
                     else:
                         history.append(item)
+    previous_context = previous.get("_context", {})
+    previous_profile = previous_context.get("profile") or actor.id
+    if payload.profile and payload.profile != previous_profile:
+        previous_context = {}
+        local_history = []
+        history = []
+    profile = payload.profile or previous_context.get("profile")
+    previous_safety = previous_context.get("safety")
+    if previous_safety and previous_context.get("profile") and actor.role == "patient":
+        with connect() as db:
+            try:
+                subject(db, actor, previous_context["profile"])
+            except HTTPException:
+                previous_context = {}
+                previous_safety = None
+    if previous_safety and assessment.urgency != Urgency.EMERGENCY:
+        assessment = assess(clean, previous_safety, timestamp=now())
+    critical = assessment.urgency == Urgency.EMERGENCY
+    if not critical:
+        if revision is not None and revision >= 150:
+            raise HTTPException(409, "Start a new conversation to keep the context manageable.")
+        rate_limit(f"chat:{actor.owner}", 12, 60)
+        rate_limit("chat_total", 30, 60)
+        if actor.owner in pending:
+            raise HTTPException(409, "Wait for the current reply or cancel it.")
+        if len(pending) >= 4:
+            raise HTTPException(429, "The local assistant is busy. Try again shortly.")
+
     private_kinds = {"workspace", "privacy", "private_health", "emergency", "local_records"}
-    private_input = sensitive(clean)
+    private_input = sensitive(clean) or bool(assessment.signs) or bool(PRIVATE_HEALTH.search(clean))
     public_turn = (not config.FICTIONAL_DEMO and payload.cloud and not payload.local_only
-                   and not (private_input or tainted_history or previous.get("_private"))
+                   and not (critical or profile or payload.records or private_input or tainted_history or previous.get("_private"))
                    and previous.get("kind") not in private_kinds)
     turn_can_go_online = (public_turn
                           and (not INDIC_TEXT.search(clean) or bool(PUBLIC_SALUTATION.fullmatch(clean))))
@@ -363,11 +385,6 @@ async def answer_message(payload, request, *, streaming=False):
         return public_turn and allowed(request, actor)
 
     cloud_allowed = not critical and online()
-    previous_context = previous.get("_context", {})
-    previous_profile = previous_context.get("profile") or actor.id
-    if payload.profile and payload.profile != previous_profile:
-        previous_context = {}
-    profile = payload.profile or previous_context.get("profile")
     async def answer():
         reply = None
         if payload.mode == "ask" and not critical:
@@ -428,7 +445,7 @@ async def answer_message(payload, request, *, streaming=False):
         if reply is None:
             # An ambiguous follow-up to a private turn cannot be sent online.
             private_context = previous_context or previous.get("kind") in {"privacy", "private_health", "local_records", "emergency"}
-            if private_context and not previous.get("_topic") and (
+            if private_context and not previous.get("_topic") and not assessment.signs and (
                     FOLLOWUP.fullmatch(clean) or PRIVATE_FOLLOWUP.fullmatch(clean) or MEDICAL_FOLLOWUP.fullmatch(clean)):
                 return {"kind": "privacy", "text": "Which reading or symptom do you mean? You can describe it here.",
                         "_context": previous_context}, [], []
@@ -437,6 +454,7 @@ async def answer_message(payload, request, *, streaming=False):
             if (payload.mode == "ask" and not critical and not any(pattern.search(clean) for pattern in (
                     IDENTIFIERS, PRIVATE_INTENT, PRIVATE_HEALTH,
                 ))
+                    and not assessment.signs and not personal_clinical_question(clean)
                     and not LITERATURE_INTENT.search(clean) and not EDUCATION_TOPIC.search(clean)
                     and not domain_allowed(clean, previous)):
                 return {"kind": "scope", "text": REDIRECT}, [], []
@@ -444,7 +462,8 @@ async def answer_message(payload, request, *, streaming=False):
                 reply = await run(payload.text, history, actor, mode=payload.mode,
                               cloud=cloud_allowed, records=payload.records,
                               evidence_topic=previous.get("_topic", ""), previous_tool=previous.get("_tool"),language=language,
-                              online=online, public_lookup=public_lookup, local_history=local_history[-4:])
+                              online=online, public_lookup=public_lookup, local_history=local_history[-4:],
+                              clinical_followup=bool(assessment.signs and (previous_safety or private_input)))
             except ProviderError:
                 if not CASUAL.fullmatch(clean):
                     raise
@@ -454,22 +473,25 @@ async def answer_message(payload, request, *, streaming=False):
         tools = reply.pop("private_tools", [])
         return reply, tools, [await private_result(name, actor, profile) for name in tools]
 
-    if not critical:
+    if critical:
+        reply, used_tools, local_cards = emergency_reply(clean, language), [], []
+    else:
         pending.add(actor.owner)
-    gate = outbound.set(public_lookup)
-    try:
-        timeout = 120 if conversation_model().provider == "ollama" else max(65, config.LOCAL_MEDICAL_TIMEOUT + 32)
-        if streaming:
-            reply, used_tools, local_cards = await asyncio.wait_for(answer(), timeout)
-        else:
-            reply, used_tools, local_cards = await while_connected(request, answer(), timeout=timeout)
-    except TimeoutError:
-        raise HTTPException(504, "The assistant needed more time. Please try again.") from None
-    except ProviderError as error:
-        raise HTTPException(503, str(error)) from None
-    finally:
-        outbound.reset(gate)
-        if not critical:
+        gate = outbound.set(public_lookup)
+        isolation = encounter.set(not public_turn)
+        try:
+            timeout = 120 if conversation_model().provider == "ollama" else max(65, config.LOCAL_MEDICAL_TIMEOUT + 32)
+            if streaming:
+                reply, used_tools, local_cards = await asyncio.wait_for(answer(), timeout)
+            else:
+                reply, used_tools, local_cards = await while_connected(request, answer(), timeout=timeout)
+        except TimeoutError:
+            raise HTTPException(504, "The assistant needed more time. Please try again.") from None
+        except ProviderError as error:
+            raise HTTPException(503, str(error)) from None
+        finally:
+            encounter.reset(isolation)
+            outbound.reset(gate)
             pending.discard(actor.owner)
 
     # Only general turns that used the primary provider can be included in its later context.
@@ -483,10 +505,15 @@ async def answer_message(payload, request, *, streaming=False):
     if reply["kind"] in {"workspace", "private_health"}:
         # The transcript stores topic/selection continuity without chart or form values.
         metadata["_context"] = {key: value for key, value in previous_context.items()
-                                if key not in {"private_topic", "symptoms", "memory"}}
+                                if key not in {"private_topic", "symptoms", "memory", "safety"}}
         metadata["_context"].update(reply.get("_context", {}))
         if profile:
             metadata["_context"]["profile"] = profile
+    if assessment.signs and assessment.subject != "ambiguous":
+        safety_context = metadata.setdefault("_context", {})
+        safety_context["safety"] = assessment.state(now())
+        if profile:
+            safety_context["profile"] = profile
     if reply["kind"] not in {"scope", "greeting"} and domain_allowed(clean, previous):
         metadata["_health_domain"] = True
     if used_tools:
@@ -498,7 +525,8 @@ async def answer_message(payload, request, *, streaming=False):
         supported = [topic for topic in topics if topic in excerpts]
         if supported:
             metadata["_topic"] = " and ".join(supported[:2])
-    private = private_input or tainted_history or payload.local_only or used_tools or reply["kind"] in private_kinds
+    private = bool(profile or private_input or tainted_history or payload.local_only or used_tools
+                   or reply["kind"] in private_kinds or previous.get("_private"))
     if private or previous.get("_private"):
         metadata["_private"] = True
     local_context = bool(reply["kind"] == "model" and reply.get("provider") == "ollama" and not private)
@@ -510,6 +538,8 @@ async def answer_message(payload, request, *, streaming=False):
         db.execute("BEGIN IMMEDIATE")
         if not db.execute("SELECT 1 FROM sessions WHERE id=? AND expires>unixepoch()", (actor.session,)).fetchone():
             raise HTTPException(401, "Your session has ended.")
+        if not critical:
+            validate_record_access(db)
         if reply.get("_profile_access"):
             subject(db, actor, reply["_profile_access"])
         if revision is None:
@@ -520,10 +550,13 @@ async def answer_message(payload, request, *, streaming=False):
             "UPDATE conversations SET revision=revision+1,updated=unixepoch() WHERE id=? AND owner=? AND revision=?",
             (conversation, actor.owner, revision),
         ).rowcount:
+            if critical:
+                return {"conversation": conversation, "assistant": {"role": "assistant", "kind": "emergency", "text": text, "local": []}}
             raise HTTPException(409, "This conversation changed. Reload it and try again.")
         db.execute("INSERT INTO messages(conversation,role,text,metadata,shareable) VALUES(?,'user',?,?,?)",
                    (conversation, saved_prompt, user_metadata, shareable))
-        stored_text = {"workspace": "Workspace result displayed.", "private_health": "Local health guidance displayed."}.get(reply["kind"], text)
+        stored_text = ({"workspace": "Workspace result displayed.", "private_health": "Local health guidance displayed."}
+                       .get(reply["kind"], "Local health guidance displayed." if private and reply["kind"] == "model" else text))
         db.execute("INSERT INTO messages(conversation,role,text,metadata,shareable) VALUES(?,'assistant',?,?,?)",
                    (conversation, stored_text, json.dumps(metadata), shareable))
         visual = expose_cards(db,actor,conversation,(revision or 0)+1,reply) if "cards" in reply else {
@@ -546,8 +579,8 @@ async def attachments(
 ):
     actor = actor_for(request)
     clean = normalized(text)
-    if EMERGENCY.search(clean):
-        return await message(Message(text=text, conversation=conversation, language=language), request)
+    if assess(clean).urgency == Urgency.EMERGENCY:
+        return await message(Message(text=text, conversation=conversation, profile=profile, language=language, local_only=True), request)
     if actor.role not in {"guest", "patient", "doctor"}:
         raise HTTPException(403, "Document review is available in patient and clinician workspaces.")
     if (not 1 <= len(files) <= MAX_ATTACHMENTS or sum(file.size or 0 for file in files) > ATTACHMENT_BYTES
@@ -604,7 +637,7 @@ async def attachments(
                           VALUES(?,?,?,?,?)""", (actor.session, batch, digest, credential_revision, profile))
 
     async def process():
-        cards, failed, documents, compared = [], [], [], []
+        cards, failed, documents, compared, lab_alerts = [], [], [], [], []
         for position, file in enumerate(files):
             token = publish_document_progress((actor.session, batch), position + 1, len(files))
             try:
@@ -621,6 +654,8 @@ async def attachments(
                     lines = [line["text"] for page in document["pages"] for line in page["lines"] if line["text"].strip()]
                     cards.append(card(label, "\n".join(lines[:24])[:1800] or
                                       "I couldn’t read this document. Please check the original."))
+                    if alerts := assess_report(document):
+                        lab_alerts.append((max(item.level for item in alerts), lab_guidance(alerts)))
                     if document["prescription_entries"]:
                         cards.append(table("Printed prescription", ["Medicine as printed", "Strength as printed"], [
                             [(item["medicine"] or {}).get("text"), (item["strength"] or {}).get("text")]
@@ -629,9 +664,12 @@ async def attachments(
                 else:
                     document = await upload_report(request, file, profile, language, receipt=receipt)
                     response = await report_view(request, actor, {"report": document["id"], "prescription": prescription,
-                                                                  "explain": bool(re.search(r"\b(?:explain|interpret|what does)\b", clean, re.I)),
+                                                                  "explain": len(files) == 1 and bool(re.search(
+                                                                      r"\b(?:explain|interpret|what does)\b", clean, re.I)),
                                                                   "question": text, "language": language})
                     cards.extend(response["cards"])
+                    if response.get("_lab_priority"):
+                        lab_alerts.append((response["_lab_priority"], response["text"]))
                     if response.get("provider") == "ollama":
                         cards.insert(0, card("Report explanation", response["text"]))
                     documents.append((document["id"], len(document.get("pages", []))))
@@ -650,12 +688,12 @@ async def attachments(
                 await file.close()
         if compared:
             cards.insert(0, table("Printed values across documents", ["File", "Test", "Value", "Unit", "Printed range"], compared))
-        return cards, failed, documents
+        return cards, failed, documents, lab_alerts
 
     pending.add(actor.owner)
     try:
-        cards, failed, documents = await while_connected(request, process(), timeout=PDF_SECONDS * MAX_ATTACHMENTS + 30,
-                                                           upload_key=(actor.session, batch))
+        cards, failed, documents, lab_alerts = await while_connected(request, process(), timeout=PDF_SECONDS * MAX_ATTACHMENTS + 30,
+                                                                       upload_key=(actor.session, batch))
     finally:
         attachment_progress.pop((actor.session, batch), None)
         pending.discard(actor.owner)
@@ -667,11 +705,14 @@ async def attachments(
                "Here’s what I could read. Check the transcription against the original, especially any unclear entries.")
     if actor.role == "doctor" and not credential:
         summary += " This review hasn’t been added to a patient chart."
+    if lab_alerts:
+        summary = max(lab_alerts, key=lambda item: item[0])[1] + "\n\n" + summary
     reply = {"text": summary, "kind": "workspace", "cards": cards}
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         if not db.execute("SELECT 1 FROM sessions WHERE id=? AND expires>unixepoch()", (actor.session,)).fetchone():
             raise HTTPException(401, "Your session has ended.")
+        validate_record_access(db)
         if db.execute("SELECT 1 FROM chat_attachment_batches WHERE session=? AND id=? AND invalidated=1",
                       (actor.session, batch)).fetchone():
             raise HTTPException(409, "A report was deleted while the batch was processing.")
@@ -709,6 +750,7 @@ async def chat_report(request: Request,file: UploadFile=File(...),conversation: 
     reply=await report_view(request,actor,{"report":result["id"]})
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
+        validate_record_access(db)
         if is_new:
             db.execute("INSERT INTO conversations(id,owner,title) VALUES(?,?,'Local report review')",(conversation,actor.owner))
         elif owned(db,actor.owner,conversation)["revision"]!=revision:

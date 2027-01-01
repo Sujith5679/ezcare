@@ -3,7 +3,8 @@ import json
 import re
 
 from ..providers import chat
-from .safety import CONTROL, IDENTIFIERS, UNSAFE_OUTPUT, normalized
+from .clinical_output import safe_text
+from .safety import CONTROL, IDENTIFIERS, normalized
 
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _MEASUREMENT = re.compile(r"(\d+(?:\.\d+)?)\s*(%|mmhg\b|mg/dl\b|mmol/l\b|mmol/mol\b|mcg\b|µg\b|mg\b|kg\b|bpm\b)", re.I)
@@ -139,7 +140,7 @@ async def explain(question, sources, language, *, observed="", personal=False):
         known_numbers = set(_NUMBER.findall(known_text))
         known_units = set(_MEASUREMENT.findall(known_text))
         known_units.update((top, unit) for top, _, unit in _PRESSURE_PAIR.findall(known_text))
-        if (12 <= len(explanation) <= 1100 and not UNSAFE_OUTPUT.search(explanation)
+        if (12 <= len(explanation) <= 1100 and safe_text(explanation, known_text)
                 and not _UNSAFE_CLINICAL.search(explanation) and not IDENTIFIERS.search(explanation)
                 and set(_NUMBER.findall(explanation)) <= known_numbers
                 and set(_MEASUREMENT.findall(explanation.casefold())) <= known_units):

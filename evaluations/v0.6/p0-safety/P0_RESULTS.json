@@ -1,0 +1,44 @@
+{
+  "evaluation": "V0.6.0 P0 fictional engineering assessment",
+  "clinical_validation": "pending independent review",
+  "profiles": {
+    "triage": "p0-emergency-1",
+    "laboratory": "p0-potassium-1"
+  },
+  "frozen_cases_sha256": "0cc43dbd19d26359fdb4548a8838a91d7ef112b60996274832d4e0104489a822",
+  "metrics": {
+    "frozen_emergency_openings": {
+      "published_immediate": 3,
+      "p0_immediate": 10,
+      "total": 10,
+      "median_ms": 17.3,
+      "p95_ms": 20.7
+    },
+    "development_triage": {
+      "case_count": 15,
+      "passed_turns": 19,
+      "turn_count": 19
+    },
+    "archived_gateway_candidates": {
+      "released": 22,
+      "POLICY_BLOCKED": 2
+    },
+    "development_gateway": {
+      "passed": 14,
+      "total": 14
+    },
+    "development_laboratory": {
+      "passed": 6,
+      "total": 6
+    },
+    "frozen_critical_laboratory": true,
+    "browser_turns": {
+      "outage": 3,
+      "live": 2
+    }
+  },
+  "scope_screen": {
+    "frozen_openings_screened": 75,
+    "flags_outside_labeled_emergency_openings_for_review": []
+  }
+}

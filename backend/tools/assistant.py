@@ -15,6 +15,7 @@ from ..services.discovery.contracts import PLACES, SPECIALTIES, Preferences
 from ..services.discovery.search import search
 from ..services.terminology import lookup
 from ..services.privacy import sensitive
+from ..services.record_access import consultation_stamp, report_stamp, stamp
 from ..services.workspace import subject, visits
 from ..agents.safety import CONTROL, IDENTIFIERS
 
@@ -103,8 +104,11 @@ def private(name, actor, profile=None):
         return {"label": "Temporary measurements", "action": "tracking", "items": [dict(row) for row in rows]}
     if actor.role == "guest" and name == "medical_reports":
         with connect() as db:
+            db.execute("BEGIN")
             row = db.execute("SELECT * FROM guest_reports WHERE session=? AND expires>unixepoch() ORDER BY expires DESC LIMIT 1",
                              (actor.session,)).fetchone()
+            if row:
+                report_stamp(db, row["id"], guest=True)
         if not row:
             return {"label": "Temporary reports", "notice": "Open Reports to upload a fictional report for this guest session."}
         report = json.loads(row["extraction"])
@@ -129,18 +133,23 @@ def private(name, actor, profile=None):
             for row in rows[:8]]}
     if actor.role == "doctor" and name == "clinical_summaries":
         with connect() as db:
-            rows = db.execute("""SELECT d.kind,d.state,d.revision FROM clinical_drafts d
+            db.execute("BEGIN")
+            rows = db.execute("""SELECT d.kind,d.state,d.revision,c.id AS care,c.doctor,p.owner FROM clinical_drafts d
                 JOIN care_requests c ON d.care=c.id AND c.state='accepted'
                 JOIN health_profiles p ON p.id=c.profile
                 JOIN consents s ON s.patient=p.owner AND s.scope='records' AND s.grantee='self' AND s.granted=1
                 JOIN professional_profiles physician ON physician.doctor=c.doctor AND physician.status IN ('verified','demo')
                 WHERE c.doctor=? AND d.doctor_visible=1 ORDER BY d.created DESC LIMIT 15""", (actor.id,)).fetchall()
+            for row in rows:
+                stamp(db, "care", row["care"])
+                consultation_stamp(db, row)
         return {"label": "Your clinical draft queue", "action": "clinical-drafts", "items": [
             {"title": row["kind"].replace("_", " ").capitalize(), "note": f'{row["state"]} · version {row["revision"]}'}
             for row in rows]}
     if not actor.id or actor.role != "patient":
         return {"label": "Your records", "notice": "Sign in with a patient account to see local records."}
     with connect() as db:
+        db.execute("BEGIN")
         active = active_profile(db, actor, profile)
         if active is None:
             return {"label": "Your records", "notice": UNAVAILABLE}
@@ -170,6 +179,7 @@ def private(name, actor, profile=None):
             reports = summaries(db, key, saved=True)
             items = []
             for report in reports[:3]:
+                report_stamp(db, report["id"])
                 row = db.execute("SELECT * FROM reports WHERE id=? AND coalesce(profile,patient)=? AND saved=1",
                                  (report["id"], key)).fetchone()
                 if not row:
@@ -195,6 +205,7 @@ async def private_result(name, actor, profile=None):
     if not actor.id or actor.role != "patient":
         return {"label": label, "notice": "Sign in with a patient account to use local OCR."}
     with connect() as db:
+        db.execute("BEGIN")
         active = active_profile(db, actor, profile)
         if active is None:
             return {"label": label, "notice": UNAVAILABLE}
@@ -204,6 +215,8 @@ async def private_result(name, actor, profile=None):
             WHERE coalesce(r.profile,r.patient)=? AND (r.saved=1 OR r.created>unixepoch()-86400)
             ORDER BY r.created DESC,r.rowid DESC LIMIT 1
         """, (key,)).fetchone()
+        if row:
+            report_stamp(db, row["id"])
     if not row:
         return {"label": label, "notice": "Upload a fictional report to run local OCR."}
     try:

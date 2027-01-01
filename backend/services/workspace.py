@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 
 from ..database import consent, identifier
+from .record_access import consultation_stamp, profile_stamp, stamp
 
 SCOPES = frozenset({"history", "medication", "reports", "tracking", "intake"})
 
@@ -26,17 +27,22 @@ def subject(db, actor, profile=None, *, write=False, owner=False, records=True):
     if actor.role != "patient":
         fail(403, "Use a patient account to open this workspace.")
     key = profile or actor.id
+    if records and key != actor.id:
+        stamp(db, "caregiver", f"{key}:{actor.id}")
     if key == actor.id:
         db.execute("""INSERT OR IGNORE INTO health_profiles(id,owner,name,relationship)
                       VALUES(?,?,?,'self')""", (key, actor.id, actor.name))
-    row = db.execute("""SELECT p.*,g.permission FROM health_profiles p LEFT JOIN caregiver_grants g
+    row = db.execute("""SELECT p.*,g.permission FROM health_profiles p JOIN users u ON u.id=p.owner AND u.active=1
+                         LEFT JOIN caregiver_grants g
                          ON g.profile=p.id AND g.caregiver=? AND g.active=1 WHERE p.id=?""",
                      (actor.id, key)).fetchone()
     if not row or (row["owner"] != actor.id and
                    (owner or not row["permission"] or (write and row["permission"] != "manage"))):
         fail(404, "Profile not found.")
-    if records and not consent(db, row["owner"], "records"):
-        fail(403, "The profile owner must enable local record consent.")
+    if records:
+        profile_stamp(db, row)
+        if not consent(db, row["owner"], "records"):
+            fail(403, "The profile owner must enable local record consent.")
     return row
 
 
@@ -62,10 +68,14 @@ def verified_doctor(db, doctor, demo=False):
 
 
 def link(db, actor, care, *, active=True, record_scope=None):
+    if active:
+        stamp(db, "care", care)
     row = db.execute("""SELECT c.*,p.owner,p.name FROM care_requests c
                         JOIN health_profiles p ON p.id=c.profile WHERE c.id=?""", (care,)).fetchone()
     if not row or actor.id not in (row["owner"], row["doctor"]):
         fail(404, "Consultation not found.")
+    if active:
+        consultation_stamp(db, row)
     if active and (row["state"] != "accepted" or not consent(db, row["owner"], "records") or not db.execute(
         "SELECT 1 FROM users WHERE id=? AND active=1", (row["owner"],)
     ).fetchone()):

@@ -1,5 +1,9 @@
 # EzCare Simple verification
 
+## V0.6.0 P0 candidate for owner review
+
+The fictional P0 replay displayed immediate escalation for all ten frozen emergency openings with Ollama unreachable. The revised Gateway hook released 22 of 24 archived candidates and continued to block two containing unsupported reassurance. The frozen potassium report retained its literal fields and gained prompt review guidance. Verification passed 114 application tests, 122 Gateway tests, eight frontend tests, the production build and two Edge journeys with five visible turns. The 50 reserved cases are private and unevaluated. Clinical thresholds and release criteria await independent review, and P1 awaits owner approval. [Implementation](docs/v0.6/P0_SAFETY_AND_PRIVACY.md) · [Evaluation and reproduction](evaluations/v0.6/p0-safety/README.md)
+
 ## V0.5.1 hardening candidate for owner review
 
 The candidate preserves the standalone app and bundles Gateway `0.2.0rc2`. Final local verification passed 70 backend tests, 122 Gateway tests, eight frontend tests, the production build, and the four-role Edge journey. Frozen scores held at 34/34 intents, 30/30 serial printed OCR rows, 0.5667 precision@3, 0.80 recall@3 and 22/22 citation integrity. Live synthetic Groq and Ollama probes, browser privacy, restart persistence and isolated backup restore passed. The Sterling sample returned structured candidates on 18 of 19 partial pages. Independent PDFium text agreed on all four core fields for 45 of 49 complete-looking rows. The earlier generic upload failure did not recur. Clinical accuracy and production security remain open. [Release verification](docs/V051_RELEASE_READINESS.md) · [Sterling investigation](docs/V051_DOCUMENT_RELIABILITY.md) · [Privacy and threat model](docs/PRIVACY_AND_THREAT_MODEL.md)

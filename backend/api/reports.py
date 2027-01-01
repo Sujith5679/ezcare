@@ -16,6 +16,7 @@ from ..services.documents.contracts import Extraction
 from ..services.documents.limits import PDF_SECONDS, UPLOAD_BYTES, UPLOAD_MIB, DocumentError, MESSAGES, document_type
 from ..services.chat_progress import sink
 from ..services.workspace import subject
+from ..services.record_access import begin_read, report_stamp
 from .accounts import rate_limit
 
 router = APIRouter(prefix="/reports")
@@ -103,11 +104,15 @@ def report_actor(request):
     return actor
 
 
-def guest_report(db, session, report):
+def guest_report(db, session, report, *, track_access=True):
+    if track_access:
+        begin_read(db)
     row = db.execute("SELECT * FROM guest_reports WHERE id=? AND session=? AND expires>unixepoch()",
                      (report, session)).fetchone()
     if not row:
         raise HTTPException(404, "Temporary report not found.")
+    if track_access:
+        report_stamp(db, report, guest=True)
     return row
 
 
@@ -118,11 +123,19 @@ def guest_details(row):
 
 
 def own_report(db, actor, report, *, write=False, records=True, allow_expired=False):
+    begin_read(db)
+    owner = db.execute("""SELECT patient,profile FROM reports
+                          WHERE id=? AND (? OR saved=1 OR created>unixepoch()-86400)""",
+                       (report, allow_expired)).fetchone()
+    if not owner:
+        raise HTTPException(404, "Report not found.")
+    subject(db, actor, owner["profile"] or owner["patient"], write=write, records=records)
+    if records and not write and not allow_expired:
+        report_stamp(db, report)
     row = db.execute("""SELECT * FROM reports WHERE id=? AND (? OR saved=1 OR created>unixepoch()-86400)""",
                      (report, allow_expired)).fetchone()
     if not row:
         raise HTTPException(404, "Report not found.")
-    subject(db, actor, row["profile"] or row["patient"], write=write, records=records)
     return row
 
 
@@ -293,7 +306,8 @@ def review(payload: Review, report: str, request: Request):
         raise HTTPException(422, "Confirm the transcription review before saving.")
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        row = guest_report(db, actor.session, report) if actor.role == "guest" else own_report(db, actor, report, write=True)
+        row = (guest_report(db, actor.session, report, track_access=False) if actor.role == "guest"
+               else own_report(db, actor, report, write=True))
         extracted = json.loads(row["extraction"])
         prior = extracted.get("corrections", {}) if actor.role=="guest" else json.loads(row["corrections"])
         manual=(payload.manual_transcription.strip() if payload.manual_transcription is not None

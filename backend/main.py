@@ -17,6 +17,7 @@ from .services.discovery.search import search
 from .services.discovery.natural import Query as LocalityQuery, search_words
 from .services.documents.limits import ATTACHMENT_BYTES, MAX_ATTACHMENTS, MAX_PAGES, UPLOAD_BYTES
 from .services.privacy import outbound, subject_names
+from .services.record_access import AccessJournal, journal
 from .services.scheduler import run_due, schedule
 
 
@@ -77,9 +78,16 @@ async def local_requests(request: Request, next_handler):
     scope = identity.set(lambda: principal().owner if principal() else "unauthenticated")
     names = subject_names.set(lambda: (principal().name,) if principal() and principal().id else ())
     gate = outbound.set(discovery_allowed) if request.url.path.startswith("/api/discovery") else None
+    chat_route = request.url.path
+    records = journal.set(AccessJournal(principal)) if (
+        chat_route in {"/api/conversations/message", "/api/conversations/attachments", "/api/conversations/report"}
+        or (chat_route.startswith("/api/conversations/") and chat_route.endswith("/interact"))
+    ) else None
     try:
         response = await next_handler(request)
     finally:
+        if records is not None:
+            journal.reset(records)
         if gate is not None:
             outbound.reset(gate)
         subject_names.reset(names)

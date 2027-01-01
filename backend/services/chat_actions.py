@@ -7,7 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..agents.care_cards import Action, Card, card
 from ..agents.care_chat import render, text_card
-from ..agents.safety import EMERGENCY, emergency_text, normalized
+from ..agents.clinical_safety import Urgency, assess, emergency_reply
+from .record_access import validate as validate_record_access
 from ..auth.session import get_actor
 from ..database import connect, identifier
 from ..tools.care_registry import authorize, execute, parse_body
@@ -173,11 +174,12 @@ async def interact(request, actor, conversation, payload):
         return response
 
     fields=validate_fields(action.fields,payload.values)
-    if any(EMERGENCY.search(normalized(str(value))) for value in fields.values()):
+    clinical_text = ". ".join(str(value) for value in fields.values())
+    if assess(clinical_text).urgency == Urgency.EMERGENCY:
         with connect() as db:
             db.execute("UPDATE conversation_actions SET state='cancelled',grant_json='{}' WHERE conversation=? AND session=? AND state='ready'",
                        (conversation,actor.session))
-        return {"role":"assistant","kind":"emergency","text":emergency_text(" ".join(map(str,fields.values())),payload.language)}
+        return {"role": "assistant", "kind": "emergency", "text": emergency_reply(clinical_text, payload.language)["text"]}
     if action.tool:
         reply=preview(action.tool,action.params,fields,request)
     else:
@@ -194,6 +196,7 @@ async def interact(request, actor, conversation, payload):
         raise HTTPException(401,"Your session has ended.")
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
+        validate_record_access(db)
         building=load_action(db,actor,conversation,payload.id)
         check_current(building)
         if building["state"]!="ready":

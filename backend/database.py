@@ -114,11 +114,39 @@ def initialize():
         if "invalidated" not in batch_columns:
             db.execute("ALTER TABLE chat_attachment_batches ADD COLUMN invalidated INTEGER NOT NULL DEFAULT 0")
         install_report_cleanup(db)
+        install_chat_access_revisions(db)
         db.execute("DELETE FROM reports WHERE saved=0 AND created <= unixepoch()-86400")
         db.execute("DELETE FROM guest_reports WHERE expires<=unixepoch()")
         db.execute("""INSERT INTO draft_history(draft,revision,kind,origin,body,state,due,note)
             SELECT d.id,d.revision,d.kind,d.origin,d.body,d.state,d.due,d.review_note FROM clinical_drafts d
             WHERE NOT EXISTS (SELECT 1 FROM draft_history h WHERE h.draft=d.id)""")
+
+
+def install_chat_access_revisions(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS chat_access_revisions(
+        kind TEXT NOT NULL, subject TEXT NOT NULL, revision INTEGER NOT NULL,
+        PRIMARY KEY(kind, subject))""")
+    # Trigger epochs catch revoke-and-regrant races in the same clock tick.
+    for kind, table, key, update, condition in (
+        ("consent", "consents", "{row}.patient", "granted", "{row}.scope='records' AND {row}.grantee='self'"),
+        ("caregiver", "caregiver_grants", "{row}.profile || ':' || {row}.caregiver", "permission,active", "1"),
+        ("care", "care_requests", "{row}.id", "state,scopes", "1"),
+        ("report", "reports", "{row}.id", "saved,corrections", "1"),
+        ("guest_report", "guest_reports", "{row}.id", "extraction,expires", "1"),
+    ):
+        for name, event, row in (("insert", "INSERT", "NEW"), ("update", f"UPDATE OF {update}", "NEW"),
+                                 ("delete", "DELETE", "OLD")):
+            identity = key.format(row=row)
+            if name == "delete" and kind in {"report", "guest_report"}:
+                db.execute(f"""CREATE TRIGGER IF NOT EXISTS chat_access_{kind}_forget AFTER DELETE ON {table}
+                    BEGIN DELETE FROM chat_access_revisions WHERE kind='{kind}' AND subject={identity}; END""")
+                continue
+            db.execute(f"""CREATE TRIGGER IF NOT EXISTS chat_access_{kind}_{name} AFTER {event} ON {table}
+                WHEN {condition.format(row=row)}
+                BEGIN
+                    INSERT INTO chat_access_revisions VALUES('{kind}',{identity},1)
+                    ON CONFLICT(kind,subject) DO UPDATE SET revision=revision+1;
+                END""")
 
 
 def install_report_cleanup(db):

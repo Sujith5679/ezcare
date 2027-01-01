@@ -5,7 +5,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from ..agents.safety import EMERGENCY, emergency_text, normalized
+from ..agents.clinical_safety import Urgency, assess
+from ..agents.safety import emergency_text, normalized
 from ..auth.session import get_actor, require
 from ..database import connect, consent, identifier
 from ..providers import chat
@@ -340,7 +341,7 @@ def track_pressure(profile: str, payload: Pressure, request: Request):
 @router.post("/profiles/{profile}/intake", status_code=201)
 def intake(profile: str, payload: Intake, request: Request):
     actor = require(request, "patient")
-    urgent = payload.red_flag or bool(EMERGENCY.search(normalized(payload.description)))
+    urgent = payload.red_flag or assess(payload.description).urgency == Urgency.EMERGENCY
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         view = subject(db, actor, profile, write=True)
@@ -378,10 +379,11 @@ def answer_intake(profile: str, entry: str, question: str, payload: IntakeAnswer
     actor = require(request,"patient")
     if question not in INTAKE_PROMPTS:
         fail(404,"Intake question not found.")
-    urgent = payload.red_flag or bool(EMERGENCY.search(normalized(payload.answer)))
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        _,record,_ = intake_entry(db,actor,profile,entry,write=True)
+        _,record,prior_answers = intake_entry(db,actor,profile,entry,write=True)
+        existing = assess(". ".join([record["description"], *[value for key, value in prior_answers.items() if key != question]]))
+        urgent = payload.red_flag or assess("Also, " + payload.answer, existing.state(now()), timestamp=now()).urgency == Urgency.EMERGENCY
         db.execute("""INSERT INTO intake_answers(entry,question,answer) VALUES(?,?,?) ON CONFLICT(entry,question)
             DO UPDATE SET answer=excluded.answer,updated=unixepoch()""", (entry,question,payload.answer))
         if urgent:

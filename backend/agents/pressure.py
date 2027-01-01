@@ -54,7 +54,10 @@ def pressure_reply(text, context, language):
         return None
 
     hindi = language == "hi"
-    citations = [_LOW_SOURCE, _HOME_SOURCE]
+    low = (int(pair[1]) < 90 or int(pair[2]) < 60) if pair else bool(context.get("low_pressure"))
+    citations = [_HOME_SOURCE]
+    if low:
+        citations.insert(0, _LOW_SOURCE)
     guidance = None
     reading = ""
     if _ADULT_RANGE_EXCEPTION.search(clean):
@@ -76,9 +79,9 @@ def pressure_reply(text, context, language):
         reply = ("रक्तचाप की दवा में बदलाव करने से पहले दवा लिखने वाले चिकित्सक से बात करें।"
                  if hindi else "If you’re taking blood pressure medicine, check with your prescriber before making any changes.")
     elif has_context and re.fullmatch(r"(?:no(?: symptoms|[, ]+i feel fine)?|i feel fine)[!.]*", clean, re.I):
-        reply = ("अगर अभी कोई लक्षण नहीं है, तो आराम करने के बाद दोबारा माप लें। अगर माप बार-बार सामान्य से कम आए, तो चिकित्सक से बात करें।"
-                 if hindi else "If you’re feeling well, recheck after resting. If the readings keep coming back lower than usual, "
-                 "share them with your clinician.")
+        reply = ("अगर अभी कोई लक्षण नहीं है, तो आराम करने के बाद दोबारा माप लें। अगर माप बार-बार सामान्य से अलग आए, तो चिकित्सक से बात करें।"
+                 if hindi else "If you’re feeling well, recheck after resting. Share readings that keep differing from your usual range "
+                 "with your clinician.")
     else:
         if pair:
             reading = f"{pair[1]}/{pair[2]} mmHg. "
@@ -88,13 +91,14 @@ def pressure_reply(text, context, language):
                 reading += "ऊपर वाला अंक 90 से कम है। " if hindi else "The top number is below 90. "
         guidance = (
             "एक माप से तय नहीं होता कि कोई समस्या है या नहीं। अगर आप ठीक महसूस कर रहे हैं, तो पाँच मिनट शांति से बैठकर "
-            "एक मिनट के अंतर से दोबारा दो माप लें। अगर माप बार-बार सामान्य से कम आए, तो चिकित्सक से बात करें। क्या आपको चक्कर आ रहे हैं?"
+            "एक मिनट के अंतर से दोबारा दो माप लें। अगर माप बार-बार सामान्य से अलग आए, तो चिकित्सक से बात करें। क्या आपको चक्कर आ रहे हैं?"
             if hindi else "One reading can’t tell whether there’s a problem. If you feel well, sit quietly for five minutes, "
-            "then recheck twice, one minute apart. If readings keep coming back lower than usual, check with a clinician. "
+            "then recheck twice, one minute apart. If readings keep differing from your usual range, check with a clinician. "
             "Are you feeling dizzy or faint?"
         )
         reply = reading + guidance
-        if _FATIGUE.search(clean):
+        if low and _FATIGUE.search(clean):
             citations.append(_FATIGUE_SOURCE)
     return {"kind": "private_health", "text": reply, "citations": citations,
-            "_observed": reading.strip(), "_guidance": guidance, "_context": {"private_topic": "blood_pressure"}}
+            "_observed": reading.strip(), "_guidance": guidance,
+            "_context": {"private_topic": "blood_pressure", "low_pressure": low}}

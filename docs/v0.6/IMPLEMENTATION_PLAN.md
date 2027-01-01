@@ -1,6 +1,6 @@
 # EzCare V0.6 proposed implementation plan
 
-**Decision requested** Approve the architecture direction and independent review plan before implementation. Keep the published V0.5.0 release, the V0.5.1 cases and scores, and Track A's pause after A1 intact. V0.6 would change conversational orchestration and validation within the standalone app.
+**Decision requested** Review the P0 implementation and proposed clinical criteria before authorizing P1. The published V0.5.0 release, V0.5.1 cases and scores, and Track A pause after A1 remain the baseline. [P0 implementation](P0_SAFETY_AND_PRIVACY.md) · [P0 engineering evidence](../../evaluations/v0.6/p0-safety/README.md)
 
 ## Work sequence
 

@@ -19,6 +19,7 @@ from ..services.discovery.search import search
 from ..services.documents.vision import compare_photo
 from ..services.documents.review import matched_values, rows as report_rows, value_at
 from ..services.privacy import sensitive
+from ..services.record_access import report_stamp
 from ..services.chat_privacy import allowed as online_allowed
 from ..services.chat_progress import activity
 from ..services.workspace import SCOPES, subject
@@ -26,9 +27,11 @@ from ..providers import chat
 from ..rag.reference_cards import references
 from ..tools.care_registry import execute
 from .care_cards import card, choice, field, form, show, table
+from .clinical_safety import Urgency, assess
+from .lab_safety import EXPERIMENTAL as LAB_EXPERIMENTAL, VERSION as LAB_VERSION, assess_report, guidance as lab_guidance
 from .medical import explain
 from .planning import WORKSPACE_HINT, available, propose
-from .safety import CONTROL, EMERGENCY, IDENTIFIERS, normalized
+from .safety import CONTROL, IDENTIFIERS, normalized
 
 REPORT_COMPARE = re.compile(r"\b(?:compare|changes? over time|trends? over time)\b.*\b(?:reports?|lab results?)\b", re.I)
 REPORT_OUTSIDE = re.compile(r"\b(?:outside|out of|above|below).{0,35}\b(?:ranges?|intervals?)\b|"
@@ -372,6 +375,15 @@ async def report_view(request, actor, data):
         cards.append(card("User-entered transcription",manual))
     if report.get("manual_review_needed"):
         cards.append(card("Manual review needed","No readable OCR text was found. Check the original."))
+    follow = {"document": report["id"], "document_pages": len(report.get("pages", [])), "intent": "report_view", "params": args}
+    if alerts := assess_report(report):
+        cards.insert(0, table("Laboratory safety review",
+            ["Test", "Value", "Unit", "Printed range", "Printed flag", "Page", "Source review"],
+            [[item.analyte, item.value, item.unit, item.interval, item.flag, item.page,
+              item.source_state.value.replace("_", " ")] for item in alerts]).model_copy(update={
+            "text": f"Experimental rules ({LAB_VERSION}). Independent clinical approval pending." if LAB_EXPERIMENTAL else "",
+        }))
+        return text_card(lab_guidance(alerts), cards, follow=follow, _lab_priority=int(max(item.level for item in alerts)))
     explanation = None
     evidence = []
     if data.get("photo_check"):
@@ -420,7 +432,6 @@ async def report_view(request, actor, data):
             raise HTTPException(409,"The report was corrected while it was being read. Open it again.")
         if evidence and not explanation:
             cards.append(card("Reviewed reference", evidence[0]["excerpt"]))
-    follow = {"document": report["id"], "document_pages": len(report.get("pages", [])), "intent": "report_view", "params": args}
     return text_card(explanation or "The extracted values and printed ranges are below. Check them against the original.",
                      cards, follow=follow,
                      **({"citations": evidence} if evidence else {}),
@@ -446,12 +457,15 @@ async def conversational_report(text, request, actor, profile, previous, languag
             selected = available[0]["id"] if available else None
         else:
             with connect() as db:
+                db.execute("BEGIN")
                 try:
                     key = subject(db, actor, profile)["id"]
                 except HTTPException:
                     return text_card("Choose an authorized profile with local record access.")
                 reviewed = db.execute("""SELECT * FROM reports WHERE coalesce(profile,patient)=? AND saved=1
                     ORDER BY created DESC,id LIMIT 15""", (key,)).fetchall()
+                for row in reviewed:
+                    report_stamp(db, row["id"])
                 reports = [report_api.details(row) for row in reviewed]
                 labs = [report for report in reports if report.get("findings")]
             if compare_requested:
@@ -1000,7 +1014,7 @@ care_graph=graph_builder.compile()
 
 
 async def converse(text, request, actor, profile, previous, language="en", *, local_only=False):
-    if EMERGENCY.search(normalized(text)) or CONTROL.search(normalized(text)):
+    if assess(text).urgency == Urgency.EMERGENCY or CONTROL.search(normalized(text)):
         return None
     with tracing_context(enabled=False):
         return (await care_graph.ainvoke({"text":text,"request":request,"actor":actor,"profile":profile,

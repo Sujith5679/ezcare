@@ -12,7 +12,9 @@ from ..auth.session import require
 from ..database import connect, consent, identifier
 from ..providers import chat
 from ..agents.medical import explain
-from ..agents.safety import CONTROL, EMERGENCY, IDENTIFIERS, PERSONAL, emergency_text, normalized
+from ..agents.clinical_safety import Urgency, assess
+from ..agents.safety import CONTROL, IDENTIFIERS, PERSONAL, emergency_text, normalized
+from ..services.record_access import begin_read, report_stamp
 from ..rag.retrieval import aeducation
 from ..services.workspace import SCOPES, confirmed, fail, link, notify, now, subject, summary, timestamp, verified_doctor
 from ..services.operations import audit
@@ -222,11 +224,13 @@ def chart(care: str, request: Request):
 
 
 def shared_report(db, actor, care, report):
+    begin_read(db)
     row = link(db, actor, care, record_scope="reports")
     result = db.execute("SELECT * FROM reports WHERE id=? AND coalesce(profile,patient)=? AND saved=1",
                         (report, row["profile"])).fetchone()
     if not result:
         fail(404, "Shared report not found.")
+    report_stamp(db, report)
     return result
 
 
@@ -425,7 +429,7 @@ def compare_reports(care: str, first: str, second: str, request: Request):
 async def evidence_draft(care: str, payload: EvidenceTopic, request: Request):
     actor = require(request,"doctor")
     topic = normalized(payload.topic)
-    if EMERGENCY.search(topic):
+    if assess(topic).urgency == Urgency.EMERGENCY:
         fail(422,emergency_text(topic))
     if CONTROL.search(topic) or IDENTIFIERS.search(topic) or PERSONAL.search(topic):
         fail(422,"Use a general medical reference topic without patient details.")

@@ -1,6 +1,7 @@
 """EzCare's policy binding for the in-process EzCare Gateway."""
 
 import json
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
@@ -9,14 +10,16 @@ from ezcare_gateway import (
     ChatGateway, ChatLimits, ChatModel, ChatRequest, ErrorCode, GroqProvider,
     OllamaProvider, ProviderFailure, TaskRoute,
 )
-from ezcare_gateway.healthcare import accept_request, accept_response
+from ezcare_gateway.healthcare import accept_request
 from ezcare_gateway.privacy import minimize_content
 from pydantic import ValidationError
 
 from .. import config
+from ..agents.clinical_output import accept_response
 from ..agents.conversation import domain_allowed
 from ..services.chat_progress import activity
 from ..services.privacy import can_send, sensitive, subject_names
+from ..services.record_access import validate as validate_record_access
 
 identity = ContextVar("gateway_actor", default=lambda: "local-script")
 PRIVATE_TASKS = ("medical", "planning", "intent", "evidence", "chart", "vision", "local_conversation")
@@ -28,6 +31,31 @@ class ProviderError(Exception):
 
 class OnlineRevoked(ProviderError):
     pass
+
+
+class AuthorizedOllama:
+    """Recheck immediately before every local Gateway attempt, including a retry."""
+
+    def __init__(self, adapter):
+        self.adapter = adapter
+
+    async def chat_model_ids(self):
+        return await self.adapter.chat_model_ids()
+
+    async def complete_chat(self, request, model, output_tokens, timeout):
+        validate_record_access()
+        return await self.adapter.complete_chat(request, model, output_tokens, timeout)
+
+
+@asynccontextmanager
+async def authorized_ollama(origin, keep_alive):
+    async with OllamaProvider(origin, keep_alive=keep_alive) as adapter:
+        yield AuthorizedOllama(adapter)
+
+
+def authorize_online():
+    validate_record_access()
+    return can_send()
 
 
 def configured():
@@ -79,7 +107,7 @@ def _configuration(path, name, model, medical, origin, credential, local_timeout
     return ChatGateway(
         visible_models,
         {task: TaskRoute.model_validate(values) for task, values in routes.items()},
-        {"groq": lambda: GroqProvider(credential), "ollama": lambda: OllamaProvider(origin, keep_alive=keep_alive)},
+        {"groq": lambda: GroqProvider(credential), "ollama": lambda: authorized_ollama(origin, keep_alive)},
         limits=ChatLimits.model_validate(policy.get("limits", {})),
         request_hook=accept_request,
         response_hook=accept_response,
@@ -130,6 +158,7 @@ def _provider_error(code, local):
 
 
 async def _invoke(messages, tools, *, task, private, response_schema=None, max_output_tokens=None):
+    validate_record_access()
     if not private and any(sensitive(row["content"]) for row in messages if row["role"] != "system"):
         raise OnlineRevoked("Private information stays on this device.")
     if private:
@@ -149,11 +178,12 @@ async def _invoke(messages, tools, *, task, private, response_schema=None, max_o
             "messages": messages, "tools": tools, "domain_followup": contextual,
             "response_schema": response_schema, "max_output_tokens": max_output_tokens,
         })
-        reply = await gateway().invoke(request, activity, authorize=can_send)
+        reply = await gateway().invoke(request, activity, authorize=authorize_online)
     except ProviderFailure as failure:
         raise ProviderError(_provider_error(failure.code, private)) from None
     except (ValidationError, OSError, ValueError, TypeError):
         raise ProviderError("The inference settings or request could not be validated.") from None
+    validate_record_access()
     message = reply.message.model_dump(exclude_defaults=True)
     if private:
         message["content"] = minimize_content(message["content"], names=names)
