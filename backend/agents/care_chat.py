@@ -418,10 +418,12 @@ async def report_view(request, actor, data):
         refreshed=await execute(tool,request,args=args)
         if refreshed != report:
             raise HTTPException(409,"The report was corrected while it was being read. Open it again.")
+        if evidence and not explanation:
+            cards.append(card("Reviewed reference", evidence[0]["excerpt"]))
     follow = {"document": report["id"], "document_pages": len(report.get("pages", [])), "intent": "report_view", "params": args}
     return text_card(explanation or "The extracted values and printed ranges are below. Check them against the original.",
                      cards, follow=follow,
-                     **({"citations": evidence} if explanation and evidence else {}),
+                     **({"citations": evidence} if evidence else {}),
                      **({"provider": "ollama", "model": chat.task_model("medical")} if explanation else {}))
 
 

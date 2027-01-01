@@ -203,6 +203,31 @@ def test_contextual_report_compare_and_review_stay_scoped(isolated, monkeypatch)
         assert matched.status_code == 200 and "Matched printed lab values" in matched.text
 
 
+def test_named_report_parameter_keeps_reviewed_reference_when_model_abstains(isolated, monkeypatch):
+    care_chat = importlib.import_module("backend.agents.care_chat")
+
+    async def abstain(question, sources, language, *, personal):
+        assert personal and "HbA1c" in question
+        assert any("three months" in source["excerpt"] for source in sources)
+        return None
+
+    monkeypatch.setattr(care_chat, "explain", abstain)
+    original = report_pdf(("FICTIONAL HEALTH CHECKUP", "Test               Result        Unit          Reference range",
+                           "HbA1c              5.4           %             4.0-5.6"))
+    with local() as client:
+        client.post("/api/guest").raise_for_status()
+        report = client.post("/api/conversations/attachments", data={"batch": uuid4().hex, "text": "Review this report."},
+                             files={"files": ("fictional.pdf", original, "application/pdf")})
+        report.raise_for_status()
+        follow = client.post("/api/conversations/message", json={"conversation": report.json()["conversation"],
+                             "text": "Explain HbA1c and what it measures in this report."})
+        follow.raise_for_status()
+        reply = follow.json()["assistant"]
+        assert {"Requested report parameter", "Reviewed reference"} <= {item["title"] for item in reply["cards"]}
+        assert len(reply["citations"]) == 1 and reply["citations"][0]["url"].startswith("https://www.niddk.nih.gov/")
+        assert reply.get("provider") is None
+
+
 def test_demo_backup_cannot_restore_into_ordinary_environment(isolated, monkeypatch):
     setup_demo(isolated, monkeypatch)
     snapshot = backup(isolated / "demo-backup.sqlite3")

@@ -1,5 +1,9 @@
 # EzCare Simple verification
 
+## V0.5.1 hardening candidate for owner review
+
+The candidate preserves the standalone app and bundles Gateway `0.2.0rc2`. Final local verification passed 70 backend tests, 122 Gateway tests, eight frontend tests, the production build, and the four-role Edge journey. Frozen scores held at 34/34 intents, 30/30 serial printed OCR rows, 0.5667 precision@3, 0.80 recall@3 and 22/22 citation integrity. Live synthetic Groq and Ollama probes, browser privacy, restart persistence and isolated backup restore passed. The Sterling sample returned structured candidates on 18 of 19 partial pages. Independent PDFium text agreed on all four core fields for 45 of 49 complete-looking rows. The earlier generic upload failure did not recur. Clinical accuracy and production security remain open. [Release verification](docs/V051_RELEASE_READINESS.md) · [Sterling investigation](docs/V051_DOCUMENT_RELIABILITY.md) · [Privacy and threat model](docs/PRIVACY_AND_THREAT_MODEL.md)
+
 ## Gateway integration candidate
 
 The standalone app installs the existing Gateway as an in-process package. All LLM calls use its task router and validated provider adapters. Live Groq conversation and tool chaining, local MedGemma, the standalone Edge journey and existing application regressions passed. The comparison leaves the frozen release and Track A pause intact. [Verification, latency and configuration](docs/GATEWAY_INTEGRATION.md)
