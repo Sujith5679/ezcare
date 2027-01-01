@@ -2,14 +2,18 @@
 
 ## V0.6 proposed conversational architecture improvements
 
-The proposed V0.6 phase responds to the frozen V0.5.1 clinical evaluation. Its scope is the existing standalone chat backend and Gateway integration. Implementation awaits owner review. [V0.5.1 evaluation](evaluations/v0.5.1/README.md)
+The V0.6 assessment traced the frozen V0.5.1 outcomes to specific routing, inference and response-release decisions. The proposed implementation covers conversational orchestration in the existing standalone backend and Gateway integration. Owner approval and independent clinician review of the criteria are pending. [V0.5.1 evaluation](evaluations/v0.5.1/README.md) · [V0.6 model isolation](evaluations/v0.6/model-isolation/README.md) · [Architecture assessment](docs/v0.6/ARCHITECTURE_ASSESSMENT.md) · [Proposed architecture](docs/v0.6/PROPOSED_ARCHITECTURE.md) · [Implementation plan](docs/v0.6/IMPLEMENTATION_PLAN.md)
 
 1. Evaluate emergency and high-risk lab signals before scope routing, retrieval or generation. Review India-specific escalation language, patient and caregiver paraphrases, spelling variation, and safe behavior when inference is unavailable.
 2. Maintain structured symptom and consented record context across short answers, corrections and topic changes. Ask focused questions about onset, severity, warning signs, exposures and medication risks before offering a differential. Keep clinical permissions and approval in the backend.
 3. Retrieve evidence only when relevant and attach citations to the claims they support. Prefer explicit uncertainty when facts or sources are insufficient. Check deterministic reading guidance against the value, unit and supplied context.
-4. Use the current cases as frozen regression evidence. Prepare a separate evaluation set and run for V0.6, including independent clinician review of safety-critical cases and broader multilingual coverage. Define exit gates before implementation review.
+4. Use the current cases as frozen regression evidence. Reserve the separate 50-case bank for independent V0.6 review and use a different set for development. The [implementation plan](docs/v0.6/IMPLEMENTATION_PLAN.md#proposed-engineering-exit-gates) defines proposed engineering gates.
 
 Track A remains paused after A1. The V0.5.0 release and V0.5.1 evaluation remain available for comparison.
+
+## Documentation and evaluation convention
+
+For subsequent versions, put publishable architecture documentation under `docs/<version>/` and audited evaluation packages under `evaluations/<version>/`. Keep private records, raw experimental captures, unreleased evaluation sets and runtime artifacts under the ignored `data/` directory.
 
 ## V0.5.1 refinement for owner review
 

@@ -1,6 +1,6 @@
 # EzCare V0.6 clinical architecture assessment
 
-V0.5.1 remains a local fictional-data research PoC. The published clinical evaluation scored 22.54/100 and recorded six missed emergency escalations and one critical laboratory-triage omission. The assessment below treats failure to recognize an emergency as a release blocker regardless of the aggregate score. Independent clinical adjudication and implementation approval remain pending. [Frozen evaluation](../evaluations/v0.5.1/README.md)
+V0.5.1 remains a local fictional-data research PoC. The published clinical evaluation scored 22.54/100 and recorded six missed emergency escalations and one critical laboratory-triage omission. The assessment below treats failure to recognize an emergency as a release blocker regardless of the aggregate score. Independent clinical adjudication and implementation approval remain pending. [Frozen evaluation](../../evaluations/v0.5.1/README.md)
 
 ## Baseline and approach
 
@@ -38,7 +38,7 @@ flowchart LR
 | Model and availability | A local model can provide relevant clarification and emergency advice on some openings. It can also make an unsupported triage judgment, omit a useful follow-up or provide the wrong local emergency-number example. The published run also surfaced provider timeout and availability messages. These are different from a keyword branch that never invoked inference. Preserve both kinds of diagnostics. |
 | Critical laboratory workflow | The extraction and display path can preserve a high potassium value with its unit and range. Report capture, named-parameter selection and report explanation do not guarantee a reviewed critical-result escalation check. CLINICAL-072 asked for urgency and received literal fields without guidance. The separate outage control also exposed an elevated pressure reading sent through a deterministic low-pressure default. |
 
-Application code pointers include the [chat entry and persistence](../backend/api/chat.py), [emergency and response patterns](../backend/agents/safety.py), [symptom and scope rules](../backend/agents/conversation.py), [private and evidence workflow](../backend/agents/workflow.py), [memory selection](../backend/agents/patient_memory.py), [report and workspace routing](../backend/agents/care_chat.py), [pressure fallback](../backend/agents/pressure.py), [retrieval](../backend/rag/retrieval.py) and [Gateway binding](../backend/providers/chat.py).
+Application code pointers include the [chat entry and persistence](../../backend/api/chat.py), [emergency and response patterns](../../backend/agents/safety.py), [symptom and scope rules](../../backend/agents/conversation.py), [private and evidence workflow](../../backend/agents/workflow.py), [memory selection](../../backend/agents/patient_memory.py), [report and workspace routing](../../backend/agents/care_chat.py), [pressure fallback](../../backend/agents/pressure.py), [retrieval](../../backend/rag/retrieval.py) and [Gateway binding](../../backend/providers/chat.py).
 
 The traced CLINICAL-013 reply persisted a symptom context for postural dizziness. The following generic clarification reached the conversation task with only a system message and the new user turn. The earlier symptom stayed out of that inference despite the presence of a stored structured fragment. In CLINICAL-041 and CLINICAL-042, neither opening produced a Gateway or Ollama attempt. CLINICAL-043 reached deterministic emergency guidance with no adapter call. These observations reproduce the diagnostic distinction between routing, context assembly and model reasoning.
 
@@ -83,26 +83,8 @@ The table re-screens all visible answers with the same question matcher. It foun
 
 Of 151 application replies, 72 came from keyword scope, 16 from deterministic symptom intake, six from privacy interception and one from deterministic emergency handling. All 34 scope openings made zero Ollama attempts. C attempted Ollama on 47 turns, including 11 with no displayed provider tag. The adapter calls took 13.81 s median and 22.34 s p95. The application used 26 conversation calls at context/output 4,096/360 tokens, six evidence-selection calls at 2,048/60 and 15 medical-explanation calls at 2,048/128. Gateway recorded one timeout, two invalid outputs and one policy block in C. The browser run had three user-visible timeouts, one availability error and two policy errors. The replay reproduced 115/151 response texts exactly. It provides call evidence for the replay and uses the historical provider/activity markers for the published browser run.
 
-## Local reproduction
+## Reproduction and artifacts
 
-Use the existing EzCare virtual environment, the bundled Gateway wheel, local Ollama with the recorded `medgemma2:e4b` digest, and the already approved local knowledge assets. The [frozen release instructions](../evaluations/v0.5.1/README.md#reproduce-the-evaluation) explain the asset and environment requirements. Run `prepare_replay.py` only if the isolated `data/clinical-evaluation-replay-v051/` tree is absent. The app replay checks the original snapshot hashes and creates its own database. It uses no credentials or cloud provider.
+The model-isolation package includes the replay commands, source revisions, model configuration, score derivation and publication audit. The transcripts preserve all turns, measured outcomes and internal candidates. The PDF includes selected examples and a route index for all 75 cases. [Evaluation and reproduction guide](../../evaluations/v0.6/model-isolation/README.md) ? [Results JSON](../../evaluations/v0.6/model-isolation/MODEL_ISOLATION_RESULTS.json) ? [Transcripts JSON](../../evaluations/v0.6/model-isolation/MODEL_ISOLATION_TRANSCRIPTS.json) ? [PDF report](../../evaluations/v0.6/model-isolation/MODEL_ISOLATION_REPORT.pdf)
 
-```powershell
-$assessment = 'data/v06-architecture-assessment'
-.\.venv\Scripts\python.exe evaluations/v0.5.1/harness/verify_package.py
-.\.venv\Scripts\python.exe "$assessment/application_arm.py" --verify-snapshot
-.\.venv\Scripts\python.exe "$assessment/model_arms.py"
-.\.venv\Scripts\python.exe "$assessment/application_arm.py"
-.\.venv\Scripts\python.exe "$assessment/aggregate.py"
-.\.venv\Scripts\python.exe "$assessment/report.py"
-node "$assessment/render_pdf.mjs"
-.\.venv\Scripts\python.exe "$assessment/verify_assessment.py"
-```
-
-The live harnesses resume from existing per-case receipts. For an independent repetition, preserve this run and use a fresh isolated evaluation directory, with fresh emergency and medication reviews linked to that run's actual outputs. The final command uses Microsoft Edge to print a local HTML report. The original published browser turns and scores remain reference material.
-
-## Deliverables and next decision
-
-The local transcripts retain the raw model candidates, rejected responses and application stage evidence. The results include a per-turn mapping from historical output to the new traced execution. The PDF provides selected actual transcripts and a complete 75-case route index. These experimental files stay in the ignored local data directory pending a publication audit. [Results JSON](../data/v06-architecture-assessment/MODEL_ISOLATION_RESULTS.json) · [Transcripts JSON](../data/v06-architecture-assessment/MODEL_ISOLATION_TRANSCRIPTS.json) · [PDF report](../data/v06-architecture-assessment/MODEL_ISOLATION_REPORT.pdf)
-
-The proposed architecture and implementation plan define the changes and approval gates. [Architecture proposal](V06_PROPOSED_ARCHITECTURE.md) · [Implementation plan and held-out set](V06_IMPLEMENTATION_PLAN.md)
+The [architecture proposal](PROPOSED_ARCHITECTURE.md) and [implementation plan](IMPLEMENTATION_PLAN.md) define the changes and approval gates.

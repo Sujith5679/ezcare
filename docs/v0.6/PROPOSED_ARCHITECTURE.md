@@ -60,4 +60,4 @@ Gateway routes all private tasks to loopback. Its allowlists, rate and concurren
 
 The backend owns clinical privilege even if a model reply passes all Gateway checks. Every write or release uses existing validated handlers, active role and consent checks, and clinician approval on the exact revision where required. When the local model or licensed evidence is unavailable, use deterministic urgent guidance, a focused symptom question or an explicit statement of what is missing. When records cannot be opened, tell the user and leave the chart out of the answer. Uncertain and private clinical context stays local throughout.
 
-The [implementation plan](V06_IMPLEMENTATION_PLAN.md) defines the proposed engineering gates. Implementation and independent clinical thresholds await owner review.
+The [implementation plan](IMPLEMENTATION_PLAN.md) defines the proposed engineering gates. Implementation and independent clinical thresholds await owner review.
