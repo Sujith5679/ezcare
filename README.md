@@ -2,6 +2,8 @@
 
 EzCare Simple is a local research PoC for fictional healthcare workflows. V0.5.1 is a candidate for owner review, with [release verification](docs/V051_RELEASE_READINESS.md), [document reliability results](docs/V051_DOCUMENT_RELIABILITY.md) and a [privacy and threat model](docs/PRIVACY_AND_THREAT_MODEL.md). The `v0.5.0` tag identifies the frozen Track B release. Clinical safety and accuracy remain unvalidated.
 
+The V0.5.1 fictional clinical evaluation covers 75 consultations and 16 controls. It found six missed emergency escalations and one critical lab-triage omission. [Clinical evaluation, transcripts and report](evaluations/v0.5.1/README.md)
+
 Chat is the first view for guests and patients. Ask to review a report, record a measurement, find a registered doctor, manage an EzCare appointment or schedule a follow-up. Chat and the dashboards use the same records. Doctors and administrators also have a role-specific assistant.
 
 React and Vite talk to a standalone FastAPI server on loopback. SQLite holds local workspaces, consent and transcripts. LangGraph handles chat orchestration and bounded tool calls. All LLM requests pass through the bundled, in-process EzCare Gateway. It routes eligible general prompts to Groq and medical and private prompts to local MedGemma through Ollama. Backend services authorize record access and require explicit confirmation or clinician approval for changes. **Chat privacy** lets the account or guest session keep processing local. [Architecture](ARCHITECTURE.md) · [Gateway integration](docs/GATEWAY_INTEGRATION.md) · [Tool registry](docs/TOOL_REGISTRY.md)

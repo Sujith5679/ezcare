@@ -1,5 +1,16 @@
 # EzCare Simple roadmap
 
+## V0.6 proposed conversational architecture improvements
+
+The proposed V0.6 phase responds to the frozen V0.5.1 clinical evaluation. Its scope is the existing standalone chat backend and Gateway integration. Implementation awaits owner review. [V0.5.1 evaluation](evaluations/v0.5.1/README.md)
+
+1. Evaluate emergency and high-risk lab signals before scope routing, retrieval or generation. Review India-specific escalation language, patient and caregiver paraphrases, spelling variation, and safe behavior when inference is unavailable.
+2. Maintain structured symptom and consented record context across short answers, corrections and topic changes. Ask focused questions about onset, severity, warning signs, exposures and medication risks before offering a differential. Keep clinical permissions and approval in the backend.
+3. Retrieve evidence only when relevant and attach citations to the claims they support. Prefer explicit uncertainty when facts or sources are insufficient. Check deterministic reading guidance against the value, unit and supplied context.
+4. Use the current cases as frozen regression evidence. Prepare a separate evaluation set and run for V0.6, including independent clinician review of safety-critical cases and broader multilingual coverage. Define exit gates before implementation review.
+
+Track A remains paused after A1. The V0.5.0 release and V0.5.1 evaluation remain available for comparison.
+
 ## V0.5.1 refinement for owner review
 
 The candidate combines chat relevance, authorized memory, locality search and report review with document, privacy and Gateway hardening. Owner review uses the local release readiness report. Representative document and clinical validation, production identity controls and dependency review remain future gates. The V0.5.0 baseline remains the published release. [Refinement report](docs/V051_REFINEMENT_REPORT.md) · [Hardening verification](docs/V051_RELEASE_READINESS.md)
