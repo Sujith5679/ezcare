@@ -1,6 +1,6 @@
 # EzCare V0.6 proposed implementation plan
 
-**Decision requested** Review P1 and the independent clinical criteria before authorizing final evaluation. The published V0.5.0 release, V0.5.1 cases and scores, and Track A pause after A1 remain the baseline. [P0 implementation](P0_SAFETY_AND_PRIVACY.md) · [P1 implementation](P1_CONVERSATIONAL_INTELLIGENCE.md) · [P1 engineering evidence](../../evaluations/v0.6/p1-conversation/README.md)
+**Decision requested** Review the P2 engineering results and independent clinical criteria before authorizing held-out evaluation. The published V0.5.0 release, V0.5.1 cases and scores, and Track A pause after A1 remain the baseline. [P0 implementation](P0_SAFETY_AND_PRIVACY.md) · [P1 engineering evidence](../../evaluations/v0.6/p1-conversation/README.md) · [P2 implementation](P2_CLINICAL_REASONING_AND_EVIDENCE.md) · [P2 engineering evidence](../../evaluations/v0.6/p2-reasoning/README.md)
 
 ## Work sequence
 
@@ -10,7 +10,7 @@
 | P0 | Decouple privacy classification from clinical response selection. Check consent, speaker and active patient for each context read, before every model request and prior to release. | Exercise forward model traffic, corrected reports, revoked consent, guest expiry, deleted records, concurrent requests and prohibited tool calls. Use synthetic canaries and assert on actual outbound payloads. |
 | P1 | Introduce a bounded semantic conversation contract and structured longitudinal symptom state. Migrate only through versioned, backward-compatible state handling. Keep LangGraph nodes and app-owned tools. | Replay short replies, symptom changes, corrections, multilingual input and mismatched profiles. Verify stable revisions and no cross-account reuse. |
 | P1 | Measure output validation on actual valid questions, tentative differential language and unsafe directives. Use structured claim and action validation alongside Gateway guards. Require approved citation evidence for factual interpretations. | Review false blocks and unsafe passes against independent case examples. Demonstrate abstention under irrelevant, contradictory or unavailable retrieval. |
-| P2 | Finalize browser, provider, recovery and performance coverage. Package a separately versioned V0.6 run with observed results and unresolved cases. | Keep baseline scores immutable and complete targeted tests plus the full application regression suite. Hand the new results to independent reviewers before considering a clinical validation study. |
+| P2 | Refine chart follow-up, dialogue reconciliation, qualified alternatives, claim-level evidence, laboratory interpretation and CPU admission. Package the historical replay and separate adaptive engineering cases. | Keep baseline scores immutable and complete application and Gateway regressions, live browser verification, a local provider outage and an overlapping-load probe. Hand the results to the owner before the held-out evaluation. |
 
 ## Proposed engineering exit gates
 

@@ -12,7 +12,7 @@ from ..agents.safety import CONTROL, IDENTIFIERS, PERSONAL
 from ..services.discovery.contracts import public_url
 from ..sources import digest, file_hash, readonly
 from .ranking import fuse, rerank
-from .reference_cards import references
+from .reference_cards import clinical_references, references
 
 ROOT = config.KNOWLEDGE / "data"
 ARCHIVE = ("pretraining-education", "7ef19bbb7c515138427f21493d2b108b801debecb2502fddef47fd60ee7b5119")
@@ -216,7 +216,7 @@ def model(name):
         raise ValueError("Embedding models do not use chat templates.")
     if json.loads((home / "config.json").read_bytes()).get("model_type") != "bert":
         raise ValueError("Unsupported local encoder architecture.")
-    torch.set_num_threads(4)
+    torch.set_num_threads(2)
     family = AutoModel if name == "bge_small" else AutoModelForSequenceClassification
     options = {"local_files_only": True, "trust_remote_code": False}
     tokenizer = AutoTokenizer.from_pretrained(home, **options)
@@ -255,6 +255,33 @@ ALIASES = {
 
 
 PUBLIC_TOPICS = frozenset((*ALIASES, *ALIASES.values(), "asthma", "hypertension", "diabetes", "migraine", "anemia"))
+
+CLINICAL_ALIASES = {
+    r"\b(?:pain or )?(?:stings?|stinging|burn(?:s|ing)?|pain(?:ful)?) (?:when|while) (?:i |you |they )?"
+    r"(?:pee(?:ing)?|urinate|urinat(?:ing|ion)|pass(?:ing)? urine)\b": "dysuria",
+    r"\b(?:burning with urination|painful urination|burning urination)\b": "dysuria",
+    r"\b(?:frequent(?:ly)? (?:urge to urinate|urination|peeing)|(?:increased )?urinary frequency|"
+    r"peeing (?:a lot|often)|need(?:ing)? to pee (?:a lot|often)|"
+    r"(?:pee|urinate|go) (?:much |a lot )?more often)\b": "frequency",
+    r"\b(?:blocked (?:up )?nose|nose (?:is|feels) blocked|stuffy nose|nasal congestion)\b": "congestion",
+    r"\b(?:cheek pressure|pressure in (?:my |the )?cheeks|facial pressure)\b": "facepressure",
+    r"\b(?:short of breath|breathlessness|shortness of breath|winded)\b": "dyspnea",
+    r"\b(?:tiredness|tired|fatigue|wiped out)\b": "fatigue",
+    r"\b(?:dizzy|dizziness|lightheadedness|lightheaded)\b": "dizziness",
+    r"\b(?:heavy (?:menstrual )?(?:periods|bleeding|menses)|periods? (?:has|have) been (?:very )?heavy)\b": "heavymenses",
+    r"\b(?:urinary tract infection|uti)\b": "urinaryinfection",
+    r"\b(?:bladder infection|cystitis)\b": "bladderinfection",
+    r"\b(?:gastroesophageal reflux disease|gastroesophageal reflux|acid reflux|gerd)\b": "reflux",
+    r"\b(?:sinus infection|sinusitis)\b": "sinusitis",
+}
+
+
+def clinical_terms(text):
+    normal = rewrite(text).casefold()
+    for pattern, replacement in CLINICAL_ALIASES.items():
+        normal = re.sub(pattern, replacement, normal)
+    return set(terms(normal)) - {"patient", "pain", "hurt", "feel", "feels", "feeling", "reported", "symptom",
+                                 "really", "could", "some", "also", "since", "often", "now", "only", "has", "our"}
 
 
 def compound_parts(text):
@@ -350,12 +377,12 @@ def patient_relevance(source, query, wanted):
 
 
 def education(query, *, purpose="education", published_after=None, cancelled=lambda: False, seconds=20,
-              allow_models=True, patient_facing=False):
+              allow_models=True, patient_facing=False, claim_topic=None, population=()):
     import numpy as np
 
     if CONTROL.search(query) or IDENTIFIERS.search(query) or PERSONAL.search(query):
         return [], "scope_restricted"
-    cards = references(query) if purpose == "education" and not published_after else []
+    cards = (clinical_references(claim_topic) if claim_topic else references(query)) if purpose == "education" and not published_after else []
     if patient_facing and purpose == "education":
         public_topics = re.findall(
             r"\b(?:high blood pressure|blood pressure|diabetes|dengue|asthma|an[ae]mia|"
@@ -367,7 +394,8 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
         anchors = set()
     if cards and re.fullmatch(r"(?:what (?:is|are|does)|define|meaning of|explain)?\s*(?:a1c|hba1c|egfr|uacr|hemoglobin a1c|glomerular filtration rate|urine albumin)(?:\s+(?:test|mean|definition))*[?.!]*", query.strip(), re.I):
         return cards, "reviewed_reference"
-    paths = query_paths(query, purpose)
+    # Claim retrieval uses a focused topic path and a joined topic/observation path.
+    paths = list(dict.fromkeys([rewrite(claim_topic), rewrite(query)])) if claim_topic else query_paths(query, purpose)
     token_set = set(terms(query))
     wanted = set(term for variant in paths for term in terms(variant))
     if not wanted:
@@ -442,7 +470,7 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
     mode = "lexical"
     if cancelled():
         return [], "cancelled"
-    if allow_models and snapshots and MODEL_LOCK.acquire(timeout=.25):
+    if allow_models and snapshots and not (claim_topic and cards) and MODEL_LOCK.acquire(timeout=.25):
         try:
             for i, variant in enumerate(paths[:3]):
                 if cancelled() or time.monotonic() >= timeout:
@@ -480,11 +508,16 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
     if patient_facing and purpose == "education":
         ranked = [item for item in ranked if patient_relevance(item, query, anchors or wanted)]
         ranked.sort(key=lambda item: 0 if re.search(r"guideline|health education|patient information", item["kind"], re.I) else 1)
+    if claim_topic:
+        anchor = clinical_terms(claim_topic)
+        ranked = [item for item in [*cards, *ranked] if claim_applicable(item, anchor, population)]
+        cards = []
+        ranked.sort(key=lambda item: evidence_priority(item))
     conflict = opposing_pair(ranked[:10], wanted)
     if conflict:
         return conflict, f"{mode}_conflict"
     priority = []
-    if purpose == "education":
+    if purpose == "education" and not claim_topic:
         for part in compound_parts(rewrite(query)):
             wanted_part = set(terms(part))
             match = next((item for item in ranked if wanted_part.intersection(terms(item["title"]))), None)
@@ -515,16 +548,45 @@ def education(query, *, purpose="education", published_after=None, cancelled=lam
     return [], "no_evidence" if index_opened else "index_unavailable"
 
 
+def evidence_priority(source):
+    kind = source["kind"].casefold()
+    return 0 if re.search(r"guideline|government health education", kind) else (
+        1 if "systematic" in kind or "meta_anal" in kind else 2)
+
+
+POPULATIONS = {
+    "child": r"\b(?:neonat\w*|infan\w*|p(?:ae|e)diatr\w*|child\w*|adolescent\w*|teen\w*)\b",
+    "pregnancy": r"\b(?:pregnan\w*|postpartum|antenatal|maternal)\b",
+    "older": r"\b(?:older adults?|elderly|geriatr\w*)\b",
+    "adult": r"\badults?\b",
+}
+
+
+def claim_applicable(source, anchor, population):
+    title = source["title"]
+    populations = {name for name, pattern in POPULATIONS.items() if re.search(pattern, title, re.I)}
+    if source.get("population") == "adult":
+        populations.add("adult")
+    if {"child", "pregnancy", "older"} & (populations - set(population)):
+        return False
+    if populations == {"adult"} and set(population) & {"child", "pregnancy"}:
+        return False
+    return (evidence_priority(source) < 2 and bool(anchor & clinical_terms(title))
+            and not re.search(r"\b(?:mice|murine|rats?|animal|in vitro|dental|protocol|case report)\b", title, re.I))
+
+
 async def aeducation(query, **options):
     from ..services.chat_progress import activity
 
     activity("references")
     flag = threading.Event()
     try:
-        async with asyncio.timeout(22):
+        async with asyncio.timeout(options.get("seconds", 22) if options.get("claim_topic") else 22):
             return await asyncio.to_thread(education, query, cancelled=flag.is_set, **options)
     except TimeoutError:
         flag.set()
+        if options.get("claim_topic"):
+            return [], "timeout"
         fallback = threading.Event()
         try:
             async with asyncio.timeout(3):

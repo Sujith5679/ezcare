@@ -1,0 +1,11 @@
+{
+  "method": "Small engineering spot-check of original review references, ordinary retrieval, and applicability. These are authored search queries, with acceptable source labels declared before running.",
+  "queries": [
+    {"id":"P2-RAG-01", "topic":"sinusitis", "observations":"blocked nose and facial pressure", "population":[], "title":"Sinusitis"},
+    {"id":"P2-RAG-02", "topic":"urinary tract infection", "observations":"burning when I pee and frequent urination", "population":["adult"], "title":"Bladder infection (UTI) in adults"},
+    {"id":"P2-RAG-03", "topic":"acid reflux", "observations":"heartburn and regurgitation", "population":["adult"], "title":"Symptoms and causes of GER and GERD in adults"},
+    {"id":"P2-RAG-04", "topic":"anemia", "observations":"tiredness and dizziness", "population":[], "title":"Symptoms of anemia"},
+    {"id":"P2-RAG-05", "topic":"urinary tract infection", "observations":"burning with urination and increased frequency", "population":["child"], "exclude":"Bladder infection (UTI) in adults"},
+    {"id":"P2-RAG-06", "topic":"lacunar infarction", "observations":"finger itching and toenail discoloration", "population":[], "forbid_position_claim":true}
+  ]
+}

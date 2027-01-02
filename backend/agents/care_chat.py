@@ -30,6 +30,7 @@ from .care_cards import card, choice, field, form, show, table
 from .clinical_safety import Urgency, assess
 from .lab_safety import EXPERIMENTAL as LAB_EXPERIMENTAL, VERSION as LAB_VERSION, assess_report, guidance as lab_guidance
 from .medical import explain
+from .patient_memory import report_history
 from .planning import WORKSPACE_HINT, available, propose
 from .safety import CONTROL, IDENTIFIERS, normalized
 
@@ -407,8 +408,10 @@ async def report_view(request, actor, data):
                     re.search(r"(?<!\w)" + re.escape(" ".join(row["test_name"].casefold().split())) + r"(?!\w)",
                               " ".join(terms.split()))]
         if selected:
-            cards.append(table("Requested report parameter", ["Test","Value","Unit","Printed range","Method","Page"],
-                               [[row[key] for key in ("test_name", "value", "unit", "reference_range", "method", "page")]
+            cards.append(table("Requested report parameter", ["Test", "Value", "Unit", "Printed range", "Printed flag",
+                                                              "Method", "Page", "Source review"],
+                               [[row[key] for key in ("test_name", "value", "unit", "reference_range", "report_flag",
+                                                      "method", "page", "source_status")]
                                 for row in selected[:6]]))
         elif data.get("require_parameter"):
             cards.append(card("Choose the parameter", "Use the exact test label shown in the transcription."))
@@ -416,17 +419,28 @@ async def report_view(request, actor, data):
             cards.append(card("Questions for your clinician", "Ask which reference interval applies, whether a flagged or "
                               "unreadable value needs confirmation, and how the result fits your symptoms or history."))
         focus = selected or ([] if data.get("require_parameter") else review)
+        if focus:
+            cards.append(card("Interpreting the report", "A flag or a value outside the printed interval can have several explanations. "
+                              "Check the original and discuss what the result means for your circumstances with the ordering clinician. "
+                              "An empty field means that information was unavailable in the extraction."))
+        if data.get("profile"):
+            context_rows = report_history(actor, data["profile"], report["id"], question,
+                                          [row["test_name"] for row in focus])
+            if context_rows:
+                cards.append(table("Related entries on file", ["Recorded entry", "Source", "Status", "Date"], context_rows,
+                                   href="#timeline"))
         observations = [
             {"excerpt": f"Page {row['page']}: {row['test_name']} transcribed as {row['value']} {row['unit']}. "
                         f"Printed reference interval: {row['reference_range'] or 'unavailable'}. "
                         f"Printed flag: {row['report_flag'] or 'unavailable'}. "
-                        f"Extraction on this page {'is partial' if row['page'] in incomplete else 'requires source verification'}."}
+                        f"Source review: {row['source_status']}."}
             for row in focus[:4] if row["test_name"] and row["value"]
             and not any(CONTROL.search(str(row[key])) for key in ("test_name", "value", "unit", "reference_range", "report_flag"))
         ]
         if selected and not sensitive(selected[0]["test_name"]) and not CONTROL.search(selected[0]["test_name"]):
             evidence = references(selected[0]["test_name"])
-        if observations:
+        # Plain transcription follow-ups already have a literal answer. Keep the private explanation path for explicit requests.
+        if observations and (evidence or not data.get("question") or REPORT_QUESTION.search(question)):
             explanation = await explain(question, [*observations[:3], *evidence[:1]],
                                         data.get("language", "en"), personal=True)
         refreshed=await execute(tool,request,args=args)
@@ -470,19 +484,24 @@ async def conversational_report(text, request, actor, profile, previous, languag
                     report_stamp(db, row["id"])
                 reports = [report_api.details(row) for row in reviewed]
                 labs = [report for report in reports if report.get("findings")]
+                profile = key
             if compare_requested:
                 if len(labs) < 2:
                     return text_card("Two reviewed reports with extracted lab fields are needed for comparison.",
                                      [card("Medical records", href="#reports")])
                 newer, older = labs[:2]
-                values = [row for row in matched_values(older, newer) if row["same_unit"]]
+                if assess_report(newer):
+                    return await report_view(request, actor, {"report": newer["id"], "language": language})
+                values = [row for row in matched_values(older, newer, provenance=True) if row["same_unit"]]
                 shown = table("Matched printed lab values",
                               ["Test", "Earlier value", "Earlier range", "Earlier page",
-                               "Later value", "Later range", "Later page"],
+                               "Later value", "Later range", "Later page", "Earlier source", "Later source"],
                               [[row["first"]["name"], row["first"]["value"] + " " + row["first"]["unit"],
                                 row["first"]["range"], row["first"]["page"], row["second"]["value"] + " " + row["second"]["unit"],
-                                row["second"]["range"], row["second"]["page"]] for row in values], href="#reports")
-                return text_card("Here are unique test labels with the same unit in the two most recently uploaded reviewed lab reports."
+                                row["second"]["range"], row["second"]["page"], row["first"]["source_status"],
+                                row["second"]["source_status"]] for row in values], href="#reports")
+                return text_card("Here are unique test labels with the same unit in the two most recently uploaded reviewed lab reports. "
+                                 "Upload order can differ from specimen order. A clinician can check methods and ranges before interpreting a change."
                                  if values else "These reports have no unique matching test labels with the same recorded unit.",
                                  [card("Report order", f"{older['label']} → {newer['label']}"), *([shown] if values else [])],
                                  follow={"profile": key})
@@ -493,7 +512,7 @@ async def conversational_report(text, request, actor, profile, previous, languag
     try:
         return await report_view(request, actor, {
             "report": selected, "care": previous.get("params", {}).get("care"), "question": text,
-            "explain": True, "outside": outside, "language": language,
+            "explain": True, "outside": outside, "language": language, "profile": profile or previous.get("profile"),
             "require_parameter": follow and not question and not re.search(
                 r"\b(?:that|this|it|report|discuss|results?)\b", text, re.I),
         })

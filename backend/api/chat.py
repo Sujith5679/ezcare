@@ -17,7 +17,7 @@ from ..agents import clinical_conversation as clinical
 from ..agents.clinical_state import restore
 from ..agents.lab_safety import assess_report, guidance as lab_guidance
 from ..agents.conversation import CASUAL, REDIRECT, UNRELATED, domain_allowed, explain_app, symptoms, vitamin_diagram
-from ..agents.patient_memory import medication_context, response as patient_memory
+from ..agents.patient_memory import follow_up as memory_followup, medication_context, response as patient_memory
 from ..agents.planning import WORKSPACE_HINT
 from ..agents.workflow import EDUCATION_TOPIC, FOLLOWUP, PRIVATE_HEALTH, PRIVATE_INTENT, grounded, run
 from ..agents.care_chat import conversational_report, converse, report_view
@@ -365,6 +365,7 @@ async def answer_message(payload, request, *, streaming=False):
     if previous_safety and assessment.urgency != Urgency.EMERGENCY:
         assessment = assess(clean, previous_safety, timestamp=at)
     previous_episode = restore(previous_context.get("episode"), profile, at)
+    turn = (revision or 0) + 1
     if assessment.urgency != Urgency.EMERGENCY:
         assessment = clinical.attributed_confirmation(clean, previous_episode, at) or assessment
     critical = assessment.urgency == Urgency.EMERGENCY
@@ -400,7 +401,6 @@ async def answer_message(payload, request, *, streaming=False):
         clean, previous_episode, public=cloud_allowed, personal=personal)
     workspace_first = bool(clinical.WORKSPACE.search(clean)) or (
         bool(WORKSPACE_HINT.search(clean)) and not personal and not clinical.HISTORY_REQUEST.search(clean))
-    turn = (revision or 0) + 1
 
     async def answer():
         reply = None
@@ -430,10 +430,21 @@ async def answer_message(payload, request, *, streaming=False):
                     except HTTPException:
                         symptom_context = {}
             # Keep private care decisions in the existing server-owned handlers.
-            reply = (patient_memory(clean, actor, profile, previous_context)
+            if (previous_context.get("document") and clinical.REPORT_REFERENCE.search(clean)
+                    and re.search(r"\b(?:history|previous symptoms|existing conditions)\b", clean, re.I)):
+                reply = await conversational_report(clean, request, actor, profile, previous_context, language)
+            reply = (reply or patient_memory(clean, actor, profile, previous_context)
                      or glucose_reply(payload.text, previous_context)
                      or pressure_reply(payload.text, previous_context, language)
                      or (None if semantic and medical_model() else symptoms(clean, symptom_context)))
+            if (reply is None and not previous_episode and clinical.CARE_FOLLOWUP.fullmatch(clean)
+                    and clinical.subject_for(clean, None) == "self"):
+                reply = memory_followup(actor, profile, previous_context, language)
+                if reply:
+                    episode = clinical.start(None, clean, profile, turn, at)
+                    clinical.add_question(episode, "symptom", reply["text"], turn)
+                    reply["_context"]["episode"] = episode.model_dump(exclude_none=True)
+                    reply["_conversation_route"] = "authorized_history_followup"
             if reply and reply.get("_context", {}).get("symptoms"):
                 reply["_context"]["symptoms"]["observed_at"] = now()
                 if symptom_profile:
@@ -486,7 +497,9 @@ async def answer_message(payload, request, *, streaming=False):
                 state = await clinical.analyze(
                     clean, language, previous_episode, profile or symptom_profile, turn, at, (actor.name,), records)
                 proposal, episode = state["proposal"], state["episode"]
-                if proposal and proposal.i == "other" and not (personal or previous_episode or assessment.signs):
+                if (clinical.clearly_unrelated(clean, personal=personal)
+                        or proposal and proposal.i == "other" and not (personal or assessment.signs or (
+                            previous_episode and (not proposal.new or clinical.short_answer(clean))))):
                     return {"kind": "scope", "text": REDIRECT, "_conversation_route": "semantic_scope"}, [], []
                 if proposal and proposal.i in {"history", "reports"} and clinical.RECORD_REQUEST.search(clean) and selected_record:
                     if proposal.i == "reports" and re.search(r"\b(?:chang\w*|compar\w*|trend\w*)\b", clean, re.I):
@@ -502,6 +515,11 @@ async def answer_message(payload, request, *, streaming=False):
                     reply["_conversation_route"] = "education_evidence"
                 if reply is None and proposal and (proposal.i in {"clinical", "medicine"} or previous_episode):
                     reply = await clinical.clinical_reply(state, language)
+                if reply is None and state["outcome"] == "local_busy":
+                    reply = {"kind": "private_health", "text": clinical.BUSY[language], "_conversation_route": "local_busy"}
+                if reply is None and previous_episode and clinical.short_answer(clean):
+                    reply = {"kind": "private_health", "text": clinical.UNCERTAINTY[language],
+                             "_conversation_route": "unavailable_or_invalid"}
                 if reply is None:
                     reply = symptoms(clean, symptom_context) or {
                         "kind": "private_health", "text": clinical.CLARIFY[language],

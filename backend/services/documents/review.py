@@ -23,11 +23,20 @@ def rows(report):
         )
         if source.get("status", "complete") != "complete":
             comparison = "not_compared"
+        if not page or not source or source.get("status", "complete") != "complete" or not data["value"]:
+            status = "Incomplete source"
+        elif reviewed:
+            status = "Transcription reviewed"
+        elif source.get("method", "").endswith("_ocr"):
+            status = "OCR needs verification"
+        else:
+            status = "Source text unverified"
         yield {**data, "index": index, "page": page, "comparison": comparison,
-               "panel": displayed(original.get("panel")), "method": displayed(original.get("method"))}
+               "panel": displayed(original.get("panel")), "method": displayed(original.get("method")),
+               "source_status": status}
 
 
-def matched_values(first, second):
+def matched_values(first, second, *, provenance=False):
     def index(report):
         output, repeated = {}, set()
         for row in rows(report):
@@ -38,6 +47,8 @@ def matched_values(first, second):
                 repeated.add(key)
             output[key] = {"name": row["test_name"], "value": row["value"], "unit": row["unit"],
                            "range": row["reference_range"], "page": row["page"]}
+            if provenance:
+                output[key].update({field: row[field] for field in ("report_flag", "source_status", "method")})
         return {key: value for key, value in output.items() if key not in repeated}
 
     left, right = index(first), index(second)

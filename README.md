@@ -8,7 +8,7 @@ The V0.6 assessment replayed those 75 consultations with standalone MedGemma, th
 
 The V0.6.0 P0 candidate adds deterministic safety guidance and record-access rechecks. It is ready for owner review as a fictional-data research candidate. [P0 implementation](docs/v0.6/P0_SAFETY_AND_PRIVACY.md) · [P0 engineering evaluation](evaluations/v0.6/p0-safety/README.md)
 
-The V0.6.1 P1 candidate adds on-device semantic routing, structured clinical context and focused questions. Clinical validation remains pending. [P1 implementation](docs/v0.6/P1_CONVERSATIONAL_INTELLIGENCE.md) · [P1 engineering evaluation](evaluations/v0.6/p1-conversation/README.md)
+The V0.6.2 P2 candidate refines clinical follow-up, applicable evidence, authorized report context and CPU inference admission. Clinical validation remains pending. [P2 implementation](docs/v0.6/P2_CLINICAL_REASONING_AND_EVIDENCE.md) · [P2 engineering evaluation](evaluations/v0.6/p2-reasoning/README.md) · [P1 evaluation](evaluations/v0.6/p1-conversation/README.md)
 
 Chat is the first view for guests and patients. Ask to review a report, record a measurement, find a registered doctor, manage an EzCare appointment or schedule a follow-up. Chat and the dashboards use the same records. Doctors and administrators also have a role-specific assistant.
 

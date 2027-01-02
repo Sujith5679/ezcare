@@ -18,13 +18,31 @@ CORRECTION = re.compile(r"\b(?:actually|correction|rather|i meant|instead|wrong|
 SWITCH = re.compile(r"\b(?:different (?:question|problem|person)|new (?:question|issue|problem)|unrelated|switch (?:to|topic)|"
                     r"now about|asking (?:for|about) someone else)\b", re.I)
 EXPLICIT_PERSON = re.compile(r"\b(?:myself|my own|this is about me|asking for myself)\b|मुझे|எனக்கு", re.I)
-SHORT = re.compile(r"^(?:yes|no|maybe|not sure|unknown|sometimes|often|never|a (?:day|week)|"
-                   r"(?:since )?(?:yesterday|last night|today|this morning)|"
+TIME_ANSWER = re.compile(r"^(?:(?:since )?(?:yesterday|last night|today|this morning|last week)|"
+                         r"(?:for )?(?:about )?(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|several|a few|\d{1,3})"
+                         r"\s+(?:minutes?|hours?|days?|nights?|weeks?|months?|years?)(?: ago)?|"
+                         r"(?:\d{1,3}|एक|दो|तीन|चार)\s*(?:दिन|घंटे|हफ्ते)(?: से)?|"
+                         r"(?:\d{1,3}|ஒரு|இரண்டு|மூன்று|நான்கு)\s*(?:நாள்(?:கள்)?|மணி நேரம்|வாரம்))\s*[.!?।]*$", re.I)
+SHORT = re.compile(r"^(?:yes|no|maybe|not sure|unknown|sometimes|often|never|mild|moderate|severe|"
+                   r"(?:\d|10)\s*(?:/|out of)\s*10|"
                    r"(?:for )?(?:about )?\d+(?:\.\d+)?(?:[ /.-]\d+)?(?:\s[\w%/°-]+){0,3}|"
                    r"हाँ|हां|नहीं|ஆம்|இல்லை)[.!? ]*$", re.I)
 YES = re.compile(r"^(?:yes(?:,? i (?:do|am))?|हाँ|हां|ஆம்)[.!? ]*$", re.I)
+NO = re.compile(r"^(?:no(?:,? i (?:don't|do not))?|नहीं|இல்லை)[.!? ]*$", re.I)
 UNKNOWN = re.compile(r"^(?:maybe|not sure|unknown|don'?t know)[.!? ]*$", re.I)
 SCALAR = {"onset", "duration", "severity", "progression"}
+BOOLEAN_QUESTION = re.compile(r"^(?:are|is|do|does|have|has|can|did|was|were|any)\b|क्या|உள்ளதா|இருக்கிறதா", re.I)
+TIME = {"onset", "duration"}
+RATING = re.compile(r"^(?:mild|moderate|severe|(?:\d|10)(?:\s*(?:/|out of)\s*10)?)[.! ]*$", re.I)
+PATIENT_QUESTION = re.compile(r"^\s*(?:can|could|should|may|would|do|what if|what should)\s+i\b", re.I)
+TIME_DETAIL = re.compile(r"\b(?:yesterday|today|last|morning|night|since|ago|minutes?|hours?|days?|weeks?|months?|years?)\b|"
+                         r"दिन|घंटे|हफ्ते|आज|நாள்|மணி|வாரம்|நேற்று|இன்று", re.I)
+QUESTION_FILLER = frozenset("a an the you your yours it this that does do is are have has had any can could would if "
+                            "now also about other area areas anywhere anything how what when did these been feel felt".split())
+QUESTION_EQUIVALENTS = {"hurts": "pain", "hurt": "pain", "painful": "pain", "radiates": "radiate",
+                        "radiating": "radiate", "spreads": "radiate", "spreading": "radiate", "spread": "radiate",
+                        "worsening": "worse", "started": "start", "began": "start", "medications": "medicine",
+                        "medication": "medicine", "medicines": "medicine", "pill": "medicine"}
 
 
 class Strict(BaseModel):
@@ -59,8 +77,9 @@ class Episode(Strict):
     record_keys: list[Literal["history", "medication", "allergy", "report"]] = Field(default_factory=list, max_length=4)
     medication: bool = False
 
-    def pending(self):
-        return next((item for item in reversed(self.questions) if item.status == "unanswered"), None)
+    def pending(self, turn=None):
+        return next((item for item in reversed(self.questions) if item.status == "unanswered"
+                     and (turn is None or item.turn == turn - 1)), None)
 
     def current(self):
         return [item for item in self.observations if item.status not in {"contradicted", "unknown"}]
@@ -79,9 +98,13 @@ def subject_for(text, previous):
     if EXPLICIT_PERSON.search(text):
         return "self"
     result = attributed_subject(text, known)
-    if result == "self" and known.startswith("caregiver:") and SHORT.fullmatch(text):
+    if result == "self" and known.startswith("caregiver:") and short_answer(text):
         return known
     return result
+
+
+def short_answer(text):
+    return bool(SHORT.fullmatch(text) or TIME_ANSWER.fullmatch(text) or YES.fullmatch(text) or NO.fullmatch(text))
 
 
 def start(previous, text, profile, turn, at, *, new_topic=False):
@@ -109,33 +132,55 @@ def merge(episode, text, proposals, turn, at):
     if episode.subject == "ambiguous":
         return episode
     facts = list(episode.observations)
-    pending = episode.pending()
+    pending = episode.pending(turn)
     new = []
+    timed = bool(TIME_ANSWER.fullmatch(text))
+    compatible = pending and (not timed or pending.dimension in TIME)
+    boolean = bool(YES.fullmatch(text) or NO.fullmatch(text))
+    if (boolean and pending and (not BOOLEAN_QUESTION.search(pending.text)
+                                 or re.search(r"\bor\b|या|அல்லது", pending.text, re.I))):
+        return episode  # A binary response does not resolve an open or alternative question.
     for proposal in proposals:
         located = matching_span(text, proposal.v)
         if located is None:
             continue
         value, prefix = located
         clause = prefix + value
+        if PATIENT_QUESTION.search(clause) and proposal.k in {"medication", "history", "allergy", "measurement"}:
+            continue
+        if proposal.k in TIME and not TIME_DETAIL.search(value):
+            continue
         status = "negative" if NEGATIVE.search(clause) else "unknown" if UNKNOWN.fullmatch(value) else "reported"
         if status == "reported" and (CORRECTION.search(clause) or proposal.k in SCALAR and CORRECTION.search(text)):
             status = "corrected"
-        if proposal.k == "symptom" and SHORT.fullmatch(value) and pending is None:
+        if proposal.k == "symptom" and short_answer(value):
             continue
-        dimension = pending.dimension if pending and SHORT.fullmatch(text) else proposal.k
-        new.append(Observation(dimension=dimension, value=value, status=status, turn=turn, at=at))
-    if pending and SHORT.fullmatch(text):
-        if not new or YES.fullmatch(text) or UNKNOWN.fullmatch(text):
-            status = "inferred" if YES.fullmatch(text) else "unknown" if UNKNOWN.fullmatch(text) else (
-                "negative" if NEGATIVE.search(text) else "reported")
-            new = [Observation(dimension=pending.dimension, value=text, status=status, turn=turn, at=at,
-                               source="answered_question", question_turn=pending.turn)]
+        binds = bool(compatible and (proposal.k == pending.dimension or timed))
+        dimension = pending.dimension if binds and timed else proposal.k
+        if timed and dimension not in TIME:
+            continue
+        new.append(Observation(dimension=dimension, value=value, status=status, turn=turn, at=at,
+                               source="answered_question" if binds else "patient_turn",
+                               question_turn=pending.turn if binds else None))
+    if timed and not new:
+        new = [Observation(dimension=pending.dimension if compatible else "duration", value=text, status="reported",
+                           turn=turn, at=at, source="answered_question" if compatible else "patient_turn",
+                           question_turn=pending.turn if compatible else None)]
+    if pending and pending.dimension == "severity" and not new and RATING.fullmatch(text):
+        new = [Observation(dimension="severity", value=text, status="reported", turn=turn, at=at,
+                           source="answered_question", question_turn=pending.turn)]
+    if pending and (boolean or UNKNOWN.fullmatch(text)):
+        status = "inferred" if YES.fullmatch(text) else "negative" if NO.fullmatch(text) else "unknown"
+        new = [Observation(dimension=pending.dimension, value=text, status=status, turn=turn, at=at,
+                           source="answered_question", question_turn=pending.turn)]
     for item in new:
         key = observation_key(item.value)
         same = [index for index, fact in enumerate(facts) if fact.dimension == item.dimension
                 and fact.status != "contradicted"
-                and (observation_key(fact.value) == key
-                     or item.dimension in SCALAR)]
+                and (observation_key(fact.value) == key or item.dimension in SCALAR)]
+        if item.status == "corrected" and item.dimension in TIME and TIME_ANSWER.fullmatch(item.value):
+            same.extend(index for index, fact in enumerate(facts) if fact.dimension in TIME - {item.dimension}
+                        and fact.status != "contradicted" and TIME_ANSWER.fullmatch(fact.value))
         if same and facts[same[-1]].value == item.value and facts[same[-1]].status == item.status:
             continue
         if (item.status in {"corrected", "negative"} or CORRECTION.search(text)
@@ -158,9 +203,17 @@ def question_key(text):
     return " ".join(re.findall(r"\w+", normalized(text).casefold()))
 
 
+def question_concepts(text):
+    return {QUESTION_EQUIVALENTS.get(word, word) for word in question_key(text).split() if word not in QUESTION_FILLER}
+
+
+def equivalent_question(text, previous):
+    a, b = question_concepts(text), question_concepts(previous)
+    return question_key(text) == question_key(previous) or (len(a & b) >= 2 and 4 * len(a & b) >= 3 * len(a | b))
+
+
 def add_question(episode, dimension, text, turn):
-    key = question_key(text)
-    if not key or any(question_key(item.text) == key or
+    if not question_key(text) or any(equivalent_question(text, item.text) or
                       (item.dimension == dimension and item.status == "unanswered") for item in episode.questions):
         return False
     episode.questions = [*episode.questions[-4:], Question(dimension=dimension, text=text, turn=turn)]

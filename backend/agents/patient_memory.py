@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 
 from ..database import connect
+from ..rag.retrieval import clinical_terms
 from ..services.timeline import timeline
 from ..services.record_access import report_stamp
 from ..services.workspace import SCOPES, subject
@@ -26,6 +27,13 @@ REQUESTS = (
     ("schedule", re.compile(r"\b(?:when is my next (?:appointment|visit|consultation)|"
                              r"what time is my next (?:appointment|visit))\b", re.I)),
 )
+
+CLINICAL_MEMORY = {"history", "medication", "reports", "tracking"}
+FOLLOWUP_QUESTION = {
+    "en": "What symptom or change is most concerning to you right now?",
+    "hi": "अभी कौन-सा लक्षण या बदलाव आपको सबसे अधिक चिंता में डाल रहा है?",
+    "ta": "இப்போது எந்த அறிகுறி அல்லது மாற்றம் உங்களுக்கு மிகவும் கவலையளிக்கிறது?",
+}
 
 
 def day(timestamp):
@@ -158,6 +166,46 @@ def response(text, actor, selected, previous, *, requested=None, relevant=()):
 def reply(text, cards, profile, category, **context):
     return {"kind": "private_health", "text": text, "cards": cards, "_profile_access": profile,
             "_context": {"profile": profile, "memory": category, **context}}
+
+
+def follow_up(actor, selected, previous, language):
+    """Continue a chart discussion after confirming the same authorized profile."""
+    category = previous.get("memory")
+    if actor.role != "patient" or category not in CLINICAL_MEMORY or not selected or selected != previous.get("profile"):
+        return None
+    with connect() as db:
+        db.execute("BEGIN")
+        try:
+            profile = subject(db, actor, selected)["id"]
+        except HTTPException:
+            return None
+    return reply(FOLLOWUP_QUESTION[language], [], profile, category)
+
+
+def report_history(actor, selected, report, question, labels):
+    """Read related entries only when the owner asks to relate their report to history."""
+    if actor.role != "patient" or not selected or not labels:
+        return []
+    if not re.search(r"\b(?:my (?:health |medical )?history|my (?:recorded |existing )?conditions?|"
+                     r"(?:earlier|previous) (?:symptoms?|health problems?))\b", question, re.I):
+        return []
+    aliases = {"egfr": {"kidney", "renal", "filtration"}, "gfr": {"kidney", "renal", "filtration"},
+               "hba1c": {"diabetes", "glucose"}, "a1c": {"diabetes", "glucose"}}
+    label_terms = clinical_terms(" ".join(labels[:4]))
+    wanted = label_terms | set().union(*(aliases.get(term, set()) for term in label_terms))
+    if not wanted:
+        return []
+    with connect() as db:
+        db.execute("BEGIN")
+        try:
+            profile = subject(db, actor, selected, owner=True)
+        except HTTPException:
+            return []
+        if not db.execute("SELECT 1 FROM reports WHERE id=? AND coalesce(profile,patient)=?", (report, profile["id"])).fetchone():
+            return []
+        items = timeline(db, profile, {"history", "intake"}, own_notes=True)
+        return [[item["title"], pretty(item["origin"]), pretty(item.get("state") or "unspecified"), day(item["timestamp"])]
+                for item in items if wanted & clinical_terms(f"{item['title']} {item['text']}")][:3]
 
 
 def medication_context(actor, selected):

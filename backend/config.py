@@ -30,6 +30,7 @@ OLLAMA = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 LOCAL_MEDICAL_MODEL = os.environ.get("OLLAMA_MEDICAL_MODEL", "").strip()
 LOCAL_MEDICAL_TIMEOUT = int(os.environ.get("OLLAMA_MEDICAL_TIMEOUT", "14"))
 OLLAMA_KEEP_ALIVE = int(os.environ.get("OLLAMA_KEEP_ALIVE_SECONDS", "0"))
+OLLAMA_PRIVATE_CONCURRENCY = int(os.environ.get("OLLAMA_PRIVATE_CONCURRENCY", "1"))
 GATEWAY_POLICY = path("EZCARE_GATEWAY_POLICY", "") if os.environ.get("EZCARE_GATEWAY_POLICY") else None
 KNOWLEDGE = path("KNOWLEDGE_DATA_PATH", "data/assets")
 ASSET_MANIFEST = "bundle.json"
@@ -79,6 +80,8 @@ def validate():
         raise ValueError("OLLAMA_MEDICAL_TIMEOUT must be between 2 and 40 seconds.")
     if not 0 <= OLLAMA_KEEP_ALIVE <= 180:
         raise ValueError("OLLAMA_KEEP_ALIVE_SECONDS must be between 0 and 180.")
+    if not 1 <= OLLAMA_PRIVATE_CONCURRENCY <= 4:
+        raise ValueError("OLLAMA_PRIVATE_CONCURRENCY must be between 1 and 4.")
     origin = urlsplit(OLLAMA)
     if (
         origin.scheme != "http" or origin.hostname not in {"127.0.0.1", "localhost", "::1"}

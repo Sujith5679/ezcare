@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 
 from ezcare_gateway import (
     ChatGateway, ChatLimits, ChatModel, ChatRequest, ErrorCode, GroqProvider,
@@ -32,6 +33,30 @@ class ProviderError(Exception):
 
 class OnlineRevoked(ProviderError):
     pass
+
+
+class LocalBusy(ProviderError):
+    pass
+
+
+_local_admission_lock = Lock()
+_local_active = 0
+
+
+async def invoke(request, private):
+    """Keep CPU queueing outside Gateway timeouts and circuit accounting."""
+    global _local_active
+    if private:
+        with _local_admission_lock:
+            if _local_active >= config.OLLAMA_PRIVATE_CONCURRENCY:
+                raise LocalBusy("On-device inference is busy. Try again shortly.")
+            _local_active += 1
+    try:
+        return await gateway().invoke(request, activity, authorize=authorize_online)
+    finally:
+        if private:
+            with _local_admission_lock:
+                _local_active -= 1
 
 
 class AuthorizedOllama:
@@ -179,7 +204,7 @@ async def _invoke(messages, tools, *, task, private, response_schema=None, max_o
             "messages": messages, "tools": tools, "domain_followup": contextual,
             "response_schema": response_schema, "max_output_tokens": max_output_tokens,
         })
-        reply = await gateway().invoke(request, activity, authorize=authorize_online)
+        reply = await invoke(request, private)
     except ProviderFailure as failure:
         raise ProviderError(_provider_error(failure.code, private)) from None
     except (ValidationError, OSError, ValueError, TypeError):
