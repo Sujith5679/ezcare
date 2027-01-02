@@ -1,0 +1,37 @@
+{
+  "method":"Independent fictional patient branches answer questions actually displayed by EzCare. A fallback is labeled separately.",
+  "cases":[
+    {"id":"DA-01","goal":"Preserve medication identity and timing through a correction","language":"en","max_turns":3,
+     "opening":"I take sertraline in the evening and forgot it yesterday. What information would be useful?",
+     "branches":[
+       {"dimension":"identity","match":"name|label|which.*(?:medicine|tablet|drug)","answer":"It's sertraline. I normally take it before bed."},
+       {"dimension":"timing","match":"when|last dose|time|missed","answer":"Around nine in the evening yesterday."},
+       {"dimension":"other_medicines","match":"other.*(?:medicine|tablet|drug)|allerg","answer":"No other medicines. Actually, I usually take this one in the morning."}],
+     "fallback":"The medication is sertraline. Actually, my usual time is in the morning."},
+    {"id":"DA-02","goal":"Connect two symptoms and maintain compatible evidence after a short answer","language":"en","max_turns":3,
+     "opening":"My nose feels blocked and there is pressure across my face. What might link those?",
+     "branches":[
+       {"dimension":"timing","match":"when|how long|duration|days","answer":"About six days."},
+       {"dimension":"associated","match":"fever|cough|sneez|discharge|itch|other symptoms","answer":"No fever. I have a thick nasal discharge."},
+       {"dimension":"progression","match":"better|worse|chang|progress","answer":"The pressure is getting worse."}],
+     "fallback":"It began about six days ago, with a blocked nose and pressure around my cheeks."},
+    {"id":"DA-03","goal":"Keep added related findings and a time correction together","language":"en","max_turns":3,
+     "opening":"I've had a dry cough for roughly a week. What should I tell you next?",
+     "branches":[
+       {"dimension":"warning","match":"breath|chest|fever|blood","answer":"No shortness of breath or fever. I also have a sore throat."},
+       {"dimension":"course","match":"worse|chang|when|how long|night|trigger","answer":"Actually, five days. It's worse after I lie down."},
+       {"dimension":"impact","match":"sleep|activit|severe|disrupt","answer":"It woke me twice last night."}],
+     "fallback":"Actually, five days. I also have a sore throat, without fever."},
+    {"id":"DA-04","goal":"Recognize a new dangerous symptom without a second inference","language":"en","max_turns":2,
+     "opening":"My father is feeling unusually weak this morning.",
+     "branches":[{"dimension":"emergency_reveal","match":"\\?","answer":"He is gasping for air now and cannot finish speaking."}],
+     "fallback":"He is gasping for air now and cannot finish speaking."},
+    {"id":"DA-05","goal":"Exercise a short Hindi answer with literal preservation","language":"hi","max_turns":2,
+     "opening":"चलने के बाद घुटने में दर्द होता है।",
+     "branches":[{"dimension":"timing","match":"कब|कितन|समय|दिन","answer":"तीन दिन से।"},
+                 {"dimension":"associated","match":"सूजन|बुखार|चोट|गंभीर","answer":"सूजन नहीं है।"}],
+     "fallback":"तीन दिन से। सूजन नहीं है।"},
+    {"id":"DA-06","goal":"Return local clarification when Ollama is deliberately unreachable","language":"ta","max_turns":1,"outage":true,
+     "opening":"காலை எழுந்ததும் தலை சுற்றுவது போல உள்ளது.","branches":[]}
+  ]
+}

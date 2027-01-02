@@ -498,8 +498,8 @@ async def answer_message(payload, request, *, streaming=False):
                     clean, language, previous_episode, profile or symptom_profile, turn, at, (actor.name,), records)
                 proposal, episode = state["proposal"], state["episode"]
                 if (clinical.clearly_unrelated(clean, personal=personal)
-                        or proposal and proposal.i == "other" and not (personal or assessment.signs or (
-                            previous_episode and (not proposal.new or clinical.short_answer(clean))))):
+                        or proposal and proposal.i == "other" and not (personal or assessment.signs) and (
+                            not previous_episode or clinical.SWITCH.search(clean))):
                     return {"kind": "scope", "text": REDIRECT, "_conversation_route": "semantic_scope"}, [], []
                 if proposal and proposal.i in {"history", "reports"} and clinical.RECORD_REQUEST.search(clean) and selected_record:
                     if proposal.i == "reports" and re.search(r"\b(?:chang\w*|compar\w*|trend\w*)\b", clean, re.I):

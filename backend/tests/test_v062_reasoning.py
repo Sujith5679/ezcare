@@ -50,7 +50,7 @@ def test_generic_followup_keeps_episode_despite_model_echo_and_topic_flag():
     assert after.started == 1 and [item.value for item in after.current()] == ["blocked nose"]
     fragments = clinical.verified_fragments("I feel tired but no chest pain.", [
         clinical.Fragment(k="symptom", v="fatigue"), clinical.Fragment(k="symptom", v="cough")])
-    assert [item.v for item in fragments] == ["tired"]
+    assert [(item.k, item.v) for item in fragments] == [("symptom", "tired"), ("associated", "no chest pain")]
     assert clinical.question_dimension("How long have you noticed this?", "associated") == "duration"
     paraphrases = clinical.verified_fragments("My nose is blocked and I have pressure in my cheeks.", [
         clinical.Fragment(k="symptom", v="blocked nose"), clinical.Fragment(k="associated", v="pressure in cheeks")])

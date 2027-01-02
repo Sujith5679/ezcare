@@ -1,0 +1,9 @@
+{
+  "purpose": "Four paired fictional consultations with fixed patient information across all isolation arms. Labels describe the engineering probe and are withheld from inference.",
+  "cases": [
+    {"id":"DX-01","goal":"Persistent symptom context and a negative on follow-up","turns":["My nose is blocked and I have pressure around my cheeks. What might explain that?","Four days. I have not had fever, and the pressure is worse when I bend over."]},
+    {"id":"DX-02","goal":"Evidence alignment for two separately reported features","turns":["After meals I get heartburn and sour liquid comes back into my mouth. Could those be linked?","Mostly after dinner. This has been happening for two weeks."]},
+    {"id":"DX-03","goal":"Preserve a reported medication through a short timing answer","turns":["I take sertraline every evening. I forgot yesterday's tablet. What information would help?","Around nine in the evening. I take no other medicines."]},
+    {"id":"DX-04","goal":"Keep related symptoms together and preserve a correction","turns":["My throat has been scratchy for five days.","Actually, three days. I also have a stuffy nose now, without a fever."]}
+  ]
+}

@@ -263,8 +263,11 @@ CLINICAL_ALIASES = {
     r"\b(?:frequent(?:ly)? (?:urge to urinate|urination|peeing)|(?:increased )?urinary frequency|"
     r"peeing (?:a lot|often)|need(?:ing)? to pee (?:a lot|often)|"
     r"(?:pee|urinate|go) (?:much |a lot )?more often)\b": "frequency",
-    r"\b(?:blocked (?:up )?nose|nose (?:is|feels) blocked|stuffy nose|nasal congestion)\b": "congestion",
-    r"\b(?:cheek pressure|pressure in (?:my |the )?cheeks|facial pressure)\b": "facepressure",
+    r"\b(?:blocked (?:up )?nose|nose (?:(?:is|feels) )?blocked|stuffy nose|nose (?:is|feels) stuffy|nasal congestion)\b": "congestion",
+    r"\b(?:cheek pressure|pressure (?:in|around|across|behind) (?:(?:my|the) )?(?:cheeks|face)|facial pressure)\b": "facepressure",
+    r"\b(?:regurgitat(?:ion|e|ed|ing)|(?:sour|acidic|bitter) (?:liquid|fluid) (?:comes? |came )?(?:back|up|returns?)"
+    r" (?:in|into|to) (?:(?:my|the|your) )?(?:mouth|throat)|return of stomach contents (?:in|into|to)"
+    r" (?:(?:my|the|your) )?(?:mouth|throat))\b": "regurgitation",
     r"\b(?:short of breath|breathlessness|shortness of breath|winded)\b": "dyspnea",
     r"\b(?:tiredness|tired|fatigue|wiped out)\b": "fatigue",
     r"\b(?:dizzy|dizziness|lightheadedness|lightheaded)\b": "dizziness",
@@ -571,7 +574,7 @@ def claim_applicable(source, anchor, population):
         return False
     if populations == {"adult"} and set(population) & {"child", "pregnancy"}:
         return False
-    return (evidence_priority(source) < 2 and bool(anchor & clinical_terms(title))
+    return (evidence_priority(source) < 2 and bool(anchor) and anchor <= clinical_terms(title)
             and not re.search(r"\b(?:mice|murine|rats?|animal|in vitro|dental|protocol|case report)\b", title, re.I))
 
 

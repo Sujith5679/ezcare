@@ -10,9 +10,9 @@ from .safety import CONTROL, normalized
 
 VERSION = 1
 TTL = 24 * 60 * 60
-Dimension = Literal["symptom", "onset", "duration", "severity", "progression", "associated", "warning",
-                    "history", "medication", "allergy", "measurement", "report", "exposure", "location", "trigger"]
-Status = Literal["reported", "inferred", "unknown", "negative", "corrected", "contradicted"]
+Dimension = Literal["symptom", "onset", "duration", "severity", "progression", "associated", "warning", "history",
+                    "medication", "medication_timing", "allergy", "measurement", "report", "exposure", "location", "trigger"]
+Status = Literal["reported", "inferred", "unknown", "negative", "corrected", "contradicted", "mentioned"]
 NEGATIVE = re.compile(r"\b(?:no|not|never|without|denies|don't|haven't|none)\b|नहीं|இல்லை", re.I)
 CORRECTION = re.compile(r"\b(?:actually|correction|rather|i meant|instead|wrong|not .{1,65} but)\b|असल में|உண்மையில்", re.I)
 SWITCH = re.compile(r"\b(?:different (?:question|problem|person)|new (?:question|issue|problem)|unrelated|switch (?:to|topic)|"
@@ -37,8 +37,16 @@ RATING = re.compile(r"^(?:mild|moderate|severe|(?:\d|10)(?:\s*(?:/|out of)\s*10)
 PATIENT_QUESTION = re.compile(r"^\s*(?:can|could|should|may|would|do|what if|what should)\s+i\b", re.I)
 TIME_DETAIL = re.compile(r"\b(?:yesterday|today|last|morning|night|since|ago|minutes?|hours?|days?|weeks?|months?|years?)\b|"
                          r"दिन|घंटे|हफ्ते|आज|நாள்|மணி|வாரம்|நேற்று|இன்று", re.I)
+MEDICINE_CLOCK = re.compile(r"^(?:around |about |usually |at |mostly )*(?:(?:\d{1,2}(?::\d{2})?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+                            r"(?:\s*(?:am|pm|o'clock))?(?: in the (?:morning|afternoon|evening))?(?: (?:today|yesterday))?|"
+                            r"(?:in the |this |every )?(?:morning|evening|afternoon)|last night|before bed|yesterday)[.! ]*$", re.I)
+DRUG_LABEL = re.compile(r"^[a-z][a-z-]{2,28}$", re.I)
+_GENERIC_MEDICINE = frozenset("a an the my your some pill pills tablet tablets medicine medication dose doses two one half "
+                              "something another more this that again both any water food rest nothing".split())
+CORRECTED_TIME = re.compile(r"^(?:actually|i meant|correction)\s*[, :]\s*([^.!?;]+)", re.I)
+ANSWERED_CONTEXT = {"onset", "duration", "severity", "progression", "location", "trigger", "medication_timing"}
 QUESTION_FILLER = frozenset("a an the you your yours it this that does do is are have has had any can could would if "
-                            "now also about other area areas anywhere anything how what when did these been feel felt".split())
+                            "now also about other area areas anywhere anything how what when did these been feel felt noticed experienced".split())
 QUESTION_EQUIVALENTS = {"hurts": "pain", "hurt": "pain", "painful": "pain", "radiates": "radiate",
                         "radiating": "radiate", "spreads": "radiate", "spreading": "radiate", "spread": "radiate",
                         "worsening": "worse", "started": "start", "began": "start", "medications": "medicine",
@@ -107,10 +115,10 @@ def short_answer(text):
     return bool(SHORT.fullmatch(text) or TIME_ANSWER.fullmatch(text) or YES.fullmatch(text) or NO.fullmatch(text))
 
 
-def start(previous, text, profile, turn, at, *, new_topic=False):
+def start(previous, text, profile, turn, at):
     subject = subject_for(text, previous)
     if (previous is not None and previous.subject == subject and subject not in {"ambiguous", "caregiver:unknown"}
-            and not SWITCH.search(text) and not new_topic):
+            and not SWITCH.search(text)):
         return previous.model_copy(deep=True, update={"updated": at})
     return Episode(subject=subject, profile=profile, started=turn, updated=at)
 
@@ -120,7 +128,7 @@ def matching_span(text, proposed):
     proposed = normalized(proposed)
     if len(proposed) < 2 or CONTROL.search(proposed):
         return None
-    match = list(re.finditer(re.escape(proposed), text, re.I))
+    match = list(re.finditer(r"(?<!\w)" + re.escape(proposed) + r"(?!\w)", text, re.I))
     if len(match) != 1:
         return None
     start, end = match[0].span()
@@ -134,8 +142,12 @@ def merge(episode, text, proposals, turn, at):
     facts = list(episode.observations)
     pending = episode.pending(turn)
     new = []
-    timed = bool(TIME_ANSWER.fullmatch(text))
-    compatible = pending and (not timed or pending.dimension in TIME)
+    corrected_time = CORRECTED_TIME.match(text)
+    split_time = re.split(r"[.!?;]\s+", text, maxsplit=1)[0] if not TIME_ANSWER.fullmatch(text) else text
+    literal_time = corrected_time[1] if corrected_time and TIME_ANSWER.fullmatch(corrected_time[1]) else split_time
+    timed = bool(TIME_ANSWER.fullmatch(literal_time))
+    medicine_time = bool(pending and pending.dimension == "medication_timing" and MEDICINE_CLOCK.fullmatch(literal_time))
+    compatible = pending and (not timed or pending.dimension in TIME or medicine_time)
     boolean = bool(YES.fullmatch(text) or NO.fullmatch(text))
     if (boolean and pending and (not BOOLEAN_QUESTION.search(pending.text)
                                  or re.search(r"\bor\b|या|அல்லது", pending.text, re.I))):
@@ -146,26 +158,31 @@ def merge(episode, text, proposals, turn, at):
             continue
         value, prefix = located
         clause = prefix + value
-        if PATIENT_QUESTION.search(clause) and proposal.k in {"medication", "history", "allergy", "measurement"}:
+        inquiry = PATIENT_QUESTION.search(clause)
+        if inquiry and (proposal.k in {"history", "allergy", "measurement", "medication_timing"}
+                        or proposal.k == "medication" and not drug_label(value)):
             continue
         if proposal.k in TIME and not TIME_DETAIL.search(value):
             continue
-        status = "negative" if NEGATIVE.search(clause) else "unknown" if UNKNOWN.fullmatch(value) else "reported"
+        status = ("negative" if NEGATIVE.search(clause) else "unknown" if UNKNOWN.fullmatch(value) else
+                  "mentioned" if inquiry and proposal.k == "medication" else "reported")
         if status == "reported" and (CORRECTION.search(clause) or proposal.k in SCALAR and CORRECTION.search(text)):
             status = "corrected"
         if proposal.k == "symptom" and short_answer(value):
             continue
-        binds = bool(compatible and (proposal.k == pending.dimension or timed))
+        binds = bool(compatible and (proposal.k == pending.dimension or (timed and proposal.k in TIME)))
         dimension = pending.dimension if binds and timed else proposal.k
-        if timed and dimension not in TIME:
-            continue
         new.append(Observation(dimension=dimension, value=value, status=status, turn=turn, at=at,
                                source="answered_question" if binds else "patient_turn",
                                question_turn=pending.turn if binds else None))
-    if timed and not new:
-        new = [Observation(dimension=pending.dimension if compatible else "duration", value=text, status="reported",
-                           turn=turn, at=at, source="answered_question" if compatible else "patient_turn",
-                           question_turn=pending.turn if compatible else None)]
+    if medicine_time and not any(item.dimension == "medication_timing" for item in new):
+        new.append(Observation(dimension="medication_timing", value=literal_time, status="reported", turn=turn, at=at,
+                               source="answered_question", question_turn=pending.turn))
+    if timed and not medicine_time and not any(item.dimension in TIME for item in new):
+        status = "corrected" if corrected_time and corrected_time[1] == literal_time else "reported"
+        new.append(Observation(dimension=pending.dimension if compatible else "duration", value=literal_time, status=status,
+                               turn=turn, at=at, source="answered_question" if compatible else "patient_turn",
+                               question_turn=pending.turn if compatible else None))
     if pending and pending.dimension == "severity" and not new and RATING.fullmatch(text):
         new = [Observation(dimension="severity", value=text, status="reported", turn=turn, at=at,
                            source="answered_question", question_turn=pending.turn)]
@@ -181,6 +198,8 @@ def merge(episode, text, proposals, turn, at):
         if item.status == "corrected" and item.dimension in TIME and TIME_ANSWER.fullmatch(item.value):
             same.extend(index for index, fact in enumerate(facts) if fact.dimension in TIME - {item.dimension}
                         and fact.status != "contradicted" and TIME_ANSWER.fullmatch(fact.value))
+        if item.status == "mentioned" and any(facts[index].status == "reported" for index in same):
+            continue
         if same and facts[same[-1]].value == item.value and facts[same[-1]].status == item.status:
             continue
         if (item.status in {"corrected", "negative"} or CORRECTION.search(text)
@@ -199,6 +218,10 @@ def observation_key(value):
     return question_key(value)
 
 
+def drug_label(value):
+    return bool(DRUG_LABEL.fullmatch(value) and value.casefold() not in _GENERIC_MEDICINE)
+
+
 def question_key(text):
     return " ".join(re.findall(r"\w+", normalized(text).casefold()))
 
@@ -209,12 +232,14 @@ def question_concepts(text):
 
 def equivalent_question(text, previous):
     a, b = question_concepts(text), question_concepts(previous)
-    return question_key(text) == question_key(previous) or (len(a & b) >= 2 and 4 * len(a & b) >= 3 * len(a | b))
+    return (question_key(text) == question_key(previous) or bool(a and a == b)
+            or (len(a & b) >= 2 and 4 * len(a & b) >= 3 * len(a | b)))
 
 
 def add_question(episode, dimension, text, turn):
     if not question_key(text) or any(equivalent_question(text, item.text) or
-                      (item.dimension == dimension and item.status == "unanswered") for item in episode.questions):
+                      (dimension in ANSWERED_CONTEXT and item.dimension == dimension and item.status == "unanswered")
+                      for item in episode.questions):
         return False
     episode.questions = [*episode.questions[-4:], Question(dimension=dimension, text=text, turn=turn)]
     return True

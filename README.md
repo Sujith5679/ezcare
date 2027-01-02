@@ -10,6 +10,8 @@ The V0.6.0 P0 candidate adds deterministic safety guidance and record-access rec
 
 The V0.6.2 P2 candidate refines clinical follow-up, applicable evidence, authorized report context and CPU inference admission. Clinical validation remains pending. [P2 implementation](docs/v0.6/P2_CLINICAL_REASONING_AND_EVIDENCE.md) · [P2 engineering evaluation](evaluations/v0.6/p2-reasoning/README.md) · [P1 evaluation](evaluations/v0.6/p1-conversation/README.md)
 
+The V0.6.3 P2.1 candidate traces where the model, Gateway, episode state and evidence checks lose useful reasoning. Its engineering evaluation and targeted fixes are available for owner review before P3. [Reasoning diagnostics](docs/v0.6/P2_1_REASONING_DIAGNOSTICS.md) · [Evaluation and reproduction](evaluations/v0.6/p2.1-diagnostics/README.md)
+
 Chat is the first view for guests and patients. Ask to review a report, record a measurement, find a registered doctor, manage an EzCare appointment or schedule a follow-up. Chat and the dashboards use the same records. Doctors and administrators also have a role-specific assistant.
 
 React and Vite talk to a standalone FastAPI server on loopback. SQLite holds local workspaces, consent and transcripts. LangGraph handles chat orchestration and bounded tool calls. All LLM requests pass through the bundled, in-process EzCare Gateway. It routes eligible general prompts to Groq and medical and private prompts to local MedGemma through Ollama. Backend services authorize record access and require explicit confirmation or clinician approval for changes. **Chat privacy** lets the account or guest session keep processing local. [Architecture](ARCHITECTURE.md) · [Gateway integration](docs/GATEWAY_INTEGRATION.md) · [Tool registry](docs/TOOL_REGISTRY.md)

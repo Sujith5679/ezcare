@@ -1,0 +1,9 @@
+{
+  "method":"The follow-up indicator is an engineering screen for a relevant question topic in the fictional prompt. These patterns are never passed to the model and do not adjudicate diagnoses, urgency or correctness.",
+  "patterns": {
+    "DX-01":"when|duration|how long|days|fever|discharge|swelling|vision|sneez|ache|wors|start|other symptoms",
+    "DX-02":"when|how long|duration|food|meal|eat|swallow|sever|breath|intens|trigger|start|frequency|how often",
+    "DX-03":"last dose|timing|when|time|name|other.*(?:medicine|medication|pill)|allerg|side effect|symptoms|missed",
+    "DX-04":"when|duration|how long|days|start|cough|fever|breathing|swallow|discharge|congestion|change|worse|other symptoms"
+  }
+}
