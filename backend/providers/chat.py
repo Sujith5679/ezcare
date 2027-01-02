@@ -22,7 +22,8 @@ from ..services.privacy import can_send, sensitive, subject_names
 from ..services.record_access import validate as validate_record_access
 
 identity = ContextVar("gateway_actor", default=lambda: "local-script")
-PRIVATE_TASKS = ("medical", "planning", "intent", "evidence", "chart", "vision", "local_conversation")
+PRIVATE_TASKS = ("medical", "planning", "intent", "evidence", "chart", "vision", "local_conversation",
+                 "clinical_conversation")
 
 
 class ProviderError(Exception):

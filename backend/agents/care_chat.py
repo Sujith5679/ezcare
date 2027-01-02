@@ -34,6 +34,8 @@ from .planning import WORKSPACE_HINT, available, propose
 from .safety import CONTROL, IDENTIFIERS, normalized
 
 REPORT_COMPARE = re.compile(r"\b(?:compare|changes? over time|trends? over time)\b.*\b(?:reports?|lab results?)\b", re.I)
+REPORT_CHANGE = re.compile(r"\b(?:how have|how did|what changed in)\b.{0,35}\b(?:reports?|lab results?)\b"
+                           r"(?:.{0,15}\bchang\w*)?", re.I)
 REPORT_OUTSIDE = re.compile(r"\b(?:outside|out of|above|below).{0,35}\b(?:ranges?|intervals?)\b|"
                            r"\b(?:reported|printed) (?:flags?|abnormalities)\b", re.I)
 REPORT_QUESTION = re.compile(r"\b(?:report|blood test|lab results?)\b.{0,44}\b(?:indicat\w*|mean|significance)\b|"
@@ -441,7 +443,7 @@ async def report_view(request, actor, data):
 async def conversational_report(text, request, actor, profile, previous, language):
     selected = previous.get("document")
     outside = bool(REPORT_OUTSIDE.search(text))
-    compare_requested = bool(REPORT_COMPARE.search(text) or selected and re.fullmatch(
+    compare_requested = bool(REPORT_COMPARE.search(text) or REPORT_CHANGE.search(text) or selected and re.fullmatch(
         r"(?:show )?(?:changes?|trends?) over time[?.!]*", text, re.I))
     question = bool(REPORT_QUESTION.search(text))
     follow = bool(selected and REPORT_FOLLOWUP.search(text))

@@ -12,7 +12,8 @@ from .care_cards import card, table
 
 REQUESTS = (
     ("profile", re.compile(r"\b(?:show (?:me )?my (?:health|patient) profile|what is recorded in my (?:health|patient) profile)\b", re.I)),
-    ("history", re.compile(r"\b(?:what (?:health problems|conditions|health issues|allergies) (?:am i facing|do i have|are recorded)|"
+    ("history", re.compile(r"\b(?:what (?:health problems|conditions|health issues|allergies) "
+                           r"(?:am i facing|have i been facing recently|do i have|are recorded)|"
                            r"(?:my|their) (?:conditions|allergies|medical history|health concerns)|what do you remember about my health)\b", re.I)),
     ("medication", re.compile(r"\b(?:what (?:medications?|medicines?) (?:am i|are they) (?:currently )?taking|"
                               r"(?:my|their) (?:current|past|historical) (?:medications?|medicines?))\b", re.I)),
@@ -35,10 +36,10 @@ def pretty(value):
     return value.replace("_", " ")
 
 
-def response(text, actor, selected, previous):
+def response(text, actor, selected, previous, *, requested=None, relevant=()):
     if actor.role != "patient":
         return None
-    category = next((name for name, pattern in REQUESTS if pattern.search(text)), None)
+    category = requested or next((name for name, pattern in REQUESTS if pattern.search(text)), None)
     if not category and previous.get("memory") == "medication" and re.fullmatch(r"(?:and )?(?:past ones|historical ones|previous ones)[?.!]*", text, re.I):
         category = "medication"
     if not category:
@@ -113,6 +114,11 @@ def response(text, actor, selected, previous):
                 events = [item for item in events if item["source"] == "consultation"]
             elif category == "history":
                 events = [item for item in events if item["category"] in {"history", "intake"}]
+                if relevant:
+                    words = {word for value in relevant for word in re.findall(r"[^\W\d_]{4,}", value.casefold())
+                             if word not in {"have", "with", "since", "when", "what", "feel", "this", "that"}}
+                    events = [item for item in events if words.intersection(re.findall(
+                        r"[^\W\d_]{4,}", f"{item['title']} {item['text']}".casefold()))]
             else:
                 events = [item for item in events if item["category"] == category]
             if category == "medication":
@@ -152,3 +158,22 @@ def response(text, actor, selected, previous):
 def reply(text, cards, profile, category, **context):
     return {"kind": "private_health", "text": text, "cards": cards, "_profile_access": profile,
             "_context": {"profile": profile, "memory": category, **context}}
+
+
+def medication_context(actor, selected):
+    """Use only current medicines and reported allergies on a reauthorized profile."""
+    if actor.role != "patient":
+        return []
+    with connect() as db:
+        db.execute("BEGIN")
+        try:
+            owner = subject(db, actor, selected)
+        except HTTPException:
+            return []
+        events = timeline(db, owner, {"medication"}, own_notes=owner["owner"] == actor.id)
+        values = [{"type": "medication", "label": item["title"][:96], "date": day(item["timestamp"])}
+                  for item in events if item["category"] == "medication" and item.get("state") not in {"historical", "resolved"}]
+        if owner["allergies"]:
+            values.insert(0, {"type": "allergy", "label": owner["allergies"][:100]})
+        from ezcare_gateway.privacy import mask
+        return [{**item, "label": mask(item["label"], names=(owner["name"],))} for item in values[:4]]

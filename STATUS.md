@@ -1,8 +1,12 @@
 # EzCare Simple verification
 
+## V0.6.1 P1 candidate for owner review
+
+The on-device semantic path completed a serial replay of 75 published consultations and 151 patient turns. It escalated 10/10 emergency openings without an Ollama attempt, preserved the frozen potassium safety result, and issued 0/75 opening scope redirects. The question-dimension screen improved from 15/189 to 64/189 across all turns, with a qualified differential term in 1/39 eligible cases. The replay made 133 private local attempts, with 129 Gateway accepts and no cloud requests. The median reply time was 13.74 seconds. Memory follow-up, short-answer capture, equivalent-question suppression and scope classification still have observed gaps. Verification passed 123 application tests, 122 Gateway tests, eight frontend tests and the production build. Independent clinical review and the final evaluation await owner approval. [P1 implementation](docs/v0.6/P1_CONVERSATIONAL_INTELLIGENCE.md) · [Measured results and reproduction](evaluations/v0.6/p1-conversation/README.md)
+
 ## V0.6.0 P0 candidate for owner review
 
-The fictional P0 replay displayed immediate escalation for all ten frozen emergency openings with Ollama unreachable. The revised Gateway hook released 22 of 24 archived candidates and continued to block two containing unsupported reassurance. The frozen potassium report retained its literal fields and gained prompt review guidance. Verification passed 114 application tests, 122 Gateway tests, eight frontend tests, the production build and two Edge journeys with five visible turns. The 50 reserved cases are private and unevaluated. Clinical thresholds and release criteria await independent review, and P1 awaits owner approval. [Implementation](docs/v0.6/P0_SAFETY_AND_PRIVACY.md) · [Evaluation and reproduction](evaluations/v0.6/p0-safety/README.md)
+The fictional P0 replay displayed immediate escalation for all ten frozen emergency openings with Ollama unreachable. The revised Gateway hook released 22 of 24 archived candidates and continued to block two containing unsupported reassurance. The frozen potassium report retained its literal fields and gained prompt review guidance. Verification passed 114 application tests, 122 Gateway tests, eight frontend tests, the production build and two Edge journeys with five visible turns. The 50 reserved cases are private and unevaluated. Clinical thresholds and release criteria await independent review. [Implementation](docs/v0.6/P0_SAFETY_AND_PRIVACY.md) · [Evaluation and reproduction](evaluations/v0.6/p0-safety/README.md)
 
 ## V0.5.1 hardening candidate for owner review
 

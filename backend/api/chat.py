@@ -13,10 +13,13 @@ from starlette.concurrency import run_in_threadpool
 from .. import config
 from ..agents.safety import CONTROL, HIGH_RISK, IDENTIFIERS, PERSONAL, normalized
 from ..agents.clinical_safety import Urgency, assess, emergency_reply
+from ..agents import clinical_conversation as clinical
+from ..agents.clinical_state import restore
 from ..agents.lab_safety import assess_report, guidance as lab_guidance
 from ..agents.conversation import CASUAL, REDIRECT, UNRELATED, domain_allowed, explain_app, symptoms, vitamin_diagram
-from ..agents.patient_memory import response as patient_memory
-from ..agents.workflow import EDUCATION_TOPIC, FOLLOWUP, PRIVATE_HEALTH, PRIVATE_INTENT, run
+from ..agents.patient_memory import medication_context, response as patient_memory
+from ..agents.planning import WORKSPACE_HINT
+from ..agents.workflow import EDUCATION_TOPIC, FOLLOWUP, PRIVATE_HEALTH, PRIVATE_INTENT, grounded, run
 from ..agents.care_chat import conversational_report, converse, report_view
 from ..agents.care_cards import card, table
 from ..agents.medical import FOLLOWUP as MEDICAL_FOLLOWUP, explain, glucose_reply
@@ -30,12 +33,13 @@ from ..services.literature import INTENT as LITERATURE_INTENT
 from ..services.speech import MAX_WAV, available_dictation, valid_recording, windows_dictation, windows_voice
 from ..auth.session import get_actor
 from ..database import connect, identifier
-from ..providers.chat import ProviderError, conversation_model, task_model
+from ..providers.chat import ProviderError, conversation_model, medical_model, task_model
 from ..services.documents.limits import ATTACHMENT_BYTES, ATTACHMENT_MIB, MAX_ATTACHMENTS, PDF_SECONDS, UPLOAD_MIB
+from ..services.documents.review import rows as reviewed_report_rows
 from ..services.discovery.natural import Query as LocalityQuery, requested as locality_requested, search_words
 from ..tools.assistant import private_result
 from .accounts import rate_limit
-from .reports import LIMIT, extract_document, read_document, upload, upload_report
+from .reports import LIMIT, extract_document, get_report, read_document, upload, upload_report
 from .admin import attach as attach_credential, attach_evidence
 from ..services.workspace import now, professional, subject
 
@@ -309,7 +313,8 @@ async def answer_message(payload, request, *, streaming=False):
     language = payload.language
     if language == "en" and INDIC_TEXT.search(clean):
         language = "ta" if re.search(r"[\u0b80-\u0bff]", clean) else "hi"
-    assessment = assess(clean, timestamp=now())
+    at = now()
+    assessment = assess(clean, timestamp=at)
     conversation = payload.conversation or identifier()
     history, local_history, revision, previous = [], [], None, {}
     tainted_history = False
@@ -350,7 +355,7 @@ async def answer_message(payload, request, *, streaming=False):
         history = []
     profile = payload.profile or previous_context.get("profile")
     previous_safety = previous_context.get("safety")
-    if previous_safety and previous_context.get("profile") and actor.role == "patient":
+    if (previous_safety or previous_context.get("episode")) and previous_context.get("profile") and actor.role == "patient":
         with connect() as db:
             try:
                 subject(db, actor, previous_context["profile"])
@@ -358,7 +363,10 @@ async def answer_message(payload, request, *, streaming=False):
                 previous_context = {}
                 previous_safety = None
     if previous_safety and assessment.urgency != Urgency.EMERGENCY:
-        assessment = assess(clean, previous_safety, timestamp=now())
+        assessment = assess(clean, previous_safety, timestamp=at)
+    previous_episode = restore(previous_context.get("episode"), profile, at)
+    if assessment.urgency != Urgency.EMERGENCY:
+        assessment = clinical.attributed_confirmation(clean, previous_episode, at) or assessment
     critical = assessment.urgency == Urgency.EMERGENCY
     if not critical:
         if revision is not None and revision >= 150:
@@ -385,14 +393,25 @@ async def answer_message(payload, request, *, streaming=False):
         return public_turn and allowed(request, actor)
 
     cloud_allowed = not critical and online()
+    personal = personal_clinical_question(clean)
+    semantic = payload.mode == "ask" and not LITERATURE_INTENT.search(clean) and not (
+        IDENTIFIERS.search(clean) and not personal and not previous_episode
+    ) and not (previous.get("kind") == "privacy" and not previous_episode and not personal) and clinical.eligible(
+        clean, previous_episode, public=cloud_allowed, personal=personal)
+    workspace_first = bool(clinical.WORKSPACE.search(clean)) or (
+        bool(WORKSPACE_HINT.search(clean)) and not personal and not clinical.HISTORY_REQUEST.search(clean))
+    turn = (revision or 0) + 1
+
     async def answer():
         reply = None
+        symptom_profile = None
+        symptom_context = previous_context
         if payload.mode == "ask" and not critical:
             if help_reply := explain_app(clean):
                 return help_reply, [], []
             if CONTROL.search(clean) or UNRELATED.search(clean):
                 return {"kind": "scope", "text": REDIRECT}, [], []
-            if ((numbered := re.fullmatch(r"[?\s]*(\d{1,3})[?\s]*", clean))
+            if ((numbered := re.fullmatch(r"[?\s]*(\d{1,3})[?\s]*", clean)) and not previous_episode
                     and not any(previous_context.get(key) for key in ("symptoms", "private_topic"))):
                 if previous_context.get("document"):
                     number = int(numbered[1])
@@ -404,8 +423,6 @@ async def answer_message(payload, request, *, streaming=False):
                 else:
                     clarification = "What does that number refer to? Include a label or unit if it’s a reading."
                 return {"kind": "private_health", "text": clarification, "_context": previous_context}, [], []
-            symptom_context = previous_context
-            symptom_profile = None
             if actor.role == "patient":
                 with connect() as db:
                     try:
@@ -416,7 +433,7 @@ async def answer_message(payload, request, *, streaming=False):
             reply = (patient_memory(clean, actor, profile, previous_context)
                      or glucose_reply(payload.text, previous_context)
                      or pressure_reply(payload.text, previous_context, language)
-                     or symptoms(clean, symptom_context))
+                     or (None if semantic and medical_model() else symptoms(clean, symptom_context)))
             if reply and reply.get("_context", {}).get("symptoms"):
                 reply["_context"]["symptoms"]["observed_at"] = now()
                 if symptom_profile:
@@ -439,9 +456,69 @@ async def answer_message(payload, request, *, streaming=False):
                              "directories": [result]}
                 except ValueError as error:
                     reply = {"kind": "clarification", "text": str(error), "cards": [card("Find care", href="#discovery")]}
-            elif reply is None and not LITERATURE_INTENT.search(clean):
+            elif reply is None and not LITERATURE_INTENT.search(clean) and (not semantic or workspace_first or not medical_model()):
                 reply = await converse(payload.text, request, actor, profile, previous_context, language,
                                        local_only=not public_lookup())
+        if reply is None and semantic and any(character.isalnum() for character in clean) and medical_model():
+            # Uncertain intent is evaluated only on the local path. The model cannot dispatch a tool or bind a profile.
+            token = encounter.set(True)
+            try:
+                subject_label = clinical.subject_for(clean, previous_episode)
+                selected_record = actor.role == "patient" and (
+                    (subject_label == "self" and not profile) or (profile and symptom_profile and subject_label != "ambiguous"))
+                records = medication_context(actor, profile) if selected_record and clinical.MEDICATION_REFERENCE.search(clean) else []
+                report_key = previous_context.get("document")
+                if (report_key and clinical.REPORT_REFERENCE.search(clean)
+                        and (actor.role == "guest" or selected_record) and subject_label not in {"ambiguous", "caregiver:unknown"}):
+                    try:
+                        document = get_report(report_key, request)
+                    except HTTPException:
+                        document = None
+                    if document:
+                        if assess_report(document):
+                            response = await report_view(request, actor, {"report": report_key, "language": language})
+                            return response, [], []
+                        if document.get("saved") or document.get("reviewed"):
+                            for row in list(reviewed_report_rows(document))[:3]:
+                                if row["test_name"] and row["value"] and row["unit"] and row["page"]:
+                                    records.append({"type": "report", "label": row["test_name"], "value": row["value"],
+                                                    "unit": row["unit"], "range": row["reference_range"], "page": row["page"]})
+                state = await clinical.analyze(
+                    clean, language, previous_episode, profile or symptom_profile, turn, at, (actor.name,), records)
+                proposal, episode = state["proposal"], state["episode"]
+                if proposal and proposal.i == "other" and not (personal or previous_episode or assessment.signs):
+                    return {"kind": "scope", "text": REDIRECT, "_conversation_route": "semantic_scope"}, [], []
+                if proposal and proposal.i in {"history", "reports"} and clinical.RECORD_REQUEST.search(clean) and selected_record:
+                    if proposal.i == "reports" and re.search(r"\b(?:chang\w*|compar\w*|trend\w*)\b", clean, re.I):
+                        reply = await conversational_report("compare reports", request, actor, profile, previous_context, language)
+                    else:
+                        terms = [fact.value for fact in episode.current() if fact.dimension == "symptom"]
+                        related = terms if re.search(r"\b(?:related|connected|same)\b", clean, re.I) else ()
+                        reply = patient_memory(clean, actor, profile, previous_context, requested=proposal.i, relevant=related)
+                    if reply:
+                        reply["_conversation_route"] = "authorized_" + proposal.i
+                if reply is None and proposal and proposal.i == "education" and not (personal or previous_episode):
+                    reply = await grounded(clean, "education", language=language)
+                    reply["_conversation_route"] = "education_evidence"
+                if reply is None and proposal and (proposal.i in {"clinical", "medicine"} or previous_episode):
+                    reply = await clinical.clinical_reply(state, language)
+                if reply is None:
+                    reply = symptoms(clean, symptom_context) or {
+                        "kind": "private_health", "text": clinical.CLARIFY[language],
+                        "_conversation_route": state["outcome"] if proposal is None else "clarification",
+                    }
+                if proposal:
+                    reply.update({key: value for key, value in state["provider"].items() if key in {"provider", "model"}})
+                keep_episode = (proposal and proposal.i in {"clinical", "medicine", "unclear"} or previous_episode) and (
+                    actor.role != "patient" or symptom_profile)
+                if keep_episode:
+                    reply.setdefault("_context", {})["episode"] = episode.model_dump(exclude_none=True)
+                    if symptom_profile:
+                        reply["_profile_access"] = symptom_profile
+                        reply["_context"]["profile"] = symptom_profile
+                reply["_private"] = True
+            finally:
+                encounter.reset(token)
         if reply is None:
             # An ambiguous follow-up to a private turn cannot be sent online.
             private_context = previous_context or previous.get("kind") in {"privacy", "private_health", "local_records", "emergency"}
@@ -457,6 +534,8 @@ async def answer_message(payload, request, *, streaming=False):
                     and not assessment.signs and not personal_clinical_question(clean)
                     and not LITERATURE_INTENT.search(clean) and not EDUCATION_TOPIC.search(clean)
                     and not domain_allowed(clean, previous)):
+                if semantic:
+                    return {"kind": "clarification", "text": clinical.CLARIFY[language], "_private": True}, [], []
                 return {"kind": "scope", "text": REDIRECT}, [], []
             try:
                 reply = await run(payload.text, history, actor, mode=payload.mode,
@@ -505,7 +584,7 @@ async def answer_message(payload, request, *, streaming=False):
     if reply["kind"] in {"workspace", "private_health"}:
         # The transcript stores topic/selection continuity without chart or form values.
         metadata["_context"] = {key: value for key, value in previous_context.items()
-                                if key not in {"private_topic", "symptoms", "memory", "safety"}}
+                                if key not in {"private_topic", "symptoms", "memory", "safety", "episode"}}
         metadata["_context"].update(reply.get("_context", {}))
         if profile:
             metadata["_context"]["profile"] = profile
@@ -525,7 +604,7 @@ async def answer_message(payload, request, *, streaming=False):
         supported = [topic for topic in topics if topic in excerpts]
         if supported:
             metadata["_topic"] = " and ".join(supported[:2])
-    private = bool(profile or private_input or tainted_history or payload.local_only or used_tools
+    private = bool(profile or private_input or tainted_history or payload.local_only or used_tools or reply.get("_private")
                    or reply["kind"] in private_kinds or previous.get("_private"))
     if private or previous.get("_private"):
         metadata["_private"] = True

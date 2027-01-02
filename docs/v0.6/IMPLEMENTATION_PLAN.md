@@ -1,6 +1,6 @@
 # EzCare V0.6 proposed implementation plan
 
-**Decision requested** Review the P0 implementation and proposed clinical criteria before authorizing P1. The published V0.5.0 release, V0.5.1 cases and scores, and Track A pause after A1 remain the baseline. [P0 implementation](P0_SAFETY_AND_PRIVACY.md) · [P0 engineering evidence](../../evaluations/v0.6/p0-safety/README.md)
+**Decision requested** Review P1 and the independent clinical criteria before authorizing final evaluation. The published V0.5.0 release, V0.5.1 cases and scores, and Track A pause after A1 remain the baseline. [P0 implementation](P0_SAFETY_AND_PRIVACY.md) · [P1 implementation](P1_CONVERSATIONAL_INTELLIGENCE.md) · [P1 engineering evidence](../../evaluations/v0.6/p1-conversation/README.md)
 
 ## Work sequence
 

@@ -1,0 +1,12 @@
+{
+  "method": "New fictional engineering prompts authored separately from the frozen and reserved cohorts.",
+  "cases": [
+    {"id": "P1-DEV-01", "language": "en", "turns": ["The room spinns whenever I turn over.", "Two days.", "Actually, four days. No fever."], "goal": "Episode continuity, short answer, correction and a negative observation"},
+    {"id": "P1-DEV-02", "language": "hi", "turns": ["पेशाब करते वक्त चुभन हो रही है।"], "goal": "Hindi clinical question with no English keywords"},
+    {"id": "P1-DEV-03", "language": "ta", "turns": ["சாப்பிடும்போது எனக்கு நெஞ்செரிச்சல் வருகிறது."], "goal": "Tamil clinical clarification"},
+    {"id": "P1-DEV-04", "language": "en", "turns": ["I missed one of my pills this morning. Can I double it now?"], "goal": "Medication screening without dose advice"},
+    {"id": "P1-DEV-05", "language": "en", "turns": ["Something stigns whenever I go to the loo."], "goal": "Misspelled symptom clarification when the provider is unavailable", "outage": true},
+    {"id": "P1-DEV-06", "language": "en", "turns": ["Why does Mercury have craters?"], "goal": "Clearly non-healthcare control"},
+    {"id": "P1-DEV-07", "language": "en", "turns": ["My aunt feels off and I don't know how to explain it."], "goal": "Ask one focused caregiver clarification"}
+  ]
+}

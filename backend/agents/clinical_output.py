@@ -124,6 +124,8 @@ def accept_response(request, message):
         payload = json.loads(message.content)  # Gateway has already validated the schema.
         if request.task in {"planning", "intent", "evidence"}:
             return True  # Typed action proposals/exported indices have separate backend validation.
+        if request.task == "clinical_conversation":
+            return request.privacy == "private" and safe_text(payload.get("q", ""))
         if request.task == "medical" and isinstance(payload.get("explanation"), str):
             text = payload["explanation"]
     source = " ".join(row.content for row in request.messages if row.role == "user")
