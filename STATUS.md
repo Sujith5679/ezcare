@@ -1,5 +1,9 @@
 # EzCare Simple verification
 
+## V0.6.4 P3 research freeze candidate
+
+P3 separates a proposed or existing medication from a reported dose, checks question meaning and times the local inference stages. Verification passed 147 backend tests, 8 frontend tests, 122 Gateway tests, the production build, 13 integration and boundary checks, and three Edge journeys. The small paired run reduced median prompt tokens and warm reply time while losing two qualified explanations on the evidence probe. The candidate is for owner review with open dependency advisories and independent clinical validation. P4, the reserved evaluation and Track A remain paused. [Implementation and limitations](docs/v0.6/P3_INTEGRATION_AND_HARDENING.md) · [Results and reproduction](evaluations/v0.6/p3-integration/README.md)
+
 ## V0.6.3 P2.1 candidate for owner review
 
 P2.1 compared native MedGemma, structured Gateway and the complete app on four paired fictional cases. The guarded arms recovered four sourced replies each from a baseline of zero with the same model. The full replay completed all 75 consultations and 151 turns, with 10/10 model-free emergency escalations, 67/189 question dimensions and one of 39 qualified differentials. Repetition, evidence grounding and latency remain limitations. All 137 backend tests, 122 Gateway tests, eight frontend tests, the production build and five Edge turns passed. The frozen timings include a documented 70-second evaluation profile after runtime timeouts. The results point to prompting, state, evidence verification and model variability. Track A and P3 remain paused for owner review. [Diagnostics](docs/v0.6/P2_1_REASONING_DIAGNOSTICS.md) · [Evaluation and reproduction](evaluations/v0.6/p2.1-diagnostics/README.md)

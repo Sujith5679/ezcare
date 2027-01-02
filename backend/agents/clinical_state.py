@@ -11,7 +11,7 @@ from .safety import CONTROL, normalized
 VERSION = 1
 TTL = 24 * 60 * 60
 Dimension = Literal["symptom", "onset", "duration", "severity", "progression", "associated", "warning", "history",
-                    "medication", "medication_timing", "allergy", "measurement", "report", "exposure", "location", "trigger"]
+                    "medication", "medication_taken", "medication_timing", "allergy", "measurement", "report", "exposure", "location", "trigger"]
 Status = Literal["reported", "inferred", "unknown", "negative", "corrected", "contradicted", "mentioned"]
 NEGATIVE = re.compile(r"\b(?:no|not|never|without|denies|don't|haven't|none)\b|नहीं|இல்லை", re.I)
 CORRECTION = re.compile(r"\b(?:actually|correction|rather|i meant|instead|wrong|not .{1,65} but)\b|असल में|உண்மையில்", re.I)
@@ -44,13 +44,23 @@ DRUG_LABEL = re.compile(r"^[a-z][a-z-]{2,28}$", re.I)
 _GENERIC_MEDICINE = frozenset("a an the my your some pill pills tablet tablets medicine medication dose doses two one half "
                               "something another more this that again both any water food rest nothing".split())
 CORRECTED_TIME = re.compile(r"^(?:actually|i meant|correction)\s*[, :]\s*([^.!?;]+)", re.I)
+SYMPTOM_DURATION = re.compile(r"\s+(for (?:about |roughly )?(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d{1,3})"
+                              r"\s+(?:minutes?|hours?|days?|nights?|weeks?|months?|years?))[.! ]*$", re.I)
+DOSE_EVENT = re.compile(r"^(?:(?:yes|actually)[, ]+)?(?:i|he|she|they) (?:already )?(?:took|(?:have|has) taken|swallowed)\s+", re.I)
+DOSE_UNCERTAINTY = re.compile(r"\b(?:if|suppose|might|would|maybe|possibly|not sure|don't know|whether|think|probably)\b", re.I)
+DOSE_OBJECT = re.compile(r"\b(?:medicines?|medications?|tablets?|pills?|doses?)\b", re.I)
+GENERAL_SYMPTOM_QUESTION = re.compile(r"\b(?:any other (?:symptoms?|changes?)|(?:anything|something) else (?:you|they)"
+                                     r" (?:have )?(?:noticed|felt|experienced)|other symptoms? (?!like\b|such\b))", re.I)
+MEDICATION_EXPOSURE_QUESTION = re.compile(r"\b(?:have|did) (?:you|they|he|she)\b.{0,20}\b(?:take|taken|tried|used)\b"
+                                          r".{0,35}\b(?:medicine|medication|tablet|dose|pill)s?\b", re.I)
 ANSWERED_CONTEXT = {"onset", "duration", "severity", "progression", "location", "trigger", "medication_timing"}
 QUESTION_FILLER = frozenset("a an the you your yours it this that does do is are have has had any can could would if "
                             "now also about other area areas anywhere anything how what when did these been feel felt noticed experienced".split())
 QUESTION_EQUIVALENTS = {"hurts": "pain", "hurt": "pain", "painful": "pain", "radiates": "radiate",
                         "radiating": "radiate", "spreads": "radiate", "spreading": "radiate", "spread": "radiate",
                         "worsening": "worse", "started": "start", "began": "start", "medications": "medicine",
-                        "medication": "medicine", "medicines": "medicine", "pill": "medicine"}
+                        "medication": "medicine", "medicines": "medicine", "pill": "medicine", "taken": "take",
+                        "took": "take", "taking": "take", "occurring": "occur", "occurred": "occur"}
 
 
 class Strict(BaseModel):
@@ -136,9 +146,46 @@ def matching_span(text, proposed):
     return text[start:end], prefix
 
 
+def reported_consumption(text, names=()):
+    """Recognize only affirmative literal events. An existing medication or label is separate."""
+    candidates = []
+    for line in re.split(r"(?<=[.!?;])\s+", text):
+        clause = line.rstrip(".!; ")
+        if (len(clause) <= 96 and DOSE_EVENT.match(clause) and not clause.endswith("?")
+                and not (NEGATIVE.search(clause) or DOSE_UNCERTAINTY.search(clause))
+                and (DOSE_OBJECT.search(clause) or any(matching_span(clause, name) for name in names))):
+            candidates.append(clause)
+    return candidates
+
+
+def confirmed_consumption(episode, question):
+    active = episode.current()
+    labels = {item.value for item in active if item.dimension == "medication" and drug_label(item.value)
+              and item.status in {"reported", "mentioned", "corrected"}}
+    specified = {label for label in labels if matching_span(question, label)}
+    if len(specified) > 1 or (not specified and len(labels) > 1):
+        return False
+    if not specified and re.search(r"\b(?:dose|tablet|pill) of\b", question, re.I):
+        return False
+    if question and not specified and not re.search(
+            r"\b(?:it|that|the dose|your dose|the medicine|the medication|the tablet|the pill)\b", question, re.I):
+        return False
+    targets = specified or labels
+    return any(item.dimension == "medication_taken" and item.status in {"reported", "corrected"}
+               and reported_consumption(item.value, targets)
+               and (not targets or any(matching_span(item.value, label) for label in targets)) for item in active)
+
+
+def split_symptom_duration(value):
+    if (match := SYMPTOM_DURATION.search(value)) and len(value[:match.start()].strip()) > 2:
+        return value[:match.start()].strip(), match[1]
+    return None
+
+
 def merge(episode, text, proposals, turn, at):
     if episode.subject == "ambiguous":
         return episode
+    proposals = tuple(proposals)
     facts = list(episode.observations)
     pending = episode.pending(turn)
     new = []
@@ -146,7 +193,11 @@ def merge(episode, text, proposals, turn, at):
     split_time = re.split(r"[.!?;]\s+", text, maxsplit=1)[0] if not TIME_ANSWER.fullmatch(text) else text
     literal_time = corrected_time[1] if corrected_time and TIME_ANSWER.fullmatch(corrected_time[1]) else split_time
     timed = bool(TIME_ANSWER.fullmatch(literal_time))
-    medicine_time = bool(pending and pending.dimension == "medication_timing" and MEDICINE_CLOCK.fullmatch(literal_time))
+    names = {item.value for item in episode.current() if item.dimension == "medication" and drug_label(item.value)}
+    names.update(item.v for item in proposals if item.k == "medication" and drug_label(item.v) and matching_span(text, item.v))
+    events = reported_consumption(text, names)
+    known_use = bool(pending and confirmed_consumption(episode, pending.text))
+    medicine_time = bool(pending and pending.dimension == "medication_timing" and known_use and MEDICINE_CLOCK.fullmatch(literal_time))
     compatible = pending and (not timed or pending.dimension in TIME or medicine_time)
     boolean = bool(YES.fullmatch(text) or NO.fullmatch(text))
     if (boolean and pending and (not BOOLEAN_QUESTION.search(pending.text)
@@ -157,6 +208,9 @@ def merge(episode, text, proposals, turn, at):
         if located is None:
             continue
         value, prefix = located
+        if proposal.k == "medication_taken" or (proposal.k == "medication_timing"
+                and (not MEDICINE_CLOCK.fullmatch(value) or not (known_use or any(value in event for event in events)))):
+            continue
         clause = prefix + value
         inquiry = PATIENT_QUESTION.search(clause)
         if inquiry and (proposal.k in {"history", "allergy", "measurement", "medication_timing"}
@@ -172,13 +226,17 @@ def merge(episode, text, proposals, turn, at):
             continue
         binds = bool(compatible and (proposal.k == pending.dimension or (timed and proposal.k in TIME)))
         dimension = pending.dimension if binds and timed else proposal.k
+        if dimension in {"symptom", "associated"} and status in {"reported", "corrected"} and (split := split_symptom_duration(value)):
+            value, reported_duration = split
+            new.append(Observation(dimension="duration", value=reported_duration, status=status, turn=turn, at=at,
+                                   question_turn=pending.turn if pending and pending.dimension in TIME else None,
+                                   source="answered_question" if pending and pending.dimension in TIME else "patient_turn"))
         new.append(Observation(dimension=dimension, value=value, status=status, turn=turn, at=at,
-                               source="answered_question" if binds else "patient_turn",
-                               question_turn=pending.turn if binds else None))
+                               source="answered_question" if binds else "patient_turn", question_turn=pending.turn if binds else None))
     if medicine_time and not any(item.dimension == "medication_timing" for item in new):
         new.append(Observation(dimension="medication_timing", value=literal_time, status="reported", turn=turn, at=at,
                                source="answered_question", question_turn=pending.turn))
-    if timed and not medicine_time and not any(item.dimension in TIME for item in new):
+    if timed and not medicine_time and not (pending and pending.dimension == "medication_timing") and not any(item.dimension in TIME for item in new):
         status = "corrected" if corrected_time and corrected_time[1] == literal_time else "reported"
         new.append(Observation(dimension=pending.dimension if compatible else "duration", value=literal_time, status=status,
                                turn=turn, at=at, source="answered_question" if compatible else "patient_turn",
@@ -190,6 +248,7 @@ def merge(episode, text, proposals, turn, at):
         status = "inferred" if YES.fullmatch(text) else "negative" if NO.fullmatch(text) else "unknown"
         new = [Observation(dimension=pending.dimension, value=text, status=status, turn=turn, at=at,
                            source="answered_question", question_turn=pending.turn)]
+    new.extend(Observation(dimension="medication_taken", value=event, status="reported", turn=turn, at=at) for event in events)
     for item in new:
         key = observation_key(item.value)
         same = [index for index, fact in enumerate(facts) if fact.dimension == item.dimension
@@ -223,7 +282,8 @@ def drug_label(value):
 
 
 def question_key(text):
-    return " ".join(re.findall(r"\w+", normalized(text).casefold()))
+    text = re.sub(r"\bprior to\b", "before", normalized(text).casefold())
+    return " ".join(re.findall(r"\w+", text))
 
 
 def question_concepts(text):
@@ -232,6 +292,13 @@ def question_concepts(text):
 
 def equivalent_question(text, previous):
     a, b = question_concepts(text), question_concepts(previous)
+    if GENERAL_SYMPTOM_QUESTION.search(text) and GENERAL_SYMPTOM_QUESTION.search(previous):
+        # A specific example or a new warning sign can change the requested information.
+        if not re.search(r"\b(?:like|such as|including)\b", text + " " + previous, re.I):
+            return True
+    if MEDICATION_EXPOSURE_QUESTION.search(text) and MEDICATION_EXPOSURE_QUESTION.search(previous):
+        if not re.search(r"\b(?:last|since|today|yesterday|before|already)\b", text + " " + previous, re.I):
+            return True
     return (question_key(text) == question_key(previous) or bool(a and a == b)
             or (len(a & b) >= 2 and 4 * len(a & b) >= 3 * len(a | b)))
 

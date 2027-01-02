@@ -28,7 +28,9 @@ PRIVATE_TASKS = ("medical", "planning", "intent", "evidence", "chart", "vision",
 
 
 class ProviderError(Exception):
-    pass
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
 
 
 class OnlineRevoked(ProviderError):
@@ -206,7 +208,7 @@ async def _invoke(messages, tools, *, task, private, response_schema=None, max_o
         })
         reply = await invoke(request, private)
     except ProviderFailure as failure:
-        raise ProviderError(_provider_error(failure.code, private)) from None
+        raise ProviderError(_provider_error(failure.code, private), failure.code) from None
     except (ValidationError, OSError, ValueError, TypeError):
         raise ProviderError("The inference settings or request could not be validated.") from None
     validate_record_access()

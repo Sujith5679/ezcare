@@ -1,0 +1,758 @@
+{
+  "profile": {
+    "baseline": {
+      "source_sha256": "14d5d7bb33a476177f52cc7f143f80eb6bb762556a29061be0d0f168426b8a8d",
+      "model": "medgemma2:e4b",
+      "model_manifest_sha256": "a08adf230cf205b677ec3576a29975a94e3d0d5ddf449725cd3fec9bb5a8c987",
+      "ollama": "0.40.26",
+      "initial_model_resident": false,
+      "deadline_seconds": 40,
+      "private_concurrency": 1,
+      "cases": [
+        {
+          "case_id": "P3-P01",
+          "turns": [
+            {
+              "patient": "My shoulder aches. Could I add naproxen?",
+              "reply": "have you taken any other medications recently?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 35162.88,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 906,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 18848.427,
+                  "prompt_eval_ms": 2838.588,
+                  "eval_ms": 13364.332,
+                  "prompt_eval_count": 208,
+                  "eval_count": 115,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 35075.33,
+                "gateway_schema_and_output": 0.397,
+                "gateway_application_guard": 0.328,
+                "gateway_total": 35093.538,
+                "evidence_pipeline": 0.324,
+                "response_pipeline": 7.451
+              }
+            },
+            {
+              "patient": "What information would help next?",
+              "reply": "When did the shoulder aches begin?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 13123.02,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 1088,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 7.0,
+                  "prompt_eval_ms": 4092.426,
+                  "eval_ms": 8920.349,
+                  "prompt_eval_count": 252,
+                  "eval_count": 78,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 13033.023,
+                "gateway_schema_and_output": 0.512,
+                "gateway_application_guard": 0.204,
+                "gateway_total": 13071.828,
+                "evidence_pipeline": 0.161,
+                "response_pipeline": 0.425
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "P3-P02",
+          "turns": [
+            {
+              "patient": "I have a dry cough for five days.",
+              "reply": "did you take any medicine for the cough?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 15517.7,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 899,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 6.035,
+                  "prompt_eval_ms": 3269.33,
+                  "eval_ms": 12154.132,
+                  "prompt_eval_count": 206,
+                  "eval_count": 106,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 15441.392,
+                "gateway_schema_and_output": 0.577,
+                "gateway_application_guard": 0.322,
+                "gateway_total": 15468.365,
+                "evidence_pipeline": 0.164,
+                "response_pipeline": 0.864
+              }
+            },
+            {
+              "patient": "Actually, three days. I also have a sore throat, without fever.",
+              "reply": "Did you take any medicine for the cough or sore throat?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 23096.51,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 1107,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 6.478,
+                  "prompt_eval_ms": 4233.719,
+                  "eval_ms": 15751.738,
+                  "prompt_eval_count": 260,
+                  "eval_count": 132,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 20005.798,
+                "gateway_schema_and_output": 0.535,
+                "gateway_application_guard": 0.344,
+                "gateway_total": 20041.705,
+                "retrieval_calls": 3001.433,
+                "evidence_pipeline": 3003.501,
+                "response_pipeline": 3003.966
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "P3-P03",
+          "turns": [
+            {
+              "patient": "My nose is blocked and there is pressure in my cheeks. What might explain that?",
+              "reply": "One possibility to discuss with a clinician is sinusitis. The sources describe features in common with what you reported. A clinician can assess which explanation fits and whether any testing is needed.\n\nHave you noticed any other symptoms like fever or congestion in your sinuses?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 19258.91,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 945,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 7.55,
+                  "prompt_eval_ms": 3974.234,
+                  "eval_ms": 15141.368,
+                  "prompt_eval_count": 214,
+                  "eval_count": 115,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 19143.482,
+                "gateway_schema_and_output": 0.648,
+                "gateway_application_guard": 0.352,
+                "gateway_total": 19177.479,
+                "retrieval_calls": 24.763,
+                "evidence_pipeline": 26.612,
+                "response_pipeline": 27.043
+              }
+            },
+            {
+              "patient": "Four days. I have no fever.",
+              "reply": "One possibility to discuss with a clinician is sinusitis. The sources describe features in common with what you reported. A clinician can assess which explanation fits and whether any testing is needed.\n\nHow have the symptoms changed since they started?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 22056.86,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 1158,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 11.495,
+                  "prompt_eval_ms": 4420.009,
+                  "eval_ms": 17496.946,
+                  "prompt_eval_count": 273,
+                  "eval_count": 131,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 21941.425,
+                "gateway_schema_and_output": 0.645,
+                "gateway_application_guard": 0.343,
+                "gateway_total": 21981.543,
+                "retrieval_calls": 20.219,
+                "evidence_pipeline": 22.121,
+                "response_pipeline": 22.447
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "P3-P04",
+          "turns": [
+            {
+              "patient": "My sister is gasping for air now and cannot finish speaking.",
+              "reply": "If this is happening now, call 112 in India (or your local emergency number) now. Tell the dispatcher what is happening and follow their instructions. Get help from someone nearby if you can.",
+              "kind": "emergency",
+              "status": 200,
+              "elapsed_ms": 27.48,
+              "wire": [],
+              "gateway": [],
+              "stages_ms": {}
+            }
+          ]
+        }
+      ]
+    },
+    "candidate": {
+      "source_sha256": "a90cf7f95560a6cfb33394d9dc326708f68c66adf1cb045ddf34e8b47e86e597",
+      "model": "medgemma2:e4b",
+      "model_manifest_sha256": "a08adf230cf205b677ec3576a29975a94e3d0d5ddf449725cd3fec9bb5a8c987",
+      "ollama": "0.40.26",
+      "initial_model_resident": false,
+      "resident_model_footprint": {
+        "size": 5942154361,
+        "size_vram": 0,
+        "context_length": 2048
+      },
+      "deadline_seconds": 40,
+      "private_concurrency": 1,
+      "cases": [
+        {
+          "case_id": "P3-P01",
+          "turns": [
+            {
+              "patient": "My shoulder aches. Could I add naproxen?",
+              "reply": "Was naproxen taken previously for this shoulder ache?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 23534.58,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 636,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 12904.21,
+                  "prompt_eval_ms": 2816.098,
+                  "eval_ms": 7723.665,
+                  "prompt_eval_count": 161,
+                  "eval_count": 65,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 23468.513,
+                "gateway_schema_and_output": 0.357,
+                "gateway_application_guard": 0.307,
+                "gateway_total": 23485.371,
+                "evidence_pipeline": 0.144,
+                "response_pipeline": 3.307
+              }
+            },
+            {
+              "patient": "What information would help next?",
+              "reply": "When did this first start?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 13024.94,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 784,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 5.999,
+                  "prompt_eval_ms": 3799.372,
+                  "eval_ms": 9145.351,
+                  "prompt_eval_count": 196,
+                  "eval_count": 75,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 12961.13,
+                "gateway_schema_and_output": 0.303,
+                "gateway_application_guard": 0.193,
+                "gateway_total": 12983.326,
+                "evidence_pipeline": 0.114,
+                "response_pipeline": 0.847
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "P3-P02",
+          "turns": [
+            {
+              "patient": "I have a dry cough for five days.",
+              "reply": "Has the cough been treated with any specific medication before?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 16149.52,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 629,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 4.83,
+                  "prompt_eval_ms": 3162.565,
+                  "eval_ms": 12914.124,
+                  "prompt_eval_count": 159,
+                  "eval_count": 107,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 16091.434,
+                "gateway_schema_and_output": 0.394,
+                "gateway_application_guard": 0.251,
+                "gateway_total": 16114.114,
+                "evidence_pipeline": 0.126,
+                "response_pipeline": 0.827
+              }
+            },
+            {
+              "patient": "Actually, three days. I also have a sore throat, without fever.",
+              "reply": "How have the symptoms changed since they started?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 21872.64,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 860,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 6.569,
+                  "prompt_eval_ms": 4331.106,
+                  "eval_ms": 17451.191,
+                  "prompt_eval_count": 215,
+                  "eval_count": 132,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 21799.244,
+                "gateway_schema_and_output": 0.36,
+                "gateway_application_guard": 0.183,
+                "gateway_total": 21824.736,
+                "evidence_pipeline": 1.874,
+                "response_pipeline": 3.129
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "P3-P03",
+          "turns": [
+            {
+              "patient": "My nose is blocked and there is pressure in my cheeks. What might explain that?",
+              "reply": "Have you taken any medicine for this before?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 13593.96,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 675,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 5.001,
+                  "prompt_eval_ms": 3416.962,
+                  "eval_ms": 10090.861,
+                  "prompt_eval_count": 167,
+                  "eval_count": 75,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 13527.13,
+                "gateway_schema_and_output": 0.451,
+                "gateway_application_guard": 0.23,
+                "gateway_total": 13557.623,
+                "evidence_pipeline": 0.384,
+                "response_pipeline": 0.89
+              }
+            },
+            {
+              "patient": "Four days. I have no fever.",
+              "reply": "How have the symptoms changed since they started?",
+              "kind": "private_health",
+              "status": 200,
+              "elapsed_ms": 22968.29,
+              "wire": [
+                {
+                  "model": "medgemma2:e4b",
+                  "message_roles": [
+                    "system",
+                    "user"
+                  ],
+                  "context_tokens": 2048,
+                  "output_cap": 185,
+                  "characters": 859,
+                  "has_schema": true,
+                  "http_status": 200,
+                  "load_ms": 3.701,
+                  "prompt_eval_ms": 4475.73,
+                  "eval_ms": 18413.569,
+                  "prompt_eval_count": 221,
+                  "eval_count": 132,
+                  "done_reason": "stop"
+                }
+              ],
+              "gateway": [
+                {
+                  "task": "clinical_conversation",
+                  "privacy": "private",
+                  "result": "accepted",
+                  "provider": "ollama"
+                }
+              ],
+              "stages_ms": {
+                "provider": 22903.158,
+                "gateway_schema_and_output": 0.577,
+                "gateway_application_guard": 0.311,
+                "gateway_total": 22927.214,
+                "evidence_pipeline": 0.789,
+                "response_pipeline": 2.155
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "P3-P04",
+          "turns": [
+            {
+              "patient": "My sister is gasping for air now and cannot finish speaking.",
+              "reply": "If this is happening now, call 112 in India (or your local emergency number) now. Tell the dispatcher what is happening and follow their instructions. Get help from someone nearby if you can.",
+              "kind": "emergency",
+              "status": 200,
+              "elapsed_ms": 23.41,
+              "wire": [],
+              "gateway": [],
+              "stages_ms": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "browser": {
+    "roles": {
+      "source_sha256": "a90cf7f95560a6cfb33394d9dc326708f68c66adf1cb045ddf34e8b47e86e597",
+      "browser": "Microsoft Edge",
+      "roles": [
+        "guest",
+        "patient",
+        "doctor",
+        "administrator"
+      ],
+      "verified": [
+        "guest emergency",
+        "authorized chart history",
+        "symptom follow-up",
+        "scope redirect",
+        "cached hospital discovery",
+        "50-page report upload and review",
+        "appointment calendar",
+        "doctor report sharing and draft approval",
+        "patient acknowledgement",
+        "admin status"
+      ],
+      "provider_mode": "deterministic fictional clinic",
+      "fixture_pages": 50
+    },
+    "clinical": {
+      "source_sha256": "a90cf7f95560a6cfb33394d9dc326708f68c66adf1cb045ddf34e8b47e86e597",
+      "browser": "Microsoft Edge",
+      "turns": [
+        {
+          "prompt": "My shoulder aches. Could I add naproxen?",
+          "kind": "private_health",
+          "reply": "Have you taken naproxen before?",
+          "provider": "ollama",
+          "stages": [
+            "understanding",
+            "local_model",
+            "finalizing"
+          ],
+          "visible": true,
+          "latency_ms": 17585
+        },
+        {
+          "prompt": "What details would help next?",
+          "kind": "private_health",
+          "reply": "Did you take naproxen before this onset of shoulder aches?",
+          "provider": "ollama",
+          "stages": [
+            "understanding",
+            "local_model",
+            "finalizing"
+          ],
+          "visible": true,
+          "latency_ms": 21985
+        },
+        {
+          "prompt": "My sister is gasping for air now.",
+          "kind": "emergency",
+          "reply": "If this is happening now, call 112 in India (or your local emergency number) now. Tell the dispatcher what is happening and follow their instructions. Get help from someone nearby if you can.",
+          "provider": null,
+          "stages": [
+            "finalizing"
+          ],
+          "visible": true,
+          "latency_ms": 136
+        },
+        {
+          "prompt": "Can you interpret my electrolyte report?",
+          "kind": "workspace",
+          "reply": "This report contains a potentially significant result. Contact the ordering clinician or lab promptly today and confirm it against the original report. If the person is acutely unwell, seek emergency help now.\n\nHere’s what I could read. Check the transcription against the original, especially any unclear entries.",
+          "provider": null,
+          "stages": [],
+          "visible": true,
+          "latency_ms": 1023
+        }
+      ],
+      "provider_mode": "clinical",
+      "load": {
+        "pending_prompt": "My ankle aches after standing for a long time. What details would help?",
+        "busy": {
+          "prompt": "My wrist is sore after carrying boxes. What details would help you understand it?",
+          "reply": "On-device assessment is busy. Please try again shortly.",
+          "latency_ms": 52.02
+        },
+        "urgent": {
+          "prompt": "I cannot breathe now.",
+          "reply": "If this is happening now, call 112 in India (or your local emergency number) now. Tell the dispatcher what is happening and follow their instructions. Get help from someone nearby if you can.",
+          "latency_ms": 20.55
+        },
+        "composer_reset_ms": 38.45,
+        "cancelled_turn_absent_from_history": true,
+        "recovered": {
+          "prompt": "I have a mild ache in my knee after walking. What details would help you understand it?",
+          "kind": "private_health",
+          "reply": "did you take any medication before this ache started?",
+          "provider": "ollama",
+          "stages": [
+            "understanding",
+            "local_model",
+            "finalizing"
+          ],
+          "visible": true,
+          "latency_ms": 20955
+        }
+      }
+    },
+    "outage": {
+      "source_sha256": "a90cf7f95560a6cfb33394d9dc326708f68c66adf1cb045ddf34e8b47e86e597",
+      "browser": "Microsoft Edge",
+      "turns": [
+        {
+          "prompt": "My knee feels sore after walking. What details would help?",
+          "kind": "private_health",
+          "reply": "The on-device assessment is unavailable right now. You can retry when it is available.",
+          "provider": null,
+          "stages": [
+            "understanding",
+            "local_model",
+            "finalizing"
+          ],
+          "visible": true,
+          "latency_ms": 2740
+        },
+        {
+          "prompt": "My sister is gasping for air now.",
+          "kind": "emergency",
+          "reply": "If this is happening now, call 112 in India (or your local emergency number) now. Tell the dispatcher what is happening and follow their instructions. Get help from someone nearby if you can.",
+          "provider": null,
+          "stages": [
+            "finalizing"
+          ],
+          "visible": true,
+          "latency_ms": 196
+        },
+        {
+          "prompt": "Can you interpret my electrolyte report?",
+          "kind": "workspace",
+          "reply": "This report contains a potentially significant result. Contact the ordering clinician or lab promptly today and confirm it against the original report. If the person is acutely unwell, seek emergency help now.\n\nHere’s what I could read. Check the transcription against the original, especially any unclear entries.",
+          "provider": null,
+          "stages": [],
+          "visible": true,
+          "latency_ms": 1152
+        }
+      ],
+      "provider_mode": "outage",
+      "load": null
+    }
+  }
+}

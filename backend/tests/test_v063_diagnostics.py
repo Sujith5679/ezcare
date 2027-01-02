@@ -31,11 +31,13 @@ def test_literal_correction_and_independent_negation_are_retained():
 
 def test_reported_drug_and_queried_drug_have_distinct_status():
     episode = Episode(subject="self", started=1, updated=1)
-    text = "I take sertraline every evening and forgot my tablet. Can I add ibuprofen?"
-    fragments = clinical.verified_fragments(text, [clinical.Fragment(k="medication", v="ibuprofen")], medication=True)
+    text = "I took sertraline. Can I add ibuprofen?"
+    fragments = clinical.verified_fragments(text, [clinical.Fragment(k="medication", v="sertraline")], medication=True)
     merge(episode, text, fragments, 1, 1)
-    assert {(item.value, item.status) for item in episode.current()} == {("sertraline", "reported"), ("ibuprofen", "mentioned")}
-    assert add_question(episode, "medication_timing", "When was the last dose?", 1)
+    assert {(item.value, item.status) for item in episode.current() if item.dimension == "medication"} == {
+        ("sertraline", "reported"), ("ibuprofen", "mentioned")}
+    assert any(item.value == "I took sertraline" and item.dimension == "medication_taken" for item in episode.current())
+    assert add_question(episode, "medication_timing", "When did you take sertraline?", 1)
     merge(episode, "Around nine in the evening.", [], 2, 2)
     assert episode.current()[-1].dimension == "medication_timing"
     assert episode.current()[-1].question_turn == 1

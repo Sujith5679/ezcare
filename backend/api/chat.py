@@ -299,6 +299,7 @@ async def stream_message(payload, request):
             finally:
                 if not received.done():
                     received.cancel()
+                    await asyncio.gather(received, return_exceptions=True)
             yield json.dumps(event, ensure_ascii=False) + "\n"
             if "result" in event or "error" in event:
                 break
@@ -517,6 +518,9 @@ async def answer_message(payload, request, *, streaming=False):
                     reply = await clinical.clinical_reply(state, language)
                 if reply is None and state["outcome"] == "local_busy":
                     reply = {"kind": "private_health", "text": clinical.BUSY[language], "_conversation_route": "local_busy"}
+                if reply is None and state["outcome"] in clinical.LOCAL_FAILURE:
+                    reply = {"kind": "private_health", "text": clinical.LOCAL_FAILURE[state["outcome"]][language],
+                             "_conversation_route": state["outcome"]}
                 if reply is None and previous_episode and clinical.short_answer(clean):
                     reply = {"kind": "private_health", "text": clinical.UNCERTAINTY[language],
                              "_conversation_route": "unavailable_or_invalid"}
@@ -590,6 +594,9 @@ async def answer_message(payload, request, *, streaming=False):
             encounter.reset(isolation)
             outbound.reset(gate)
             pending.discard(actor.owner)
+
+    if streaming and not critical and await request.is_disconnected():
+        raise HTTPException(499, "The request was cancelled.")
 
     # Only general turns that used the primary provider can be included in its later context.
     activity("finalizing")

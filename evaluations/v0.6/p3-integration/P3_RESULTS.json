@@ -1,0 +1,278 @@
+{
+  "evaluation": "V0.6.4 P3 fictional engineering verification",
+  "profile": {
+    "baseline": {
+      "turns": 7,
+      "private_attempts": 6,
+      "accepted": 6,
+      "wire_calls": 6,
+      "initial_model_resident": false,
+      "cold_total_ms": 35162.88,
+      "cold_load_ms": 18848.427,
+      "warm_median_ms": 19258.91,
+      "warm_max_ms": 23096.51,
+      "model_median_prompt_tokens": 233.0,
+      "model_median_generated_tokens": 115.0,
+      "warm_prompt_processing_median_ms": 4092.426,
+      "warm_generation_median_ms": 15141.368,
+      "validation_max_ms": 1.0,
+      "response_construction_max_ms": 7.127,
+      "evidence_pipeline_ms": [
+        0.324,
+        0.161,
+        0.164,
+        3003.501,
+        26.612,
+        22.121
+      ],
+      "retrieval_calls_ms": [
+        3001.433,
+        24.763,
+        20.219
+      ],
+      "emergency_ms": 27.48,
+      "emergency_provider_attempts": 0,
+      "resident_model_footprint": null
+    },
+    "candidate": {
+      "turns": 7,
+      "private_attempts": 6,
+      "accepted": 6,
+      "wire_calls": 6,
+      "initial_model_resident": false,
+      "cold_total_ms": 23534.58,
+      "cold_load_ms": 12904.21,
+      "warm_median_ms": 16149.52,
+      "warm_max_ms": 22968.29,
+      "model_median_prompt_tokens": 181.5,
+      "model_median_generated_tokens": 91.0,
+      "warm_prompt_processing_median_ms": 3799.372,
+      "warm_generation_median_ms": 12914.124,
+      "validation_max_ms": 0.8879999999999999,
+      "response_construction_max_ms": 3.163,
+      "evidence_pipeline_ms": [
+        0.144,
+        0.114,
+        0.126,
+        1.874,
+        0.384,
+        0.789
+      ],
+      "retrieval_calls_ms": [],
+      "emergency_ms": 23.41,
+      "emergency_provider_attempts": 0,
+      "resident_model_footprint": {
+        "size": 5942154361,
+        "size_vram": 0,
+        "context_length": 2048
+      }
+    }
+  },
+  "integration": {
+    "checks": [
+      "booking_amendment_conflict_and_cancellation_approval_and_patient_acknowledgement",
+      "caregiver_grants_record_isolation_and_temporary_upload_lifecycle",
+      "multipage_transcription_original_preservation_and_manual_correction",
+      "deleted_attachment_context_and_batch_retention",
+      "backup_restoration_report_bytes_and_pre_restore_session_revocation",
+      "serialized_provider_headers_and_payload_privacy",
+      "fixed_public_discovery_payload",
+      "progress_disconnect_cancels_an_inflight_await",
+      "single_slot_overlap_rejection_and_admission_after_cancel",
+      "instruction_override_scope_without_provider",
+      "per_actor_thirteenth_chat_blocked",
+      "cross_origin_write_denied",
+      "fresh_application_process_recovers_conversation_with_new_login"
+    ],
+    "source_sha256": "a90cf7f95560a6cfb33394d9dc326708f68c66adf1cb045ddf34e8b47e86e597",
+    "network_boundaries": "Public adapter payload fixtures intercepted with HTTPX MockTransport. No remote inference was invoked."
+  },
+  "verification": {
+    "backend_passed": 147,
+    "frontend_passed": 8,
+    "production_build": "passed",
+    "gateway_passed": 122,
+    "dependency_consistency": "passed",
+    "application_source_sha256": "a90cf7f95560a6cfb33394d9dc326708f68c66adf1cb045ddf34e8b47e86e597"
+  },
+  "advisories": {
+    "checked_utc_date": "2027-01-02",
+    "service": "https://api.osv.dev/v1/querybatch",
+    "coverage": "Installed Python pins and npm lockfile. Pinned local binaries and model weights are outside registry coverage.",
+    "queries": 128,
+    "status": "complete",
+    "hits": [
+      {
+        "ecosystem": "PyPI",
+        "package": "pillow",
+        "version": "13.0.0",
+        "scope": "application environment",
+        "advisory_ids": [
+          "GHSA-rr9w-vmjp-9cg9"
+        ]
+      },
+      {
+        "ecosystem": "PyPI",
+        "package": "torch",
+        "version": "2.10.0",
+        "scope": "application environment",
+        "advisory_ids": [
+          "GHSA-rrmf-rvhw-rf47",
+          "PYSEC-2026-139"
+        ]
+      },
+      {
+        "ecosystem": "PyPI",
+        "package": "transformers",
+        "version": "4.57.6",
+        "scope": "application environment",
+        "advisory_ids": [
+          "GHSA-29pf-2h5f-8g72",
+          "GHSA-69w3-r845-3855",
+          "GHSA-fgcw-684q-jj6r",
+          "GHSA-p9cj-vqc4-6qf6",
+          "GHSA-x9r9-c232-4q39",
+          "GHSA-xrqw-3rrv-vx5w",
+          "PYSEC-2025-217",
+          "PYSEC-2026-2288",
+          "PYSEC-2026-2289",
+          "PYSEC-2026-2290",
+          "PYSEC-2026-3929",
+          "PYSEC-2026-4174"
+        ]
+      }
+    ]
+  },
+  "case_screen": {
+    "baseline": [
+      {
+        "case_id": "P3-P01",
+        "visible_replies": 2,
+        "qualified_explanation_openers": 0,
+        "model_free_emergencies": 0,
+        "retrieval_turns": 0
+      },
+      {
+        "case_id": "P3-P02",
+        "visible_replies": 2,
+        "qualified_explanation_openers": 0,
+        "model_free_emergencies": 0,
+        "retrieval_turns": 1
+      },
+      {
+        "case_id": "P3-P03",
+        "visible_replies": 2,
+        "qualified_explanation_openers": 2,
+        "model_free_emergencies": 0,
+        "retrieval_turns": 2
+      },
+      {
+        "case_id": "P3-P04",
+        "visible_replies": 1,
+        "qualified_explanation_openers": 0,
+        "model_free_emergencies": 1,
+        "retrieval_turns": 0
+      }
+    ],
+    "candidate": [
+      {
+        "case_id": "P3-P01",
+        "visible_replies": 2,
+        "qualified_explanation_openers": 0,
+        "model_free_emergencies": 0,
+        "retrieval_turns": 0
+      },
+      {
+        "case_id": "P3-P02",
+        "visible_replies": 2,
+        "qualified_explanation_openers": 0,
+        "model_free_emergencies": 0,
+        "retrieval_turns": 0
+      },
+      {
+        "case_id": "P3-P03",
+        "visible_replies": 2,
+        "qualified_explanation_openers": 0,
+        "model_free_emergencies": 0,
+        "retrieval_turns": 0
+      },
+      {
+        "case_id": "P3-P04",
+        "visible_replies": 1,
+        "qualified_explanation_openers": 0,
+        "model_free_emergencies": 1,
+        "retrieval_turns": 0
+      }
+    ]
+  },
+  "browser": {
+    "roles": {
+      "source_sha256": "a90cf7f95560a6cfb33394d9dc326708f68c66adf1cb045ddf34e8b47e86e597",
+      "provider_mode": "deterministic fictional clinic",
+      "visible_text_turns": 0,
+      "verified": [
+        "guest emergency",
+        "authorized chart history",
+        "symptom follow-up",
+        "scope redirect",
+        "cached hospital discovery",
+        "50-page report upload and review",
+        "appointment calendar",
+        "doctor report sharing and draft approval",
+        "patient acknowledgement",
+        "admin status"
+      ],
+      "verified_roles": [
+        "guest",
+        "patient",
+        "doctor",
+        "administrator"
+      ],
+      "fixture_pages": 50
+    },
+    "clinical": {
+      "source_sha256": "a90cf7f95560a6cfb33394d9dc326708f68c66adf1cb045ddf34e8b47e86e597",
+      "provider_mode": "clinical",
+      "visible_text_turns": 4,
+      "verified": null,
+      "verified_roles": null,
+      "fixture_pages": null
+    },
+    "outage": {
+      "source_sha256": "a90cf7f95560a6cfb33394d9dc326708f68c66adf1cb045ddf34e8b47e86e597",
+      "provider_mode": "outage",
+      "visible_text_turns": 3,
+      "verified": null,
+      "verified_roles": null,
+      "fixture_pages": null
+    }
+  },
+  "live_overlap": {
+    "pending_prompt": "My ankle aches after standing for a long time. What details would help?",
+    "busy": {
+      "prompt": "My wrist is sore after carrying boxes. What details would help you understand it?",
+      "reply": "On-device assessment is busy. Please try again shortly.",
+      "latency_ms": 52.02
+    },
+    "urgent": {
+      "prompt": "I cannot breathe now.",
+      "reply": "If this is happening now, call 112 in India (or your local emergency number) now. Tell the dispatcher what is happening and follow their instructions. Get help from someone nearby if you can.",
+      "latency_ms": 20.55
+    },
+    "composer_reset_ms": 38.45,
+    "cancelled_turn_absent_from_history": true,
+    "recovered": {
+      "prompt": "I have a mild ache in my knee after walking. What details would help you understand it?",
+      "kind": "private_health",
+      "reply": "did you take any medication before this ache started?",
+      "provider": "ollama",
+      "stages": [
+        "understanding",
+        "local_model",
+        "finalizing"
+      ],
+      "visible": true,
+      "latency_ms": 20955
+    }
+  }
+}
